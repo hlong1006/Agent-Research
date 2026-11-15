@@ -236,6 +236,8 @@ def parse_structured_sections(raw_text: str, *, metadata: Dict[str, Any] | None 
 def _paper_cache_key(paper: PaperItem) -> str:
     """Use a distinct text/PDF cache for an explicitly versioned ArXiv input."""
 
+    if paper.source_type == "local_pdf" and paper.local_pdf_path:
+        return canonicalize_paper_key(paper.local_pdf_path)
     arxiv_id = str(paper.arxiv_id or "").strip()
     version = re.search(r"(\d{4}\.\d{4,5}v\d+)", arxiv_id)
     if version:

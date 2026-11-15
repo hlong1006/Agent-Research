@@ -15,17 +15,24 @@ def canonicalize_paper_key(input_identifier: str) -> str:
     if not raw:
         return "empty_key"
 
+    # A real local file has content identity, even when its name contains an
+    # arXiv-looking number. Names and sizes cannot distinguish changed PDFs.
+    p = Path(raw)
+    try:
+        if p.is_file():
+            hasher = hashlib.sha256()
+            with p.open("rb") as stream:
+                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                    hasher.update(chunk)
+            return f"local_{hasher.hexdigest()}"
+    except OSError:
+        # URLs and arbitrary query strings are not necessarily valid OS paths.
+        pass
+
     # 1. Match ArXiv ID pattern: e.g. 1706.03762, 2312.00752v1, abs/1706.03762
     arxiv_match = re.search(r"(\d{4}\.\d{4,5})", raw)
     if arxiv_match:
         return f"arxiv_{arxiv_match.group(1)}"
-
-    # 2. Local File Path
-    p = Path(raw)
-    if p.exists() and p.is_file():
-        stat_info = f"{p.name}_{p.stat().st_size}"
-        h = hashlib.md5(stat_info.encode("utf-8")).hexdigest()[:8]
-        return f"local_{p.stem}_{h}"
 
     # 3. Query string or URL fallback hash
     clean_str = re.sub(r"[^A-Za-z0-9]", "_", raw.lower())[:30]

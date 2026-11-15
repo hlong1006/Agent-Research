@@ -1,0 +1,9 @@
+# Compatibility set exercised by the M1/M2 offline suite. No provider key needed.
+pydantic==2.13.4
+langgraph==1.2.11
+langgraph-checkpoint==4.2.0
+pytest==9.1.1
+# Legacy tools/__init__.py and tests/conftest.py import these even offline.
+requests==2.34.2
+python-dotenv==1.2.3
+typing-extensions==4.16.0

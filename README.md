@@ -1,5 +1,23 @@
 # Research Scout
 
+## Thiết kế nâng cấp multi-agent
+
+[Bộ tài liệu kiến trúc và lộ trình triển khai](docs/multi-agent/README.md) mô tả
+Hierarchical Multi-Agent Research System với execution policy chọn code, một LLM
+call hoặc agent loop cho từng task. Tài liệu gồm data contracts, thiết kế agent,
+runtime/API/UI, milestone và tiêu chí nghiệm thu. Đây là thiết kế mục tiêu, chưa
+phải tính năng đã được triển khai trong ứng dụng hiện tại.
+
+M1/M2 hiện đã có domain, evidence storage và runtime độc lập để thử offline. Xem
+[hướng dẫn chạy M1/M2](docs/multi-agent/09-m1-m2-implementation.md). Runtime mới
+chưa được nối vào luồng API/UI hiện tại; chưa cần API key để chạy demo:
+
+```powershell
+python -m bench.runtime_demo --out tmp/runtime-demo
+```
+
+## Ứng dụng hiện tại
+
 Research Scout là research assistant dạng chat chạy trên một LangGraph. React là giao diện chính; FastAPI quản lý thread trong RAM, SSE trace/answer và thư viện report. CLI (`main.py`) vẫn được giữ. [FEPlan.md](FEPlan.md) ghi các quyết định, tiến độ đã kiểm chứng và acceptance gate còn mở.
 
 ## Workflow
