@@ -119,6 +119,7 @@ export interface PaperCard {
   keyResult?: string
   url?: string
   blocks?: SummaryBlock[]
+  expanded?: boolean
 }
 
 /** Blocks are rendered in array order; a block with an unknown `type` is ignored. */
@@ -208,6 +209,8 @@ export interface RunResult {
 }
 
 export interface RunSnapshot {
+  schemaVersion?: number
+  execution?: ExecutionView | null
   runId: string
   threadId?: string | null
   status: RunStatus
@@ -240,6 +243,7 @@ export interface StepView {
 }
 
 export interface RunView {
+  execution?: ExecutionView | null
   runId: string
   status: RunStatus
   steps: StepView[]
@@ -253,6 +257,35 @@ export interface RunView {
   result?: RunResult
   summary?: AnswerSummary
   graph?: SimilarityGraph
+}
+
+export interface ExecutionView {
+  domainStatus: string
+  contextMode?: 'new_research' | 'report_followup' | null
+  tasks: Array<{ taskId: string; role: string; kind: string; status: string; mode?: string | null }>
+  budget?: { spent?: { tokens?: number; llm_calls?: number; tool_calls?: number }; reserved?: { tokens?: number } }
+}
+
+export interface StoredThread {
+  threadId: string
+  messages: Array<{ role: string; content: string; runId?: string; attachments?: string[] }>
+}
+
+export interface ClaimView {
+  claimRef: string
+  statement: string
+  verdict: string
+  evidenceRefs: string[]
+}
+
+export interface EvidenceView {
+  evidenceRef: string
+  paperId: string
+  sourceRef: string
+  sourceHash: string
+  locator: { section_id?: string; page?: number; table_id?: string }
+  excerpt: string
+  table?: { caption: string; headers: string[]; rows: string[][]; setup?: string } | null
 }
 
 export interface Turn {

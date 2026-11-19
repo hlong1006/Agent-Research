@@ -1,26 +1,46 @@
 # Research Scout
 
-## Thiết kế nâng cấp multi-agent
+## Hybrid multi-agent runtime
 
 [Bộ tài liệu kiến trúc và lộ trình triển khai](docs/multi-agent/README.md) mô tả
 Hierarchical Multi-Agent Research System với execution policy chọn code, một LLM
 call hoặc agent loop cho từng task. Tài liệu gồm data contracts, thiết kế agent,
-runtime/API/UI, milestone và tiêu chí nghiệm thu. Đây là thiết kế mục tiêu, chưa
-phải tính năng đã được triển khai trong ứng dụng hiện tại.
+runtime/API/UI, milestone và tiêu chí nghiệm thu. M1–M6 hiện có mã tích hợp qua
+`RESEARCH_ENGINE=hybrid`; M7 có test/benchmark/CI, còn mở gate chất lượng và hiệu
+suất trên tập paper thật. Xem [kiến trúc đã triển khai và cách chạy](docs/multi-agent/10-hybrid-local-v1.md)
+và [bằng chứng kiểm tra](docs/multi-agent/11-validation-results.md).
 
-M1/M2 hiện đã có domain, evidence storage và runtime độc lập để thử offline. Xem
-[hướng dẫn chạy M1/M2](docs/multi-agent/09-m1-m2-implementation.md). Runtime mới
-chưa được nối vào luồng API/UI hiện tại; chưa cần API key để chạy demo:
+Hybrid dùng code cho acquisition/validation/rendering, single LLM cho extraction,
+review và synthesis; chỉ mở agent loop khi phải chọn hướng đọc. Direct paper bỏ
+Discovery/Manager. SQLite lưu task/evidence/event; UI hỗ trợ reload, cancel,
+continuation và evidence viewer. Live gateway hiện dùng Gemini, local single-user.
+Không cần API key để chạy demo runtime/offline tests:
 
 ```powershell
 python -m bench.runtime_demo --out tmp/runtime-demo
 ```
 
-## Ứng dụng hiện tại
+## Chạy hybrid với Gemini
+
+```powershell
+python -m pip install -r requirements-hybrid.txt
+# Tạo .env từ .env.example nếu chưa có; điền GEMINI_API_KEY ở máy local.
+# DEFAULT_PROVIDER=gemini, DEFAULT_MODEL=gemini-3.1-flash-lite, RESEARCH_ENGINE=hybrid
+npm.cmd --prefix frontend ci
+npm.cmd --prefix frontend run build
+python -m uvicorn api:app --host 127.0.0.1 --port 8000
+```
+
+Mở <http://127.0.0.1:8000>. Không commit `.env`; không chạy nhiều uvicorn workers
+với cùng SQLite store. Mặc định một active run. Đặt `RESEARCH_ENGINE=legacy` và
+restart sau khi run xong để rollback cho lượt mới. Chi tiết backup/restore và
+unknown token reservation ở [runbook](docs/multi-agent/10-hybrid-local-v1.md).
+
+## Ứng dụng legacy
 
 Research Scout là research assistant dạng chat chạy trên một LangGraph. React là giao diện chính; FastAPI quản lý thread trong RAM, SSE trace/answer và thư viện report. CLI (`main.py`) vẫn được giữ. [FEPlan.md](FEPlan.md) ghi các quyết định, tiến độ đã kiểm chứng và acceptance gate còn mở.
 
-## Workflow
+## Workflow legacy
 
 ```text
 query / ArXiv / PDF
@@ -38,7 +58,7 @@ PDF parsing → GitHub + BibTeX → PMRL notes → final report
 
 Graph chỉ chạy một workflow tại một thời điểm. Run đang chạy được giữ trong memory của FastAPI; Markdown report hoàn tất được lưu dưới `reports/`.
 
-## Chạy React + FastAPI
+## Chạy React + FastAPI legacy
 
 Yêu cầu khuyến nghị: Python 3.11/3.12 và Node.js 20+.
 Các lệnh sau giả định bạn đang ở thư mục gốc của repository, không phải trong `frontend/`.

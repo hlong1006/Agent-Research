@@ -256,6 +256,23 @@ def _five_section_copy(tmp_path: Path) -> Path:
     text = (target / "report.md").read_text(encoding="utf-8")
     text = re.sub(r"(?ms)^## 3\..*?(?=^## 4\.)", "## 3. Bối cảnh nghiên cứu\n\nChưa có dữ liệu trích dẫn.\n\n", text)
     (target / "report.md").write_text(text, encoding="utf-8")
+    # The distributed archive lacks its original PMRL caches. For this *self
+    # comparison test only*, use the PMRL sections already rendered in the same
+    # report. This does not restore original caches or alter historical timings.
+    meta=json.loads((target/"run.json").read_text(encoding="utf-8"))
+    labels={"problem":"Vấn đề","method":"Phương pháp","result":"Kết quả chính","limitation":"Hạn chế"}
+    for paper_id,relative in meta["artifacts"]["pmrl_by_paper"].items():
+        dest=target/relative
+        if dest.exists():continue
+        arxiv_id=paper_id.removeprefix("arxiv_")
+        block=next(b for b in re.split(r"(?m)^### ",text) if f"arXiv {arxiv_id})" in b.splitlines()[0])
+        notes={}
+        for field,label in labels.items():
+            match=re.search(r"(?ms)^- \*\*"+re.escape(label)+r"\*\*: (.*?)(?=^- \*\*|^##|\Z)",block)
+            assert match is not None
+            notes[field]=match.group(1).strip()
+        dest.parent.mkdir(parents=True,exist_ok=True)
+        dest.write_text(json.dumps(notes,ensure_ascii=False),encoding="utf-8")
     return target
 
 

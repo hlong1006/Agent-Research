@@ -1,0 +1,2495 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Research Scout API",
+    "version": "1.0"
+  },
+  "paths": {
+    "/api/runs/{run_id}/tasks": {
+      "get": {
+        "summary": "Tasks",
+        "operationId": "tasks_api_runs__run_id__tasks_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExecutionDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runs/{run_id}/cancel": {
+      "post": {
+        "summary": "Cancel",
+        "operationId": "cancel_api_runs__run_id__cancel_post",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runs/{run_id}/resume": {
+      "post": {
+        "summary": "Resume",
+        "operationId": "resume_api_runs__run_id__resume_post",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runs/{run_id}/claims": {
+      "get": {
+        "summary": "Claims",
+        "operationId": "claims_api_runs__run_id__claims_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClaimDTO"
+                  },
+                  "title": "Response Claims Api Runs  Run Id  Claims Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runs/{run_id}/claims/{claim_id}": {
+      "get": {
+        "summary": "Claim Detail",
+        "operationId": "claim_detail_api_runs__run_id__claims__claim_id__get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "claim_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Claim Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runs/{run_id}/evidence/{evidence_id}": {
+      "get": {
+        "summary": "Evidence Detail",
+        "operationId": "evidence_detail_api_runs__run_id__evidence__evidence_id__get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "evidence_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Evidence Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvidenceDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/config": {
+      "get": {
+        "summary": "Get Config",
+        "operationId": "get_config_api_config_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Get Config Api Config Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/threads": {
+      "get": {
+        "summary": "Get Threads",
+        "operationId": "get_threads_api_threads_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ThreadSummary"
+                  },
+                  "type": "array",
+                  "title": "Response Get Threads Api Threads Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Post Thread",
+        "description": "Create an in-memory conversation thread without accepting secrets.",
+        "operationId": "post_thread_api_threads_post",
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThreadSnapshot"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/threads/{thread_id}": {
+      "get": {
+        "summary": "Get Thread",
+        "operationId": "get_thread_api_threads__thread_id__get",
+        "parameters": [
+          {
+            "name": "thread_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Thread Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThreadSnapshot"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/threads/{thread_id}/messages": {
+      "post": {
+        "summary": "Post Thread Message",
+        "operationId": "post_thread_message_api_threads__thread_id__messages_post",
+        "parameters": [
+          {
+            "name": "thread_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Thread Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunSnapshot"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runs": {
+      "post": {
+        "summary": "Post Run",
+        "operationId": "post_run_api_runs_post",
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunSnapshot"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runs/{run_id}": {
+      "get": {
+        "summary": "Get Run",
+        "operationId": "get_run_api_runs__run_id__get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunSnapshot"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runs/{run_id}/events": {
+      "get": {
+        "summary": "Get Run Events",
+        "operationId": "get_run_events_api_runs__run_id__events_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After"
+            }
+          },
+          {
+            "name": "after_seq",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After Seq"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/reports": {
+      "get": {
+        "summary": "Get Reports",
+        "operationId": "get_reports_api_reports_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReportSummary"
+                  },
+                  "type": "array",
+                  "title": "Response Get Reports Api Reports Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/reports/{report_id}/download": {
+      "get": {
+        "summary": "Download Report",
+        "operationId": "download_report_api_reports__report_id__download_get",
+        "parameters": [
+          {
+            "name": "report_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Report Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/reports/{report_id}": {
+      "get": {
+        "summary": "Get Report",
+        "operationId": "get_report_api_reports__report_id__get",
+        "parameters": [
+          {
+            "name": "report_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Report Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ArtifactDTO": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "default": "report"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary",
+            "default": ""
+          },
+          "reportId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reportid"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "ArtifactDTO"
+      },
+      "ClaimDTO": {
+        "properties": {
+          "claimRef": {
+            "type": "string",
+            "title": "Claimref"
+          },
+          "statement": {
+            "type": "string",
+            "title": "Statement"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "unverified",
+              "supported",
+              "contradicted",
+              "insufficient_evidence"
+            ],
+            "title": "Verdict"
+          },
+          "evidenceRefs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Evidencerefs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "claimRef",
+          "statement",
+          "verdict",
+          "evidenceRefs"
+        ],
+        "title": "ClaimDTO"
+      },
+      "EvalSettingDTO": {
+        "properties": {
+          "benchmark": {
+            "type": "string",
+            "title": "Benchmark",
+            "default": ""
+          },
+          "metric": {
+            "type": "string",
+            "title": "Metric",
+            "default": ""
+          },
+          "metricMeaning": {
+            "type": "string",
+            "title": "Metricmeaning",
+            "default": ""
+          },
+          "higherIsBetter": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Higherisbetter"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit",
+            "default": ""
+          },
+          "methodValue": {
+            "type": "string",
+            "title": "Methodvalue",
+            "default": ""
+          },
+          "baselineName": {
+            "type": "string",
+            "title": "Baselinename",
+            "default": ""
+          },
+          "baselineValue": {
+            "type": "string",
+            "title": "Baselinevalue",
+            "default": ""
+          },
+          "tableLabel": {
+            "type": "string",
+            "title": "Tablelabel",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "EvalSettingDTO",
+        "description": "One grounded result row (rows that failed grounding never reach the DTO)."
+      },
+      "EvidenceDTO": {
+        "properties": {
+          "evidenceRef": {
+            "type": "string",
+            "title": "Evidenceref"
+          },
+          "paperId": {
+            "type": "string",
+            "title": "Paperid"
+          },
+          "sourceRef": {
+            "type": "string",
+            "title": "Sourceref"
+          },
+          "sourceKind": {
+            "type": "string",
+            "title": "Sourcekind"
+          },
+          "sourceHash": {
+            "type": "string",
+            "title": "Sourcehash"
+          },
+          "locator": {
+            "$ref": "#/components/schemas/Locator"
+          },
+          "excerpt": {
+            "type": "string",
+            "title": "Excerpt"
+          },
+          "table": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TableContext"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "evidenceRef",
+          "paperId",
+          "sourceRef",
+          "sourceKind",
+          "sourceHash",
+          "locator",
+          "excerpt"
+        ],
+        "title": "EvidenceDTO"
+      },
+      "ExecutionDTO": {
+        "properties": {
+          "domainStatus": {
+            "type": "string",
+            "title": "Domainstatus"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/ExecutionTaskDTO"
+            },
+            "type": "array",
+            "title": "Tasks"
+          },
+          "budget": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Resources"
+            },
+            "type": "object",
+            "title": "Budget"
+          },
+          "managerInvocations": {
+            "type": "integer",
+            "title": "Managerinvocations",
+            "default": 0
+          },
+          "managerReasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Managerreasons"
+          },
+          "contextMode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "new_research",
+                  "report_followup"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contextmode"
+          }
+        },
+        "type": "object",
+        "required": [
+          "domainStatus",
+          "tasks"
+        ],
+        "title": "ExecutionDTO"
+      },
+      "ExecutionTaskDTO": {
+        "properties": {
+          "taskId": {
+            "type": "string",
+            "title": "Taskid"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "code",
+                  "single_llm",
+                  "agent_loop",
+                  "reuse"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode"
+          }
+        },
+        "type": "object",
+        "required": [
+          "taskId",
+          "role",
+          "kind",
+          "status"
+        ],
+        "title": "ExecutionTaskDTO"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "InsightDTO": {
+        "properties": {
+          "finding": {
+            "type": "string",
+            "title": "Finding",
+            "default": ""
+          },
+          "whyItMatters": {
+            "type": "string",
+            "title": "Whyitmatters",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "InsightDTO"
+      },
+      "Locator": {
+        "properties": {
+          "section_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Section Id"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "table_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Table Id"
+          },
+          "row": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Row"
+          },
+          "column": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Column"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Locator"
+      },
+      "PMRLDTO": {
+        "properties": {
+          "problem": {
+            "type": "string",
+            "title": "Problem",
+            "default": ""
+          },
+          "method": {
+            "type": "string",
+            "title": "Method",
+            "default": ""
+          },
+          "result": {
+            "type": "string",
+            "title": "Result",
+            "default": ""
+          },
+          "limitation": {
+            "type": "string",
+            "title": "Limitation",
+            "default": ""
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "complete",
+              "missing",
+              "invalid",
+              "unknown"
+            ],
+            "title": "Status",
+            "default": "unknown"
+          }
+        },
+        "type": "object",
+        "title": "PMRLDTO"
+      },
+      "PaperDTO": {
+        "properties": {
+          "paperId": {
+            "type": "string",
+            "title": "Paperid"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary",
+            "default": ""
+          },
+          "authors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Authors"
+          },
+          "published": {
+            "type": "string",
+            "title": "Published",
+            "default": ""
+          },
+          "subjects": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Subjects"
+          },
+          "metadataStatus": {
+            "type": "string",
+            "enum": [
+              "complete",
+              "missing",
+              "unknown"
+            ],
+            "title": "Metadatastatus",
+            "default": "unknown"
+          },
+          "sourceType": {
+            "type": "string",
+            "title": "Sourcetype",
+            "default": "arxiv"
+          },
+          "arxivId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arxivid"
+          },
+          "pdfUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pdfurl"
+          },
+          "githubRepos": {
+            "items": {
+              "$ref": "#/components/schemas/RepoDTO"
+            },
+            "type": "array",
+            "title": "Githubrepos"
+          },
+          "bibtex": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bibtex"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PMRLDTO"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "intuition": {
+            "type": "string",
+            "title": "Intuition",
+            "default": ""
+          },
+          "insights": {
+            "items": {
+              "$ref": "#/components/schemas/InsightDTO"
+            },
+            "type": "array",
+            "title": "Insights"
+          },
+          "evalSettings": {
+            "items": {
+              "$ref": "#/components/schemas/EvalSettingDTO"
+            },
+            "type": "array",
+            "title": "Evalsettings"
+          },
+          "setup": {
+            "$ref": "#/components/schemas/SetupDTO"
+          },
+          "tableCount": {
+            "type": "integer",
+            "title": "Tablecount",
+            "default": 0
+          },
+          "referenceCount": {
+            "type": "integer",
+            "title": "Referencecount",
+            "default": 0
+          },
+          "repository": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RepositoryDTO"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pmrlStatus": {
+            "type": "string",
+            "enum": [
+              "complete",
+              "missing",
+              "invalid",
+              "unknown"
+            ],
+            "title": "Pmrlstatus",
+            "default": "unknown"
+          },
+          "notesQuality": {
+            "type": "string",
+            "enum": [
+              "complete",
+              "fallback",
+              "invalid",
+              "missing",
+              "unknown"
+            ],
+            "title": "Notesquality",
+            "default": "unknown"
+          },
+          "sourceQuality": {
+            "$ref": "#/components/schemas/SourceQualityDTO"
+          }
+        },
+        "type": "object",
+        "required": [
+          "paperId",
+          "title"
+        ],
+        "title": "PaperDTO",
+        "description": "Safe paper metadata returned to the browser.\n\nDeliberately absent: ``extracted_text``, ``sections``, and\n``local_pdf_path``.  The graph may use those fields internally, but the\nbridge never serializes them to a client."
+      },
+      "RepoDTO": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "stars": {
+            "type": "integer",
+            "title": "Stars",
+            "default": 0
+          },
+          "framework": {
+            "type": "string",
+            "title": "Framework",
+            "default": "Python"
+          },
+          "isOfficial": {
+            "type": "boolean",
+            "title": "Isofficial",
+            "default": false
+          },
+          "description": {
+            "type": "string",
+            "title": "Description",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "url"
+        ],
+        "title": "RepoDTO"
+      },
+      "ReportDetail": {
+        "properties": {
+          "reportId": {
+            "type": "string",
+            "title": "Reportid"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updatedat"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          },
+          "markdown": {
+            "type": "string",
+            "title": "Markdown"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reportId",
+          "title",
+          "updatedAt",
+          "content",
+          "markdown"
+        ],
+        "title": "ReportDetail"
+      },
+      "ReportSummary": {
+        "properties": {
+          "reportId": {
+            "type": "string",
+            "title": "Reportid"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updatedat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reportId",
+          "title",
+          "updatedAt"
+        ],
+        "title": "ReportSummary"
+      },
+      "RepositoryDTO": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "html",
+              "github"
+            ],
+            "title": "Source"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url",
+          "source"
+        ],
+        "title": "RepositoryDTO"
+      },
+      "Resources": {
+        "properties": {
+          "tokens": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Tokens",
+            "default": 0
+          },
+          "llm_calls": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Llm Calls",
+            "default": 0
+          },
+          "tool_calls": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Tool Calls",
+            "default": 0
+          },
+          "cost_microunits": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Cost Microunits",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Resources"
+      },
+      "RunInput": {
+        "properties": {
+          "query": {
+            "type": "string",
+            "title": "Query",
+            "default": ""
+          },
+          "paperInputs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Paperinputs"
+          },
+          "pdfNames": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Pdfnames"
+          },
+          "fileNames": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Filenames"
+          }
+        },
+        "type": "object",
+        "title": "RunInput"
+      },
+      "RunResult": {
+        "properties": {
+          "papers": {
+            "items": {
+              "$ref": "#/components/schemas/PaperDTO"
+            },
+            "type": "array",
+            "title": "Papers"
+          },
+          "report": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report"
+          },
+          "reportId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reportid"
+          },
+          "reportReady": {
+            "type": "boolean",
+            "title": "Reportready",
+            "default": false
+          },
+          "bibtex": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bibtex"
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          },
+          "answerSummary": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answersummary"
+          },
+          "citationGraph": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Citationgraph"
+          }
+        },
+        "type": "object",
+        "title": "RunResult"
+      },
+      "RunSnapshot": {
+        "properties": {
+          "schemaVersion": {
+            "type": "integer",
+            "title": "Schemaversion",
+            "default": 1
+          },
+          "execution": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Execution"
+          },
+          "runId": {
+            "type": "string",
+            "title": "Runid"
+          },
+          "input": {
+            "$ref": "#/components/schemas/RunInput"
+          },
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "idle",
+              "running",
+              "success",
+              "degraded",
+              "error"
+            ],
+            "title": "Status"
+          },
+          "threadId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Threadid"
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          },
+          "currentNode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currentnode"
+          },
+          "traceEvents": {
+            "items": {
+              "$ref": "#/components/schemas/TraceEvent"
+            },
+            "type": "array",
+            "title": "Traceevents"
+          },
+          "result": {
+            "$ref": "#/components/schemas/RunResult"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "seq": {
+            "type": "integer",
+            "title": "Seq",
+            "default": 0
+          },
+          "progress": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Progress",
+            "default": 0.0
+          },
+          "timings": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Timings"
+          },
+          "startedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Startedat"
+          },
+          "createdAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Createdat"
+          },
+          "updatedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updatedat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "runId",
+          "input",
+          "provider",
+          "model",
+          "status"
+        ],
+        "title": "RunSnapshot"
+      },
+      "SetupDTO": {
+        "properties": {
+          "datasets": {
+            "type": "string",
+            "title": "Datasets",
+            "default": ""
+          },
+          "trainingConfig": {
+            "type": "string",
+            "title": "Trainingconfig",
+            "default": ""
+          },
+          "hardware": {
+            "type": "string",
+            "title": "Hardware",
+            "default": ""
+          },
+          "compute": {
+            "type": "string",
+            "title": "Compute",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "SetupDTO"
+      },
+      "SourceQualityDTO": {
+        "properties": {
+          "heading": {
+            "type": "string",
+            "enum": [
+              "heading",
+              "fallback",
+              "unknown"
+            ],
+            "title": "Heading",
+            "default": "unknown"
+          },
+          "parserStatus": {
+            "type": "string",
+            "enum": [
+              "success",
+              "degraded",
+              "error",
+              "unknown"
+            ],
+            "title": "Parserstatus",
+            "default": "unknown"
+          },
+          "coverageStatus": {
+            "type": "string",
+            "enum": [
+              "complete",
+              "incomplete",
+              "unknown"
+            ],
+            "title": "Coveragestatus",
+            "default": "unknown"
+          },
+          "missingSections": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missingsections"
+          },
+          "sourceFormat": {
+            "type": "string",
+            "enum": [
+              "pdf",
+              "html",
+              "mixed",
+              "unknown"
+            ],
+            "title": "Sourceformat",
+            "default": "unknown"
+          },
+          "codeStatus": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "unknown"
+            ],
+            "title": "Codestatus",
+            "default": "unknown"
+          },
+          "codeUrls": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Codeurls"
+          },
+          "warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warning"
+          }
+        },
+        "type": "object",
+        "title": "SourceQualityDTO",
+        "description": "Measured parser metadata safe to show beside one paper's source."
+      },
+      "TableContext": {
+        "properties": {
+          "caption": {
+            "type": "string",
+            "title": "Caption",
+            "default": ""
+          },
+          "headers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Headers"
+          },
+          "rows": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Rows"
+          },
+          "footnotes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Footnotes",
+            "default": []
+          },
+          "setup": {
+            "type": "string",
+            "title": "Setup",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "headers",
+          "rows"
+        ],
+        "title": "TableContext"
+      },
+      "ThreadMessage": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "user",
+              "assistant"
+            ],
+            "title": "Role"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content",
+            "default": ""
+          },
+          "runId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          },
+          "attachments": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Attachments"
+          },
+          "reportId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reportid"
+          },
+          "query": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Query"
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "role",
+          "createdAt"
+        ],
+        "title": "ThreadMessage"
+      },
+      "ThreadRunDTO": {
+        "properties": {
+          "runId": {
+            "type": "string",
+            "title": "Runid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "idle",
+              "running",
+              "success",
+              "degraded",
+              "error"
+            ],
+            "title": "Status"
+          },
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "currentNode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currentnode"
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          },
+          "reportId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reportid"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updatedat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "runId",
+          "status",
+          "provider",
+          "model",
+          "createdAt",
+          "updatedAt"
+        ],
+        "title": "ThreadRunDTO"
+      },
+      "ThreadSnapshot": {
+        "properties": {
+          "threadId": {
+            "type": "string",
+            "title": "Threadid"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updatedat"
+          },
+          "runIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Runids"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/ThreadMessage"
+            },
+            "type": "array",
+            "title": "Messages"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/ThreadRunDTO"
+            },
+            "type": "array",
+            "title": "Runs"
+          },
+          "artifacts": {
+            "items": {
+              "$ref": "#/components/schemas/ArtifactDTO"
+            },
+            "type": "array",
+            "title": "Artifacts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "threadId",
+          "title",
+          "createdAt",
+          "updatedAt"
+        ],
+        "title": "ThreadSnapshot"
+      },
+      "ThreadSummary": {
+        "properties": {
+          "threadId": {
+            "type": "string",
+            "title": "Threadid"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updatedat"
+          },
+          "runIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Runids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "threadId",
+          "title",
+          "createdAt",
+          "updatedAt"
+        ],
+        "title": "ThreadSummary"
+      },
+      "TraceEvent": {
+        "properties": {
+          "runId": {
+            "type": "string",
+            "title": "Runid"
+          },
+          "seq": {
+            "type": "integer",
+            "title": "Seq"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "step.started",
+              "step.updated",
+              "step.completed",
+              "assistant.delta",
+              "assistant.completed",
+              "answer.summary",
+              "run.completed",
+              "run.failed"
+            ],
+            "title": "Type"
+          },
+          "node": {
+            "type": "string",
+            "title": "Node"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "default": "workflow"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage"
+          },
+          "parallelGroup": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parallelgroup"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "default": "running"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary",
+            "default": ""
+          },
+          "details": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details"
+          },
+          "facts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TraceFacts"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "delta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delta"
+          },
+          "answerSummary": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answersummary"
+          },
+          "reportReady": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reportready"
+          },
+          "citationGraph": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Citationgraph"
+          },
+          "bibtex": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bibtex"
+          },
+          "links": {
+            "items": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Links"
+          },
+          "durationMs": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Durationms"
+          },
+          "timings": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Timings"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp"
+          },
+          "progress": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Progress",
+            "default": 0.0
+          }
+        },
+        "type": "object",
+        "required": [
+          "runId",
+          "seq",
+          "type",
+          "node",
+          "label",
+          "timestamp"
+        ],
+        "title": "TraceEvent"
+      },
+      "TraceFacts": {
+        "properties": {
+          "intent": {
+            "type": "string",
+            "enum": [
+              "direct_read",
+              "search",
+              "followup"
+            ],
+            "title": "Intent"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "resultCount": {
+            "type": "integer",
+            "title": "Resultcount"
+          },
+          "selectedCount": {
+            "type": "integer",
+            "title": "Selectedcount"
+          },
+          "retryCount": {
+            "type": "integer",
+            "title": "Retrycount"
+          },
+          "paperCount": {
+            "type": "integer",
+            "title": "Papercount"
+          },
+          "failedPdfCount": {
+            "type": "integer",
+            "title": "Failedpdfcount"
+          },
+          "repositoryCount": {
+            "type": "integer",
+            "title": "Repositorycount"
+          },
+          "bibtexCount": {
+            "type": "integer",
+            "title": "Bibtexcount"
+          },
+          "noteFallbackPaperIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notefallbackpaperids"
+          },
+          "reportAvailable": {
+            "type": "boolean",
+            "title": "Reportavailable"
+          },
+          "reportId": {
+            "type": "string",
+            "title": "Reportid"
+          },
+          "paperFacts": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Paperfacts"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "tableCount": {
+            "type": "integer",
+            "title": "Tablecount"
+          },
+          "referenceCount": {
+            "type": "integer",
+            "title": "Referencecount"
+          },
+          "hardwareFoundCount": {
+            "type": "integer",
+            "title": "Hardwarefoundcount"
+          },
+          "insightCount": {
+            "type": "integer",
+            "title": "Insightcount"
+          },
+          "evalSettings": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Evalsettings"
+          },
+          "hardwareStatedCount": {
+            "type": "integer",
+            "title": "Hardwarestatedcount"
+          },
+          "seeds": {
+            "type": "integer",
+            "title": "Seeds"
+          },
+          "pool": {
+            "type": "integer",
+            "title": "Pool"
+          },
+          "nodeCount": {
+            "type": "integer",
+            "title": "Nodecount"
+          },
+          "edgeCount": {
+            "type": "integer",
+            "title": "Edgecount"
+          },
+          "graphStatus": {
+            "type": "string",
+            "title": "Graphstatus"
+          },
+          "refsTotal": {
+            "type": "integer",
+            "title": "Refstotal"
+          },
+          "refsResolved": {
+            "type": "integer",
+            "title": "Refsresolved"
+          },
+          "durationMs": {
+            "type": "integer",
+            "title": "Durationms"
+          },
+          "repoSource": {
+            "type": "string",
+            "title": "Reposource"
+          },
+          "sectionCount": {
+            "type": "integer",
+            "title": "Sectioncount"
+          },
+          "keyResultCount": {
+            "type": "integer",
+            "title": "Keyresultcount"
+          },
+          "resultRowCount": {
+            "type": "integer",
+            "title": "Resultrowcount"
+          },
+          "llmCalls": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Llmcalls"
+          },
+          "timings": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Timings"
+          }
+        },
+        "type": "object",
+        "title": "TraceFacts",
+        "description": "Allowlisted, structured facts from a public state update.\n\nThe graph state contains private PDF/cache fields and free-form model\noutput.  Only these measured counters and identifiers cross the HTTP\nboundary.  ``total=False`` keeps facts sparse: an absent value means that\nthe corresponding node update did not provide that measurement."
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

@@ -1,0 +1,2246 @@
+{
+  "extraction_version": 2,
+  "paper_id": "arxiv_2205.11916",
+  "title": "Large Language Models are Zero-Shot Reasoners",
+  "local_pdf_path": null,
+  "sections": {
+    "abstract": "Pretrained large language models (LLMs) are widely used in many sub-fields of natural language processing (NLP) and generally known as excellent few-shot learners with task-specific exemplars. Notably, chain of thought (CoT) prompting, a recent technique for eliciting complex multi-step reasoning through step-by-step answer examples, achieved the state-of-the-art performances in arithmetics and symbolic reasoning, difficult system-2 tasks that do not follow the standard scaling laws for LLMs. While these successes are often attributed to LLMs’ ability for few-shot learning, we show that LLMs are decent zero-shot reasoners by simply adding “Let’s think step by step” before each answer. Experimental results demonstrate that our Zero-shot-CoT, using the same single prompt template, significantly outperforms zero-shot LLM performances on diverse benchmark reasoning tasks including arithmetics (MultiArith, GSM8K, AQUA-RAT, SVAMP), symbolic reasoning (Last Letter, Coin Flip), and other logical reasoning tasks (Date Understanding, Tracking Shuffled Objects), without any hand-crafted few-shot examples, e.g. increasing the accuracy on MultiArith from 17.7% to 78.7% and GSM8K from 10.4% to 40.7% with large-scale InstructGPT model (text-davinci-002), as well as similar magnitudes of improvements with another off-the-shelf large model, 540B parameter PaLM. The versatility of this single prompt across very diverse reasoning tasks hints at untapped and understudied fundamental zero-shot capabilities of LLMs, suggesting high-level, multi-task broad cognitive capabilities may be extracted by simple prompting. We hope our work not only serves as the minimal strongest zero-shot baseline for the challenging reasoning benchmarks, but also highlights the importance of carefully exploring and analyzing the enormous zero-shot knowledge hidden inside LLMs before crafting finetuning datasets or few-shot exemplars.",
+    "methodology": "2 Background\nWe briefly review the two core preliminary concepts that form the basis of this work: the advent of large language models (LLMs) and prompting, and chain of thought (CoT) prompting for multi-step reasoning.\nLarge language models and prompting\nA language model (LM), is a model that looks to estimate the probability distribution over text. Recently, scaling improvements through larger model sizes (from a few million (Merity et al. 2016) to hundreds of millions (Devlin et al. 2019) to hundreds of billions (Brown et al. 2020) parameters) and larger data (e.g. webtext corpora (Gao et al. 2020)) have enabled pre-trained large language models (LLMs) to be incredibly adept at many downstream NLP tasks. Besides the classic “pre-train and fine-tune” paradigm (Liu et al. 2021b), models scaled to 100B+ parameters exhibit properties conducive to few-shot learning (Brown et al. 2020), by way of in context learning, where one can use a text or template known as a prompt to strongly guide the generation to output answers for desired tasks, thus beginning an era of “pre-train and prompt” (Liu et al. 2021a). In work, we call such prompts with explicit conditioning on few task examples as few-shot prompts, and other template-only prompts as zero-shot prompts.\nChain of thought prompting\nMulti-step arithmetic and logical reasoning benchmarks have particularly challenged the scaling laws of large language models (Rae et al. 2021). Chain of thought (CoT) prompting (Wei et al. 2022), an instance of few-shot prompting, proposed a simple solution by modifying the answers in few-shot examples to step-by-step answers, and achieved significant boosts in performance across these difficult benchmarks, especially when combined with very large language models like PaLM (Chowdhery et al. 2022). The top row of Figure 1 shows standard few-shot prompting against (few-shot) CoT prompting. Notably, few-shot learning was taken as a given for tackling such difficult tasks, and the zero-shot baseline performances were not even reported in the original work (Wei et al. 2022). To differentiate it from our method, we call Wei et al. 2022 as Few-shot-CoT in this work.\n3 Zero-shot Chain of Thought\nWe propose Zero-shot-CoT, a zero-shot template-based prompting for chain of thought reasoning. It differs from the original chain of thought prompting (Wei et al. 2022) as it does not require step-by-step few-shot examples, and it differs from most of the prior template prompting (Liu et al. 2021b) as it is inherently task-agnostic and elicits multi-hop reasoning across a wide range of tasks with a single template. The core idea of our method is simple, as described in Figure 1: add Let’s think step by step, or a a similar text (see Table 4), to extract step-by-step reasoning.\n3.1 Two-stage prompting\nWhile Zero-shot-CoT is conceptually simple, it uses prompting twice to extract both reasoning and answer, as explained in Figure 2. In contrast, the zero-shot baseline (see the bottom-left in Figure 1) already uses prompting in the form of “The answer is”, to extract the answers in correct formats. Few-shot prompting, standard or CoT, avoids needing such answer-extraction prompting by explicitly designing the few-shot example answers to end in such formats (see the top-right and top-left in Figure 1). In summary, Few-shot-CoT (Wei et al. 2022) requires careful human engineering of a few prompt examples with specific answer formats per task, while Zero-shot-CoT requires less engineering but requires prompting LLMs twice.\n1st prompt: reasoning extraction\nIn this step we first modify the input question x into a prompt x^′ using a simple template “Q: [X]. A: [T]”, where [X] is an input slot for x and [T] is an slot for hand-crafted trigger sentence t that would extract chain of though to answer the question x. For example, if we use “Let’s think step by step” as a trigger sentence, the prompt x^′ would be “Q: [X]. A: Let’s think step by step.”. See Table 4 for more trigger examples. Prompted text x^′ is then fed into a language model and generate subsequent sentence z. We can use any decoding strategy, but we used greedy decoding throughout the paper for the simplicity.\n2nd prompt: answer extraction\nIn the second step, we use generated sentence z along with prompted sentence x^′ to extract the final answer from the language model. To be concrete, we simply concatenate three elements as with “[X′] [Z] [A]”: [X′] for 1st prompt x^′, [Z] for sentence z generated at the first step, and [A] for a trigger sentence to extract answer. The prompt for this step is self-augmented, since the prompt contains the sentence z generated by the same language model. In experiment, we use slightly different answer trigger depending on the answer format. For example, we use “Therefore, among A through E, the answer is” for multi-choice QA, and “Therefore, the answer (arabic numerals) is” for math problem requiring numerical answer. See Appendix A.5 for the lists of answer trigger sentences. Finally, the language model is fed the prompted text as input to generate sentences y and parse the final answer. See “Answer Cleansing” at §4 for the parser details.\nFigure 2: Full pipeline of Zero-shot-CoT as described in § 3: we first use the first “reasoning” prompt to extract a full reasoning path from a language model, and then use the second “answer” prompt to extract the answer in the correct format from the reasoning text.",
+    "setup": "Hardware and compute mentions found elsewhere in the paper:\nDid you include the total amount of compute and the type of resources used (e.g., type of GPUs, internal cluster, or cloud provider)?\nTraining Dataset Details\nA limitation of the work is the lack of public information on the details of training datasets used for LLMs, e.g. 001 vs 002 for GPT models, original GPT3 vs InstructGPT (Ouyang et al. 2022), and data for PaLM models (Chowdhery et al. 2022). However, big performance increases from Zero-shot to Zero-shot-CoT in all recent large models (InstructGPT 001 or 002, Original GPT3, and PaLM) and consistent improvements in both arithmetic and non-arithmetic tasks suggest that the models are unlikely simply memorizing, but instead capturing a task-agnostic multi-step reasoning capability for generic problem solving. While most results are based on InstructGPT since it is the best performing open-access LLM, key results are reproduced on PaLM, and dataset details in InstructGPT (Appendix A, B, and F in Ouyang et al. 2022) also confirm that it is not specially engineered for multi-step reasoning.\nAppendix A Details of Experimental Setup\nA.1 Code\nCode is available at https://github.com/kojima-takeshi188/zero_shot_cot.\nA.2 Datasets\nA.2.1 Dataset Description\nTable 7summarizes the description of each dataset used in our experiment.\n[Table 7 Dataset Description. Our experiments used publicly available datasets except for “Last Letters” and “Coin Flip” datasets. We created these two datasets. See Appendix A.2.2 for the details. (*1) N : Number, M : Pick up one from multiple choices, Y : Answer Yes or No, F : Free Format. (*2) Average number of words in questions texts.]\nDataset | Answer Format (*1) | # of samples | Avg # words (*2) | Data split (filename) used for our experiment | License\nSingleEq | N | 508 | 27.4 | questions.json | No License\nAddSub | N | 395 | 31.5 | AddSub.json | Unspecified\nMultiArith | N | 600 | 31.8 | MultiArith.json | Unspecified\nGSM8K | N | 1319 | 46.9 | test.jsonl | MIT License\nAQUA-RAT | M | 254 | 51.9 | test.jsonl | Apache-2.0\nSVAMP | N | 1000 | 31.8 | SVAMP.json | MIT License\nCommonsenseQA | M | 1221 | 27.8 | dev_rand_split.jsonl | Unspecified\nStrategyQA | Y | 2290 | 9.6 | task.json | Apache-2.0\nDate Understanding | M | 369 | 35.0 | task.json | Apache-2.0\nShuffled Objects | M | 750 | 91.1 | three_objects/task.json | Apache-2.0\nLast Letters | F | 500 | 15.0 | - | -\nCoin Flip | Y | 500 | 37.0 | - | -\nA.2.2 Dataset creation\nRegarding “Last Letter Concatenation” and “Coin Flip”, datasets are not publicly available so we created the datasets following Wei et al. 2022 with a minor rephrasing of the question template. Specifically, as for Last Letter Concatenation, we use the following template. We randomly select human names from names-dataset library (https://pypi.org/project/names-dataset/) and insert them into {Name1} through {Name4}.\n• ’Take the last letters of each words in \"{Name1} {Name2} {Name3} {Name4}\" and concatenate them.’\nAs for Coin Flip, we use the following template. We randomly select human names from names-dataset library and insert them into {Name1} through {Name4}. We also randomly pick up “flips” or “does not flip” and insert the phrase into each {flips | does not flip} part, respectively.\n• ’A coin is heads up. {Name1} {flips | does not flip} the coin. {Name2} {flips | does not flip} the coin. {Name3} {flips | does not flip} the coin. {Name4} {flips | does not flip} the coin. Is the coin still heads up? Note that \"flip\" here means \"reverse\".’\nA.3 Language Models\nOur experiment uses multiple language models as described at Table 8\n[Table 8 Description of language models. (*1) As for Original GPT3 models, we assign model size information to each model by referring to https://blog.eleuther.ai/gpt3-model-sizes/ and https://beta.openai.com/docs/model-index-for-researchers. (*2) There is no official information about the model size of Instruct GPT3. We infer from the API name that the order of model size of Instruct GPT3 matches that of Original GPT3.]\nLanguage Model | # of params | Library / API Name | Model Name in Library / API | License\nPaLM | 540B | - | - | unspecified\nPaLM | 62B | - | - | unspecified\nPaLM | 8B | - | - | unspecified\nOriginal GPT3 | 175B (*1) | OpenAI API | davinci | unspecified\nOriginal GPT3 | 6.7B (*1) | OpenAI API | curie | unspecified\nOriginal GPT3 | 1.3B (*1) | OpenAI API | babbage | unspecified\nOriginal GPT3 | 0.3B (*1) | OpenAI API | ada | unspecified\nInstruct GPT3 | - (*2) | OpenAI API | text-davinci-002 | unspecified\nInstruct GPT3 | - (*2) | OpenAI API | text-davinci-001 | unspecified\nInstruct GPT3 | - (*2) | OpenAI API | text-curie-001 | unspecified\nInstruct GPT3 | - (*2) | OpenAI API | text-babbage-001 | unspecified\nInstruct GPT3 | - (*2) | OpenAI API | text-ada-001 | unspecified\nOPT | 13B | Hugging Face Library | opt-13b | Apache-2.0\nT0 | 11B | Hugging Face Library | T0pp | Apache-2.0\nGPT-J | 6B | Hugging Face Library | gptj | Apache-2.0\nGPT-Neo | 2.7B | Hugging Face Library | gpt-neo | Apache-2.0\nGPT-2 | 1.5B | Hugging Face Library | gpt2-xl | Apache-2.0\nA.4 Implementation details\nFor Original GPT-3 and Instruct-GPT3, we used OpenAI API. For OPT, T0, GPT-J, GPT-Neo, and GPT-2, we used Hugging Face Transformer Library [Wolf et al. 2020]. We set max_tokens = 128 and used greedy decoding (temperature = 0 in the case of OpenAI API) across all the methods and models except PaLM. For PaLM, we used ‘TopK=1’ for greedy deterministic decoding and max_tokens = 256. “Q:” is set as a customized stop sequence for all the models except for Instruct-GPT3 to stop the models from repeating questions and answers by themselves. We run our experiments on cloud V100 instances without GPU for GPT-3 models, on cloud A100x8 GPU(60GB) instances for T0 and OTP, and on cloud A100x1 GPU(60GB) instances for GPT-J, GPT-Neo, and GPT-2. Our implementation is in PyTorch [Paszke et al. 2019].\nA.5 Prompts For Answer Extraction\nTable 9and Table 10 summar",
+    "experiments": "4 Experiment\nTasks and datasets\nWe evaluate our proposal on 12 datasets from four categories of reasoning tasks: arithmetic, commonsense, symbolic, and other logical reasoning tasks. See Appendix A.2 for the detailed description of each datasets.\nFor arithmetic reasoning, we consider the following six datasets: (1) SingleEq (Koncel-Kedziorski et al. 2015), (2) AddSub (Hosseini et al. 2014), (3) MultiArith (Roy and Roth 2015), (4) AQUA-RAT (Ling et al. 2017), (5) GSM8K (Cobbe et al. 2021), and (6) SVAMP (Patel et al. 2021). The first three are from the classic Math World Problem Repository (Koncel-Kedziorski et al. 2016), and the last three are from more recent benchmarks. SingleEq and AddSub contain easier problems, which do not require multi-step calculation to solve the tasks. MultiArith, AQUA-RAT, GSM8k, and SVAMP are more challenging datasets that require multi-step reasoning to solve.\nFor commonsense reasoning, we use CommonsenseQA (Talmor et al. 2019) and StrategyQA (Geva et al. 2021). CommonsenseQA asks questions with complex semantics that often require reasoning based on prior knowledge (Talmor et al. 2019). StrategyQA requires models to infer an implicit multi-hop reasoning to answer questions (Geva et al. 2021).\nFor symbolic reasoning, we use Last Letter Concatenation and Coin Flip (Wei et al. 2022). Last letter Concatenation asks the model to concatenate the last letters of each word. We used randomly selected four names for each sample. Coin Flip asks the model to answer whether a coin is still heads up after people either flip or do not flip the coin. We created samples of four times flip or not flip trials. Although these tasks are easy for humans, LMs typically exhibit a flat scaling curve.\nFor other logical reasoning tasks, we choose two evaluation sets from the BIG-bench effort (Srivastava et al. 2022): Date Understanding 1 While prior work (Wei et al. 2022) categorized Date Understanding task into Common Sense reasoning, our study categorized this task into logical reasoning because this task requires less prior knowledge and more logical reasoning between dates. and Tracking Shuffled Objects. Date Understanding asks models to infer the date from a context. Tracking Shuffled Objects tests a model’s ability to infer the final state of objects given its initial state and a sequence of object shuffling. We used a dataset of tracking three shuffled objects for our experiment.\nModels\nWe experiment with 17 models in total. Main experiments are conducted with Instruct-GPT3 (Ouyang et al. 2022) (text-ada/babbage/curie/davinci-001 and text-davinci-002) 2 Our experiment for Instruct GPT-3 models includes both text-****-001 and text-davinci-002. Text-davinci-002 differs from text-****-001 in that they use different fine-tuning data depending on the date range collected from the APIs. Specifically, text-davinci-002 uses data up to Jun 2021, while text-****-001 uses data up to Oct 2019. (See https://beta.openai.com/docs/engines/gpt-3), original GPT3 (Brown et al. 2020) (ada, babbage, curie, and davinci) 3 Our experiments with GPT3 series are conducted by using OpenAI API between April-2022 and May-2022, except for No.10-16 in Table 4 in Aug-2022., and PaLM (Chowdhery et al. 2022) (8B, 62B, and 540B). In addition, we used GPT-2(Radford et al. 2019), GPT-Neo(Black et al. 2021), GPT-J(Wang and Komatsuzaki 2021), T0 (Sanh et al. 2022), and OPT (Zhang et al. 2022) for model scaling study. The size of LMs ranges from 0.3B to 540B. We include both standard (e.g. GPT-3 and OPT), and instruction following variants (e.g. Instruct-GPT3 and T0). See Appendix A.3 for model description details. Unless otherwise stated, we use text-davinci-002 throughout the experiments.\nBaselines\nWe compare our Zero-shot-CoT mainly to standard Zero-shot prompting to verify the effectiveness of its chain of thought reasoning. For Zero-shot experiments, similar answer prompts as Zero-shot-CoT are used as default. See Appendix A.5 for detail. To better evaluate the zero-shot ability of LLMs on reasoning tasks, we also compare our method to Few-shot and Few-shot-CoT baselines from (Wei et al. 2022), using the same in-context examples. Throughout the experiments, we use greedy decoding across all the methods. For the zero-shot approaches, the results are therefore deterministic. For the few-shot approaches, since the order of in-context examples could affect the results (Lu et al. 2022), we run each experiment only once with a fixed seed across all methods and datasets, for fair comparisons with the zero-shot methods. Wei et al. 2022 showed that the order of examples did not cause large variance in CoT experiments.\nAnswer cleansing\nAfter the model outputs a text by answer extraction (see § 3 and Figure 2), our method picks up only the part of the answer text that first satisfies the answer format. For example, if the answer prompting outputs “probably 375 and 376” on arithmetic tasks, we extract the first number “375” and set it as the model prediction. In the case of multiple-choice, the first large letter we encounter is set as the prediction. See Appendix A.6 for more detail. Standard Zero-shot method follows the same idea. For Few-shot and Few-shot-CoT methods, we follow (Wang et al. 2022) and first extract the answer text after \"The answer is \" from the model output, and apply the same answer cleansing to parse the answer text. If “The answer is” is not found in the model output, we search from the back of the text and set the first text that satisfies the answer format as the prediction.\n4.1 Results\n[Table 1 Accuracy comparison of Zero-shot-CoT with Zero-shot on each tasks. The values on the left side of each task are the results of using answer extraction prompts depending on answer format as described at § 3. The values on the right side are the result of additional experiment where standard answer prompt \"The answer is\" is used for answer extraction. See Appendix A.5 for detail setups.]\n| Arithmetic | Arithmetic | Arithmetic | Arithmetic | Arithmetic | Arithmetic\n| SingleEq | AddSub | MultiArith | GSM8K | AQUA | SVAMP\nzero-shot | 74.6/78.7 | 72.2/77.0 | 17.7/22.7 | 10.4/12.5 | 22.4/22.4 | 58.8/58.7\nzero-shot-cot | 78.0/78.7 | 69.6/74.7 | 78.7/79.3 | 40.7/40.5 | 33.5/31.9 | 62.1/63.7\n[Table 1 Accuracy comparison of Zero-shot-CoT with Zero-shot on each tasks. The values on the left side of each task are the results of using answer extraction prompts depending on answer format as described at § 3. The values on the right side are the result of additional experiment where standard answer prompt \"The answer is\" is used for answer extraction. See Appendix A.5 for detail setups.]\n| Common Sense | Common Sense | Other Reasoning Tasks | Other Reasoning Tasks | Symbolic Reasoning | Symbolic Reasoning\n| Common | Strategy | Date | Shuffled | Last Letter | Coin Flip\n| SenseQA | QA | Understand | Objects | (4 words) | (4 times)\nzero-shot | 68.8/72.6 | 12.7/54.3 | 49.3/33.6 | 31.3/29.7 | 0.2/- | 12.8/53.8\nzero-shot-cot | 64.6/64.0 | 54.8/52.3 | 67.5/61.8 | 52.4/52.9 | 57.6/- | 91.4/87.8\nZero-shot-CoT vs. Zero-shot\nTable 1summarize accuracy of our method (Zero-shot-CoT) and standard zero-shot prompting (Zero-shot) for each dataset. Zero-shot-CoT substantially outperforms four out of six arithmetic reasoning tasks (MultiArith, GSM8K, AQUA, SVAMP), all symbolic reasoning, and all other logical reasoning tasks (from BIG-bench (Srivastava et al. 2022)). For example, Zero-shot-CoT achieves score gains from 17.7% to 78.7% on MultiArith and from 10.4% to 40.7% on GSM8K. Our method gives on-par performances for the remaining two arithmetic reasoning tasks (SingleEq and AddSub), which is expected since they do not require multi-step reasoning.\nIn commonsense reasoning tasks, Zero-shot-CoT does not provide performance gains. It is expected as Wei et al. 2022 also reports that even Few-shot-CoT does not provide performance gains on Lambda (135B), but does improve StrategyQA when combined with substantially larger PaLM (540B) model, which may also apply for ours. More importantly, we observe that many generated chain of thought themselves are surprisingly logically correct or only contains human-understandable mistakes (See Table 3), suggesting that Zero-shot-CoT does elicit for better commonsense reasoning even when the task metrics do not directly reflect it. We provide samples generated by Zero-shot-CoT for each dataset in Appendix B.\n[Table 2 Comparison with baseline methods using accuracies on MultiArith and GSM8K. text-davinci-002 is used as the model if not specified. We used the same 8 examples as described in (Wei et al. 2022) for Few-shot and Few-shot-CoT settings. (*1) To verify the variance of changing examples, we report two results for 4-shot-cot by splitting the eight examples into two groups. (*2) We insert “Let’s think step by step.” at the beginning of answer part of each exemplars for Few-shot-CoT to test performance gains. Further experiment results with PaLM are found at Appendix D]\n| MultiArith | GSM8K\nZero-Shot | 17.7 | 10.4\nFew-Shot (2 samples) | 33.7 | 15.6\nFew-Shot (8 samples) | 33.8 | 15.6\nZero-Shot-CoT | 78.7 | 40.7\nFew-Shot-CoT (2 samples) | 84.8 | 41.3\nFew-Shot-CoT (4 samples : First) (*1) | 89.2 | -\nFew-Shot-CoT (4 samples : Second) (*1) | 90.5 | -\nFew-Shot-CoT (8 samples) | 93.0 | 48.7\nZero-Plus-Few-Shot-CoT (8 samples) (*2) | 92.8 | 51.5\nFinetuned GPT-3 175B (Wei et al. 2022) | - | 33\nFinetuned GPT-3 175B + verifier (Wei et al. 2022) | - | 55\nPaLM 540B: Zero-Shot | 25.5 | 12.5\nPaLM 540B: Zero-Shot-CoT | 66.1 | 43.0\nPaLM 540B: Zero-Shot-CoT + self consistency | 89.0 | 70.1\nPaLM 540B: Few-Shot (Wei et al. 2022) | - | 17.9\nPaLM 540B: Few-Shot-CoT (Wei et al. 2022) | - | 56.9\nPaLM 540B: Few-Shot-CoT + self consistency (Wang et al. 2022) | - | 74.4\n(a) MultiArith on Original GPT-3(b) MultiArith on Instruct GPT-3(c) GMS8K on PaLM\nFigure 3: Model scale study with various types of models. S: text-ada-001, M: text-babbage-001, L: text-curie-001, XL: text-davinci-002. See Appendix A.3 and E for the detail.\nComparison with other baselines\nTable 2compares the performances on two arithmetic reasoning benchmarks (MultiArith and GSM8K) across Zero-shot-CoT and baselines. The large gap between standard prompting (1st block) and chain of thought prompting (2nd block) suggests that these tasks are difficult without eliciting multi-step reasoning. Major improvements are confirmed on both Instruct GPT-3 (text-davinci-002) and PaLM (540B) models (4th block). While Zero-shot-CoT naturally underperforms Few-shot-CoT, it substantially outperforms standard Few-shot prompting with even 8 examples per task. For GSM8K, Zero-shot-CoT with Instruct GPT-3 (text-davinci-002) also outperforms finetuned GPT-3 and standard few-shot prompting with large models (PaLM, 540B), reported in Wei et al. 2022 (3rd and 4th block). See App. D for more experiment results with PaLM.\nDoes model size matter for zero-shot reasoning?\nFigure 3compares performance of various language models on MultiArith / GSM8K. Without chain of thought reasoning, the performance does not increase or increases slowly as the model scale is increased, i.e., the curve is mostly flat. In contrast, the performance drastically increases with chain of thought reasoning, as the model size gets bigger, for Original/Instruct GPT-3 and PaLM. When the model size is smaller, chain of thought reasoning is not effective. This result aligns with the few-shot experiment results in Wei et al. 2022. Appendix E shows extensive experiment results using wider variety of language models, including GPT-2, GPT-Neo, GPT-J, T0, and OPT. We also manually investigated the quality of generated chain of thought, and large-scale models clearly demonstrate better reasoning (See Appendix B for the sampled outputs for each model).\nError Analysis\n[Table 3 Examples generated by Zero-Shot-CoT on CommonsenseQA for Error Analysis.]\nExample 1 (Reasoning is correct.) | Example 2 (Model cannot ch",
+    "limitations": "5 Discussion and Related Work\n[Table 6 Summary of related work on arithmetic/commonsense reasoning tasks. Category denotes the training strategy. CoT denotes whether to output chain of thought. Task column lists the tasks that are performed in corresponding papers. AR: Arithmetic Reasoning, CR: Commonsense Reasoning.]\nMethod | Category | CoT | Task | Model\nRajani et al. 2019 | Fine-Tuning | checkmark | CR | GPT\nCobbe et al. 2021 | Fine-Tuning | checkmark | AR | GPT-3\nZelikman et al. 2022 | Fine-Tuning | checkmark | AR,CR | GPT-3, etc\nNye et al. 2022 | Fine-Tuning 4 Nye et al. 2022 also evaluates few-shot settings, but the few-shot performances on their domains are worse than the fine-tuning results. | checkmark | AR | Transformer(Decoder)\nBrown et al. 2020 | Few/Zero-Shot | | CR | GPT-3\nSmith et al. 2022 | Few/Zero-Shot | | AR,CR | MT-NLG\nRae et al. 2021 | Few-Shot | | AR,CR | Gopher\nWei et al. 2022 | Few-Shot | checkmark | AR,CR | PaLM, LaMBDA, GPT-3\nWang et al. 2022 | Few-Shot | checkmark | AR,CR | PaLM, etc\nChowdhery et al. 2022 | Few-Shot | checkmark | AR,CR | PaLM\nShwartz et al. 2020 | Zero-Shot | checkmark | CR | GPT-2, etc\nReynolds and McDonell 2021 | Zero-Shot | checkmark | AR | GPT-3\nZero-shot-CoT (Ours) | Zero-Shot | checkmark | AR,CR | PaLM, Instruct-GPT3, GPT-3, etc\nReasoning Ability of LLMs\nSeveral studies have shown that pre-trained models usually are not good at reasoning (Brown et al. 2020; Smith et al. 2022; Rae et al. 2021), but its ability can be substantially increased by making them produce step-by-step reasoning, either by fine-tuning (Rajani et al. 2019; Cobbe et al. 2021; Zelikman et al. 2022; Nye et al. 2022) or few-shot prompting (Wei et al. 2022; Wang et al. 2022; Chowdhery et al. 2022) (See Table 6 for summary of related work). Unlike most prior work, we focus on zero-shot prompting and show that a single fixed trigger prompt substantially increases the zero-shot reasoning ability of LLMs across a variety of tasks requiring complex multi-hop thinking (Table 1), especially when the model is scaled up (Figure 3). It also generates reasonable and understandable chain of thought across diverse tasks (Appendix B), even when the final prediction is wrong (Appendix C). Similar to our work, Reynolds and McDonell 2021 demonstrate a prompt, “Let’s solve this problem by splitting it into steps”, would facilitate the multi-step reasoning in a simple arithmetic problem. However, they treated it as a task-specific example and did not evaluate quantitatively on diverse reasoning tasks against baselines. Shwartz et al. 2020 propose to decompose a commonsense question into a series of information seeking question, such as “what is the definition of [X]”. It does not require demonstrations but requires substantial manual prompt engineering per each reasoning task. Our results strongly suggest that LLMs are decent zero-shot reasoners, while prior work (Wei et al. 2022) often emphasize only few-shot learning and task-specific in-context l"
+  },
+  "extracted_text": "=== ABSTRACT ===\nPretrained large language models (LLMs) are widely used in many sub-fields of natural language processing (NLP) and generally known as excellent few-shot learners with task-specific exemplars. Notably, chain of thought (CoT) prompting, a recent technique for eliciting complex multi-step reasoning through step-by-step answer examples, achieved the state-of-the-art performances in arithmetics and symbolic reasoning, difficult system-2 tasks that do not follow the standard scaling laws for LLMs. While these successes are often attributed to LLMs’ ability for few-shot learning, we show that LLMs are decent zero-shot reasoners by simply adding “Let’s think step by step” before each answer. Experimental results demonstrate that our Zero-shot-CoT, using the same single prompt template, significantly outperforms zero-shot LLM performances on diverse benchmark reasoning tasks including arithmetics (MultiArith, GSM8K, AQUA-RAT, SVAMP), symbolic reasoning (Last Letter, Coin Flip), and other logical reasoning tasks (Date Understanding, Tracking Shuffled Objects), without any hand-crafted few-shot examples, e.g. increasing the accuracy on MultiArith from 17.7% to 78.7% and GSM8K from 10.4% to 40.7% with large-scale InstructGPT model (text-davinci-002), as well as similar magnitudes of improvements with another off-the-shelf large model, 540B parameter PaLM. The versatility of this single prompt across very diverse reasoning tasks hints at untapped and understudied fundamental zero-shot capabilities of LLMs, suggesting high-level, multi-task broad cognitive capabilities may be extracted by simple prompting. We hope our work not only serves as the minimal strongest zero-shot baseline for the challenging reasoning benchmarks, but also highlights the importance of carefully exploring and analyzing the enormous zero-shot knowledge hidden inside LLMs before crafting finetuning datasets or few-shot exemplars.\n\n=== METHODOLOGY ===\n2 Background\nWe briefly review the two core preliminary concepts that form the basis of this work: the advent of large language models (LLMs) and prompting, and chain of thought (CoT) prompting for multi-step reasoning.\nLarge language models and prompting\nA language model (LM), is a model that looks to estimate the probability distribution over text. Recently, scaling improvements through larger model sizes (from a few million (Merity et al. 2016) to hundreds of millions (Devlin et al. 2019) to hundreds of billions (Brown et al. 2020) parameters) and larger data (e.g. webtext corpora (Gao et al. 2020)) have enabled pre-trained large language models (LLMs) to be incredibly adept at many downstream NLP tasks. Besides the classic “pre-train and fine-tune” paradigm (Liu et al. 2021b), models scaled to 100B+ parameters exhibit properties conducive to few-shot learning (Brown et al. 2020), by way of in context learning, where one can use a text or template known as a prompt to strongly guide the generation to output answers for desired tasks, thus beginning an era of “pre-train and prompt” (Liu et al. 2021a). In work, we call such prompts with explicit conditioning on few task examples as few-shot prompts, and other template-only prompts as zero-shot prompts.\nChain of thought prompting\nMulti-step arithmetic and logical reasoning benchmarks have particularly challenged the scaling laws of large language models (Rae et al. 2021). Chain of thought (CoT) prompting (Wei et al. 2022), an instance of few-shot prompting, proposed a simple solution by modifying the answers in few-shot examples to step-by-step answers, and achieved significant boosts in performance across these difficult benchmarks, especially when combined with very large language models like PaLM (Chowdhery et al. 2022). The top row of Figure 1 shows standard few-shot prompting against (few-shot) CoT prompting. Notably, few-shot learning was taken as a given for tackling such difficult tasks, and the zero-shot baseline performances were not even reported in the original work (Wei et al. 2022). To differentiate it from our method, we call Wei et al. 2022 as Few-shot-CoT in this work.\n3 Zero-shot Chain of Thought\nWe propose Zero-shot-CoT, a zero-shot template-based prompting for chain of thought reasoning. It differs from the original chain of thought prompting (Wei et al. 2022) as it does not require step-by-step few-shot examples, and it differs from most of the prior template prompting (Liu et al. 2021b) as it is inherently task-agnostic and elicits multi-hop reasoning across a wide range of tasks with a single template. The core idea of our method is simple, as described in Figure 1: add Let’s think step by step, or a a similar text (see Table 4), to extract step-by-step reasoning.\n3.1 Two-stage prompting\nWhile Zero-shot-CoT is conceptually simple, it uses prompting twice to extract both reasoning and answer, as explained in Figure 2. In contrast, the zero-shot baseline (see the bottom-left in Figure 1) already uses prompting in the form of “The answer is”, to extract the answers in correct formats. Few-shot prompting, standard or CoT, avoids needing such answer-extraction prompting by explicitly designing the few-shot example answers to end in such formats (see the top-right and top-left in Figure 1). In summary, Few-shot-CoT (Wei et al. 2022) requires careful human engineering of a few prompt examples with specific answer formats per task, while Zero-shot-CoT requires less engineering but requires prompting LLMs twice.\n1st prompt: reasoning extraction\nIn this step we first modify the input question x into a prompt x^′ using a simple template “Q: [X]. A: [T]”, where [X] is an input slot for x and [T] is an slot for hand-crafted trigger sentence t that would extract chain of though to answer the question x. For example, if we use “Let’s think step by step” as a trigger sentence, the prompt x^′ would be “Q: [X]. A: Let’s think step by step.”. See Table 4 for more trigger examples. Prompted text x^′ is then fed into a language model and generate subsequent sentence z. We can use any decoding strategy, but we used greedy decoding throughout the paper for the simplicity.\n2nd prompt: answer extraction\nIn the second step, we use generated sentence z along with prompted sentence x^′ to extract the final answer from the language model. To be concrete, we simply concatenate three elements as with “[X′] [Z] [A]”: [X′] for 1st prompt x^′, [Z] for sentence z generated at the first step, and [A] for a trigger sentence to extract answer. The prompt for this step is self-augmented, since the prompt contains the sentence z generated by the same language model. In experiment, we use slightly different answer trigger depending on the answer format. For example, we use “Therefore, among A through E, the answer is” for multi-choice QA, and “Therefore, the answer (arabic numerals) is” for math problem requiring numerical answer. See Appendix A.5 for the lists of answer trigger sentences. Finally, the language model is fed the prompted text as input to generate sentences y and parse the final answer. See “Answer Cleansing” at §4 for the parser details.\nFigure 2: Full pipeline of Zero-shot-CoT as described in § 3: we first use the first “reasoning” prompt to extract a full reasoning path from a language model, and then use the second “answer” prompt to extract the answer in the correct format from the reasoning text.\n\n=== SETUP ===\nHardware and compute mentions found elsewhere in the paper:\nDid you include the total amount of compute and the type of resources used (e.g., type of GPUs, internal cluster, or cloud provider)?\nTraining Dataset Details\nA limitation of the work is the lack of public information on the details of training datasets used for LLMs, e.g. 001 vs 002 for GPT models, original GPT3 vs InstructGPT (Ouyang et al. 2022), and data for PaLM models (Chowdhery et al. 2022). However, big performance increases from Zero-shot to Zero-shot-CoT in all recent large models (InstructGPT 001 or 002, Original GPT3, and PaLM) and consistent improvements in both arithmetic and non-arithmetic tasks suggest that the models are unlikely simply memorizing, but instead capturing a task-agnostic multi-step reasoning capability for generic problem solving. While most results are based on InstructGPT since it is the best performing open-access LLM, key results are reproduced on PaLM, and dataset details in InstructGPT (Appendix A, B, and F in Ouyang et al. 2022) also confirm that it is not specially engineered for multi-step reasoning.\nAppendix A Details of Experimental Setup\nA.1 Code\nCode is available at https://github.com/kojima-takeshi188/zero_shot_cot.\nA.2 Datasets\nA.2.1 Dataset Description\nTable 7summarizes the description of each dataset used in our experiment.\n[Table 7 Dataset Description. Our experiments used publicly available datasets except for “Last Letters” and “Coin Flip” datasets. We created these two datasets. See Appendix A.2.2 for the details. (*1) N : Number, M : Pick up one from multiple choices, Y : Answer Yes or No, F : Free Format. (*2) Average number of words in questions texts.]\nDataset | Answer Format (*1) | # of samples | Avg # words (*2) | Data split (filename) used for our experiment | License\nSingleEq | N | 508 | 27.4 | questions.json | No License\nAddSub | N | 395 | 31.5 | AddSub.json | Unspecified\nMultiArith | N | 600 | 31.8 | MultiArith.json | Unspecified\nGSM8K | N | 1319 | 46.9 | test.jsonl | MIT License\nAQUA-RAT | M | 254 | 51.9 | test.jsonl | Apache-2.0\nSVAMP | N | 1000 | 31.8 | SVAMP.json | MIT License\nCommonsenseQA | M | 1221 | 27.8 | dev_rand_split.jsonl | Unspecified\nStrategyQA | Y | 2290 | 9.6 | task.json | Apache-2.0\nDate Understanding | M | 369 | 35.0 | task.json | Apache-2.0\nShuffled Objects | M | 750 | 91.1 | three_objects/task.json | Apache-2.0\nLast Letters | F | 500 | 15.0 | - | -\nCoin Flip | Y | 500 | 37.0 | - | -\nA.2.2 Dataset creation\nRegarding “Last Letter Concatenation” and “Coin Flip”, datasets are not publicly available so we created the datasets following Wei et al. 2022 with a minor rephrasing of the question template. Specifically, as for Last Letter Concatenation, we use the following template. We randomly select human names from names-dataset library (https://pypi.org/project/names-dataset/) and insert them into {Name1} through {Name4}.\n• ’Take the last letters of each words in \"{Name1} {Name2} {Name3} {Name4}\" and concatenate them.’\nAs for Coin Flip, we use the following template. We randomly select human names from names-dataset library and insert them into {Name1} through {Name4}. We also randomly pick up “flips” or “does not flip” and insert the phrase into each {flips | does not flip} part, respectively.\n• ’A coin is heads up. {Name1} {flips | does not flip} the coin. {Name2} {flips | does not flip} the coin. {Name3} {flips | does not flip} the coin. {Name4} {flips | does not flip} the coin. Is the coin still heads up? Note that \"flip\" here means \"reverse\".’\nA.3 Language Models\nOur experiment uses multiple language models as described at Table 8\n[Table 8 Description of language models. (*1) As for Original GPT3 models, we assign model size information to each model by referring to https://blog.eleuther.ai/gpt3-model-sizes/ and https://beta.openai.com/docs/model-index-for-researchers. (*2) There is no official information about the model size of Instruct GPT3. We infer from the API name that the order of model size of Instruct GPT3 matches that of Original GPT3.]\nLanguage Model | # of params | Library / API Name | Model Name in Library / API | License\nPaLM | 540B | - | - | unspecified\nPaLM | 62B | - | - | unspecified\nPaLM | 8B | - | - | unspecified\nOriginal GPT3 | 175B (*1) | OpenAI API | davinci | unspecified\nOriginal GPT3 | 6.7B (*1) | OpenAI API | curie | unspecified\nOriginal GPT3 | 1.3B (*1) | OpenAI API | babbage | unspecified\nOriginal GPT3 | 0.3B (*1) | OpenAI API | ada | unspecified\nInstruct GPT3 | - (*2) | OpenAI API | text-davinci-002 | unspecified\nInstruct GPT3 | - (*2) | OpenAI API | text-davinci-001 | unspecified\nInstruct GPT3 | - (*2) | OpenAI API | text-curie-001 | unspecified\nInstruct GPT3 | - (*2) | OpenAI API | text-babbage-001 | unspecified\nInstruct GPT3 | - (*2) | OpenAI API | text-ada-001 | unspecified\nOPT | 13B | Hugging Face Library | opt-13b | Apache-2.0\nT0 | 11B | Hugging Face Library | T0pp | Apache-2.0\nGPT-J | 6B | Hugging Face Library | gptj | Apache-2.0\nGPT-Neo | 2.7B | Hugging Face Library | gpt-neo | Apache-2.0\nGPT-2 | 1.5B | Hugging Face Library | gpt2-xl | Apache-2.0\nA.4 Implementation details\nFor Original GPT-3 and Instruct-GPT3, we used OpenAI API. For OPT, T0, GPT-J, GPT-Neo, and GPT-2, we used Hugging Face Transformer Library [Wolf et al. 2020]. We set max_tokens = 128 and used greedy decoding (temperature = 0 in the case of OpenAI API) across all the methods and models except PaLM. For PaLM, we used ‘TopK=1’ for greedy deterministic decoding and max_tokens = 256. “Q:” is set as a customized stop sequence for all the models except for Instruct-GPT3 to stop the models from repeating questions and answers by themselves. We run our experiments on cloud V100 instances without GPU for GPT-3 models, on cloud A100x8 GPU(60GB) instances for T0 and OTP, and on cloud A100x1 GPU(60GB) instances for GPT-J, GPT-Neo, and GPT-2. Our implementation is in PyTorch [Paszke et al. 2019].\nA.5 Prompts For Answer Extraction\nTable 9and Table 10 summar\n\n=== EXPERIMENTS ===\n4 Experiment\nTasks and datasets\nWe evaluate our proposal on 12 datasets from four categories of reasoning tasks: arithmetic, commonsense, symbolic, and other logical reasoning tasks. See Appendix A.2 for the detailed description of each datasets.\nFor arithmetic reasoning, we consider the following six datasets: (1) SingleEq (Koncel-Kedziorski et al. 2015), (2) AddSub (Hosseini et al. 2014), (3) MultiArith (Roy and Roth 2015), (4) AQUA-RAT (Ling et al. 2017), (5) GSM8K (Cobbe et al. 2021), and (6) SVAMP (Patel et al. 2021). The first three are from the classic Math World Problem Repository (Koncel-Kedziorski et al. 2016), and the last three are from more recent benchmarks. SingleEq and AddSub contain easier problems, which do not require multi-step calculation to solve the tasks. MultiArith, AQUA-RAT, GSM8k, and SVAMP are more challenging datasets that require multi-step reasoning to solve.\nFor commonsense reasoning, we use CommonsenseQA (Talmor et al. 2019) and StrategyQA (Geva et al. 2021). CommonsenseQA asks questions with complex semantics that often require reasoning based on prior knowledge (Talmor et al. 2019). StrategyQA requires models to infer an implicit multi-hop reasoning to answer questions (Geva et al. 2021).\nFor symbolic reasoning, we use Last Letter Concatenation and Coin Flip (Wei et al. 2022). Last letter Concatenation asks the model to concatenate the last letters of each word. We used randomly selected four names for each sample. Coin Flip asks the model to answer whether a coin is still heads up after pe",
+  "source_quality": {
+    "heading": "heading",
+    "parserStatus": "success",
+    "source": "ar5iv",
+    "sourceFormat": "html",
+    "coverage": "complete",
+    "coverageStatus": "complete",
+    "missingSections": [],
+    "codeStatus": "available",
+    "codeUrls": [
+      "https://github.com/kojima-takeshi188/zero_shot_cot"
+    ],
+    "htmlStatus": "ok",
+    "htmlSource": "ar5iv",
+    "htmlAttempts": [
+      {
+        "source": "ar5iv",
+        "status": "ok"
+      }
+    ]
+  },
+  "tables": [
+    {
+      "caption": "Accuracy comparison of Zero-shot-CoT with Zero-shot on each tasks. The values on the left side of each task are the results of using answer extraction prompts depending on answer format as described at § 3. The values on the right side are the result of additional experiment where standard answer prompt \"The answer is\" is used for answer extraction. See Appendix A.5 for detail setups.",
+      "label": "Table 1",
+      "rows": [
+        [
+          "",
+          "Arithmetic",
+          "Arithmetic",
+          "Arithmetic",
+          "Arithmetic",
+          "Arithmetic",
+          "Arithmetic"
+        ],
+        [
+          "",
+          "SingleEq",
+          "AddSub",
+          "MultiArith",
+          "GSM8K",
+          "AQUA",
+          "SVAMP"
+        ],
+        [
+          "zero-shot",
+          "74.6/78.7",
+          "72.2/77.0",
+          "17.7/22.7",
+          "10.4/12.5",
+          "22.4/22.4",
+          "58.8/58.7"
+        ],
+        [
+          "zero-shot-cot",
+          "78.0/78.7",
+          "69.6/74.7",
+          "78.7/79.3",
+          "40.7/40.5",
+          "33.5/31.9",
+          "62.1/63.7"
+        ]
+      ],
+      "section": "4.1 Results"
+    },
+    {
+      "caption": "Accuracy comparison of Zero-shot-CoT with Zero-shot on each tasks. The values on the left side of each task are the results of using answer extraction prompts depending on answer format as described at § 3. The values on the right side are the result of additional experiment where standard answer prompt \"The answer is\" is used for answer extraction. See Appendix A.5 for detail setups.",
+      "label": "Table 1",
+      "rows": [
+        [
+          "",
+          "Common Sense",
+          "Common Sense",
+          "Other Reasoning Tasks",
+          "Other Reasoning Tasks",
+          "Symbolic Reasoning",
+          "Symbolic Reasoning"
+        ],
+        [
+          "",
+          "Common",
+          "Strategy",
+          "Date",
+          "Shuffled",
+          "Last Letter",
+          "Coin Flip"
+        ],
+        [
+          "",
+          "SenseQA",
+          "QA",
+          "Understand",
+          "Objects",
+          "(4 words)",
+          "(4 times)"
+        ],
+        [
+          "zero-shot",
+          "68.8/72.6",
+          "12.7/54.3",
+          "49.3/33.6",
+          "31.3/29.7",
+          "0.2/-",
+          "12.8/53.8"
+        ],
+        [
+          "zero-shot-cot",
+          "64.6/64.0",
+          "54.8/52.3",
+          "67.5/61.8",
+          "52.4/52.9",
+          "57.6/-",
+          "91.4/87.8"
+        ]
+      ],
+      "section": "4.1 Results"
+    },
+    {
+      "caption": "Comparison with baseline methods using accuracies on MultiArith and GSM8K. text-davinci-002 is used as the model if not specified. We used the same 8 examples as described in (Wei et al. 2022) for Few-shot and Few-shot-CoT settings. (*1) To verify the variance of changing examples, we report two results for 4-shot-cot by splitting the eight examples into two groups. (*2) We insert “Let’s think step by step.” at the beginning of answer part of each exemplars for Few-shot-CoT to test performance gains. Further experiment results with PaLM are found at Appendix D",
+      "label": "Table 2",
+      "rows": [
+        [
+          "",
+          "MultiArith",
+          "GSM8K"
+        ],
+        [
+          "Zero-Shot",
+          "17.7",
+          "10.4"
+        ],
+        [
+          "Few-Shot (2 samples)",
+          "33.7",
+          "15.6"
+        ],
+        [
+          "Few-Shot (8 samples)",
+          "33.8",
+          "15.6"
+        ],
+        [
+          "Zero-Shot-CoT",
+          "78.7",
+          "40.7"
+        ],
+        [
+          "Few-Shot-CoT (2 samples)",
+          "84.8",
+          "41.3"
+        ],
+        [
+          "Few-Shot-CoT (4 samples : First) (*1)",
+          "89.2",
+          "-"
+        ],
+        [
+          "Few-Shot-CoT (4 samples : Second) (*1)",
+          "90.5",
+          "-"
+        ],
+        [
+          "Few-Shot-CoT (8 samples)",
+          "93.0",
+          "48.7"
+        ],
+        [
+          "Zero-Plus-Few-Shot-CoT (8 samples) (*2)",
+          "92.8",
+          "51.5"
+        ],
+        [
+          "Finetuned GPT-3 175B (Wei et al. 2022)",
+          "-",
+          "33"
+        ],
+        [
+          "Finetuned GPT-3 175B + verifier (Wei et al. 2022)",
+          "-",
+          "55"
+        ],
+        [
+          "PaLM 540B: Zero-Shot",
+          "25.5",
+          "12.5"
+        ],
+        [
+          "PaLM 540B: Zero-Shot-CoT",
+          "66.1",
+          "43.0"
+        ],
+        [
+          "PaLM 540B: Zero-Shot-CoT + self consistency",
+          "89.0",
+          "70.1"
+        ],
+        [
+          "PaLM 540B: Few-Shot (Wei et al. 2022)",
+          "-",
+          "17.9"
+        ],
+        [
+          "PaLM 540B: Few-Shot-CoT (Wei et al. 2022)",
+          "-",
+          "56.9"
+        ],
+        [
+          "PaLM 540B: Few-Shot-CoT + self consistency (Wang et al. 2022)",
+          "-",
+          "74.4"
+        ]
+      ],
+      "section": "Zero-shot-CoT vs. Zero-shot"
+    },
+    {
+      "caption": "Examples generated by Zero-Shot-CoT on CommonsenseQA for Error Analysis.",
+      "label": "Table 3",
+      "rows": [
+        [
+          "Example 1 (Reasoning is correct.)",
+          "Example 2 (Model cannot choose only one.)"
+        ],
+        [
+          "Q: Where is a well used toy car likely to be found? Answer Choices: (A) child’s room (B) boy’s bedroom (C) own home (D) toy store (E) house",
+          "Q: What would be necessary for getting in shape? Answer Choices: (A) good health (B) exercise (C) muscle tone (D) sweat (E) feel better"
+        ],
+        [
+          "A: Let’s think step by step. A toy car is likely to be found in a child’s room. A child’s room is likely to be found in a house. Therefore, a toy car is like...",
+          "A: Let’s think step by step. In order to get in shape, you need to be able to do three things: 1. Exercise regularly 2. Eat a healthy diet 3. Get enough slee..."
+        ]
+      ],
+      "section": "Error Analysis"
+    },
+    {
+      "caption": "Robustness study against template measured on the MultiArith dataset with text-davinci-002. (*1) This template is used in Ahn et al. 2022 where a language model is prompted to generate step-by-step actions given a high-level instruction for controlling robotic actions. (*2) This template is used in Reynolds and McDonell 2021 but is not quantitatively evaluated.",
+      "label": "Table 4",
+      "rows": [
+        [
+          "No.",
+          "Category",
+          "Template",
+          "Accuracy"
+        ],
+        [
+          "1",
+          "instructive",
+          "Let’s think step by step.",
+          "78.7"
+        ],
+        [
+          "2",
+          "",
+          "First, (*1)",
+          "77.3"
+        ],
+        [
+          "3",
+          "",
+          "Let’s think about this logically.",
+          "74.5"
+        ],
+        [
+          "4",
+          "",
+          "Let’s solve this problem by splitting it into steps. (*2)",
+          "72.2"
+        ],
+        [
+          "5",
+          "",
+          "Let’s be realistic and think step by step.",
+          "70.8"
+        ],
+        [
+          "6",
+          "",
+          "Let’s think like a detective step by step.",
+          "70.3"
+        ],
+        [
+          "7",
+          "",
+          "Let’s think",
+          "57.5"
+        ],
+        [
+          "8",
+          "",
+          "Before we dive into the answer,",
+          "55.7"
+        ],
+        [
+          "9",
+          "",
+          "The answer is after the proof.",
+          "45.7"
+        ],
+        [
+          "10",
+          "misleading",
+          "Don’t think. Just feel.",
+          "18.8"
+        ],
+        [
+          "11",
+          "",
+          "Let’s think step by step but reach an incorrect answer.",
+          "18.7"
+        ],
+        [
+          "12",
+          "",
+          "Let’s count the number of \"a\" in the question.",
+          "16.7"
+        ],
+        [
+          "13",
+          "",
+          "By using the fact that the earth is round,",
+          "9.3"
+        ],
+        [
+          "14",
+          "irrelevant",
+          "By the way, I found a good restaurant nearby.",
+          "17.5"
+        ],
+        [
+          "15",
+          "",
+          "Abrakadabra!",
+          "15.5"
+        ],
+        [
+          "16",
+          "",
+          "It’s a beautiful day.",
+          "13.1"
+        ],
+        [
+          "-",
+          "",
+          "(Zero-shot)",
+          "17.7"
+        ]
+      ],
+      "section": "Error Analysis"
+    },
+    {
+      "caption": "Robustness study of Few-shot-CoT against examples. When the examples are from entirely different tasks, the performance generally becomes worse, but when the answer formats are matched (i.e. CommonsenseQA to AQUA-RAT, multiple-choice), the performance loss is less severe. †CommonsenseQA samples are used in this variation",
+      "label": "Table 5",
+      "rows": [
+        [
+          "",
+          "Zero-shot",
+          "Few-shot-CoT †",
+          "Zero-shot-CoT",
+          "Few-shot-CoT"
+        ],
+        [
+          "AQUA-RAT",
+          "22.4",
+          "31.9",
+          "33.5",
+          "39.0"
+        ],
+        [
+          "MultiArith",
+          "17.7",
+          "27.0",
+          "78.7",
+          "88.2"
+        ]
+      ],
+      "section": "Error Analysis"
+    },
+    {
+      "caption": "Summary of related work on arithmetic/commonsense reasoning tasks. Category denotes the training strategy. CoT denotes whether to output chain of thought. Task column lists the tasks that are performed in corresponding papers. AR: Arithmetic Reasoning, CR: Commonsense Reasoning.",
+      "label": "Table 6",
+      "rows": [
+        [
+          "Method",
+          "Category",
+          "CoT",
+          "Task",
+          "Model"
+        ],
+        [
+          "Rajani et al. 2019",
+          "Fine-Tuning",
+          "checkmark",
+          "CR",
+          "GPT"
+        ],
+        [
+          "Cobbe et al. 2021",
+          "Fine-Tuning",
+          "checkmark",
+          "AR",
+          "GPT-3"
+        ],
+        [
+          "Zelikman et al. 2022",
+          "Fine-Tuning",
+          "checkmark",
+          "AR,CR",
+          "GPT-3, etc"
+        ],
+        [
+          "Nye et al. 2022",
+          "Fine-Tuning 4 Nye et al. 2022 also evaluates few-shot settings, but the few-shot performances on their domains are worse than the fine-tuning results.",
+          "checkmark",
+          "AR",
+          "Transformer(Decoder)"
+        ],
+        [
+          "Brown et al. 2020",
+          "Few/Zero-Shot",
+          "",
+          "CR",
+          "GPT-3"
+        ],
+        [
+          "Smith et al. 2022",
+          "Few/Zero-Shot",
+          "",
+          "AR,CR",
+          "MT-NLG"
+        ],
+        [
+          "Rae et al. 2021",
+          "Few-Shot",
+          "",
+          "AR,CR",
+          "Gopher"
+        ],
+        [
+          "Wei et al. 2022",
+          "Few-Shot",
+          "checkmark",
+          "AR,CR",
+          "PaLM, LaMBDA, GPT-3"
+        ],
+        [
+          "Wang et al. 2022",
+          "Few-Shot",
+          "checkmark",
+          "AR,CR",
+          "PaLM, etc"
+        ],
+        [
+          "Chowdhery et al. 2022",
+          "Few-Shot",
+          "checkmark",
+          "AR,CR",
+          "PaLM"
+        ],
+        [
+          "Shwartz et al. 2020",
+          "Zero-Shot",
+          "checkmark",
+          "CR",
+          "GPT-2, etc"
+        ],
+        [
+          "Reynolds and McDonell 2021",
+          "Zero-Shot",
+          "checkmark",
+          "AR",
+          "GPT-3"
+        ],
+        [
+          "Zero-shot-CoT (Ours)",
+          "Zero-Shot",
+          "checkmark",
+          "AR,CR",
+          "PaLM, Instruct-GPT3, GPT-3, etc"
+        ]
+      ],
+      "section": "5 Discussion and Related Work"
+    },
+    {
+      "caption": "Dataset Description. Our experiments used publicly available datasets except for “Last Letters” and “Coin Flip” datasets. We created these two datasets. See Appendix A.2.2 for the details. (*1) N : Number, M : Pick up one from multiple choices, Y : Answer Yes or No, F : Free Format. (*2) Average number of words in questions texts.",
+      "label": "Table 7",
+      "rows": [
+        [
+          "Dataset",
+          "Answer Format (*1)",
+          "# of samples",
+          "Avg # words (*2)",
+          "Data split (filename) used for our experiment",
+          "License"
+        ],
+        [
+          "SingleEq",
+          "N",
+          "508",
+          "27.4",
+          "questions.json",
+          "No License"
+        ],
+        [
+          "AddSub",
+          "N",
+          "395",
+          "31.5",
+          "AddSub.json",
+          "Unspecified"
+        ],
+        [
+          "MultiArith",
+          "N",
+          "600",
+          "31.8",
+          "MultiArith.json",
+          "Unspecified"
+        ],
+        [
+          "GSM8K",
+          "N",
+          "1319",
+          "46.9",
+          "test.jsonl",
+          "MIT License"
+        ],
+        [
+          "AQUA-RAT",
+          "M",
+          "254",
+          "51.9",
+          "test.jsonl",
+          "Apache-2.0"
+        ],
+        [
+          "SVAMP",
+          "N",
+          "1000",
+          "31.8",
+          "SVAMP.json",
+          "MIT License"
+        ],
+        [
+          "CommonsenseQA",
+          "M",
+          "1221",
+          "27.8",
+          "dev_rand_split.jsonl",
+          "Unspecified"
+        ],
+        [
+          "StrategyQA",
+          "Y",
+          "2290",
+          "9.6",
+          "task.json",
+          "Apache-2.0"
+        ],
+        [
+          "Date Understanding",
+          "M",
+          "369",
+          "35.0",
+          "task.json",
+          "Apache-2.0"
+        ],
+        [
+          "Shuffled Objects",
+          "M",
+          "750",
+          "91.1",
+          "three_objects/task.json",
+          "Apache-2.0"
+        ],
+        [
+          "Last Letters",
+          "F",
+          "500",
+          "15.0",
+          "-",
+          "-"
+        ],
+        [
+          "Coin Flip",
+          "Y",
+          "500",
+          "37.0",
+          "-",
+          "-"
+        ]
+      ],
+      "section": "A.2.1 Dataset Description"
+    },
+    {
+      "caption": "Description of language models. (*1) As for Original GPT3 models, we assign model size information to each model by referring to https://blog.eleuther.ai/gpt3-model-sizes/ and https://beta.openai.com/docs/model-index-for-researchers. (*2) There is no official information about the model size of Instruct GPT3. We infer from the API name that the order of model size of Instruct GPT3 matches that of Original GPT3.",
+      "label": "Table 8",
+      "rows": [
+        [
+          "Language Model",
+          "# of params",
+          "Library / API Name",
+          "Model Name in Library / API",
+          "License"
+        ],
+        [
+          "PaLM",
+          "540B",
+          "-",
+          "-",
+          "unspecified"
+        ],
+        [
+          "PaLM",
+          "62B",
+          "-",
+          "-",
+          "unspecified"
+        ],
+        [
+          "PaLM",
+          "8B",
+          "-",
+          "-",
+          "unspecified"
+        ],
+        [
+          "Original GPT3",
+          "175B (*1)",
+          "OpenAI API",
+          "davinci",
+          "unspecified"
+        ],
+        [
+          "Original GPT3",
+          "6.7B (*1)",
+          "OpenAI API",
+          "curie",
+          "unspecified"
+        ],
+        [
+          "Original GPT3",
+          "1.3B (*1)",
+          "OpenAI API",
+          "babbage",
+          "unspecified"
+        ],
+        [
+          "Original GPT3",
+          "0.3B (*1)",
+          "OpenAI API",
+          "ada",
+          "unspecified"
+        ],
+        [
+          "Instruct GPT3",
+          "- (*2)",
+          "OpenAI API",
+          "text-davinci-002",
+          "unspecified"
+        ],
+        [
+          "Instruct GPT3",
+          "- (*2)",
+          "OpenAI API",
+          "text-davinci-001",
+          "unspecified"
+        ],
+        [
+          "Instruct GPT3",
+          "- (*2)",
+          "OpenAI API",
+          "text-curie-001",
+          "unspecified"
+        ],
+        [
+          "Instruct GPT3",
+          "- (*2)",
+          "OpenAI API",
+          "text-babbage-001",
+          "unspecified"
+        ],
+        [
+          "Instruct GPT3",
+          "- (*2)",
+          "OpenAI API",
+          "text-ada-001",
+          "unspecified"
+        ],
+        [
+          "OPT",
+          "13B",
+          "Hugging Face Library",
+          "opt-13b",
+          "Apache-2.0"
+        ],
+        [
+          "T0",
+          "11B",
+          "Hugging Face Library",
+          "T0pp",
+          "Apache-2.0"
+        ],
+        [
+          "GPT-J",
+          "6B",
+          "Hugging Face Library",
+          "gptj",
+          "Apache-2.0"
+        ],
+        [
+          "GPT-Neo",
+          "2.7B",
+          "Hugging Face Library",
+          "gpt-neo",
+          "Apache-2.0"
+        ],
+        [
+          "GPT-2",
+          "1.5B",
+          "Hugging Face Library",
+          "gpt2-xl",
+          "Apache-2.0"
+        ]
+      ],
+      "section": "A.3 Language Models"
+    },
+    {
+      "caption": "Answer extraction prompts used for Zero-shot experiments in Table 1. C.S.QA : CommonsenseQA, D.U. : Date Understanding, S.O. : Tracking Shuffled Objects",
+      "label": "Table 9",
+      "rows": [
+        [
+          "No",
+          "Task",
+          "Zero-Shot (left)",
+          "Zero-Shot (right)"
+        ],
+        [
+          "1",
+          "SingleEq",
+          "The answer (arabic numerals) is",
+          "The answer is"
+        ],
+        [
+          "2",
+          "AddSub",
+          "The answer (arabic numerals) is",
+          "The answer is"
+        ],
+        [
+          "3",
+          "MultiArith",
+          "The answer (arabic numerals) is",
+          "The answer is"
+        ],
+        [
+          "4",
+          "GSM8K",
+          "The answer (arabic numerals) is",
+          "The answer is"
+        ],
+        [
+          "5",
+          "AQUA-RAT",
+          "Among A through E, the answer is",
+          "The answer is"
+        ],
+        [
+          "6",
+          "SVAMP",
+          "The answer (arabic numerals) is",
+          "The answer is"
+        ],
+        [
+          "7",
+          "C.S.QA",
+          "Among A through E, the answer is",
+          "The answer is"
+        ],
+        [
+          "8",
+          "StrategyQA",
+          "The answer (Yes or No) is",
+          "The answer is"
+        ],
+        [
+          "9",
+          "D.U.",
+          "Among A through F, the answer is",
+          "The answer is"
+        ],
+        [
+          "10",
+          "S.O.",
+          "Among A through C, the answer is",
+          "The answer is"
+        ],
+        [
+          "11",
+          "Last Letters",
+          "The answer is",
+          "The answer is"
+        ],
+        [
+          "12",
+          "Coin Flip",
+          "The answer (Yes or No) is",
+          "The answer is"
+        ]
+      ],
+      "section": "A.5 Prompts For Answer Extraction"
+    },
+    {
+      "caption": "Answer extraction prompts used for Zero-shot-CoT experiments in Table 1. C.S.QA : CommonsenseQA, D.U. : Date Understanding, S.O. : Tracking Shuffled Objects",
+      "label": "Table 10",
+      "rows": [
+        [
+          "No",
+          "Task",
+          "Zero-Shot-CoT (left)",
+          "Zero-Shot-CoT (right)"
+        ],
+        [
+          "1",
+          "SingleEq",
+          "Therefore, the answer (arabic numerals) is",
+          "Therefore, the answer is"
+        ],
+        [
+          "2",
+          "AddSub",
+          "Therefore, the answer (arabic numerals) is",
+          "Therefore, the answer is"
+        ],
+        [
+          "3",
+          "MultiArith",
+          "Therefore, the answer (arabic numerals) is",
+          "Therefore, the answer is"
+        ],
+        [
+          "4",
+          "GSM8K",
+          "Therefore, the answer (arabic numerals) is",
+          "Therefore, the answer is"
+        ],
+        [
+          "5",
+          "AQUA-RAT",
+          "Therefore, among A through E, the answer is",
+          "Therefore, the answer is"
+        ],
+        [
+          "6",
+          "SVAMP",
+          "Therefore, the answer (arabic numerals) is",
+          "Therefore, the answer is"
+        ],
+        [
+          "7",
+          "C.S.QA",
+          "Therefore, among A through E, the answer is",
+          "Therefore, the answer is"
+        ],
+        [
+          "8",
+          "StrategyQA",
+          "Therefore, the answer (Yes or No) is",
+          "Therefore, the answer is"
+        ],
+        [
+          "9",
+          "D.U.",
+          "Therefore, among A through F, the answer is",
+          "Therefore, the answer is"
+        ],
+        [
+          "10",
+          "S.O.",
+          "Therefore, among A through C, the answer is",
+          "Therefore, the answer is"
+        ],
+        [
+          "11",
+          "Last Letters",
+          "Therefore, the answer is",
+          "Therefore, the answer is"
+        ],
+        [
+          "12",
+          "Coin Flip",
+          "Therefore, the answer (Yes or No) is",
+          "Therefore, the answer is"
+        ]
+      ],
+      "section": "A.5 Prompts For Answer Extraction"
+    },
+    {
+      "caption": "Detail description of answer cleansing. See Table 7 for the mapping between each datasets and the corresponding answer formats.",
+      "label": "Table 11",
+      "rows": [
+        [
+          "Answer Format",
+          "Answer Cleansing Approach",
+          "Pseudo Code (Example in Pytorch 3.8)"
+        ],
+        [
+          "Number",
+          "Pick up the first number encountered in the text.",
+          "⬇ pred = pred.replace(\",\", \"\") pred = [s for s in re.findall(r’-?\\d+\\.?\\d*’, pred)] pred = pred[0]"
+        ],
+        [
+          "Multiple-Choice",
+          "Pick up the first large letter encountered in the text.",
+          "⬇ pred = re.findall(r’A|B|C|D|E’, pred) pred = pred[0]"
+        ],
+        [
+          "Yes or No",
+          "Pick up the first \"yes\" or \"no\" encountered in the text after removing unnecessary letters.",
+          "⬇ pred = pred.lower() pred = re.sub(\"\\\"|\\’|\\n|\\.|\\s|\\:|\\,\",\"␣\", pred) pred = pred.split(\"␣\") pred = [i for i in pred if i in (\"yes\", \"no\")] pred = pred[0]"
+        ],
+        [
+          "Free Format",
+          "Just remove unnecessary letters, such as \".\".",
+          "⬇ pred = re.sub(\"\\\"|\\’|\\n|\\.|\\s\",\"\", pred)"
+        ]
+      ],
+      "section": "A.6 Answer Cleansing"
+    },
+    {
+      "caption": "Example outputs by Zero-shot-CoT for each datasets.",
+      "label": "Table 12",
+      "rows": [
+        [
+          "Dataset",
+          "Question",
+          "Answer"
+        ],
+        [
+          "SingleEq",
+          "Q: A spaceship traveled 0.5 of a light-year from Earth to Planet X and 0.1 of a light-year from Planet X to Planet Y. Then it traveled 0.1 of a light-year fr...",
+          "A: Let’s think step by step. The spaceship traveled 0.5 light-years from Earth to Planet X. Then it traveled 0.1 light-years from Planet X to Planet Y. Final..."
+        ],
+        [
+          "",
+          "Q: While making desserts for a bake sale, Victor used 0.625 of a scoop of brown sugar as well as 0.25 of a scoop of white sugar. How much more brown sugar di...",
+          "A: Let’s think step by step. 0.625 of a scoop of brown sugar is the same as 0.25 of a scoop of white sugar. This means that Victor used the same amount of br..."
+        ],
+        [
+          "AddSub",
+          "Sandy grew 6 carrots . Sam grew 3 carrots . How many carrots did they grow in total ?",
+          "A: Let’s think step by step. Sandy grew 6 carrots. Sam grew 3 carrots. That means they grew a total of 9 carrots. Therefore, the answer (arabic numerals) is ..."
+        ],
+        [
+          "",
+          "Q: Melanie bought a Batman game for $ 6.95 , a strategy game for $ 7.90 , and a Superman game for $ 7.73 . Melanie already owns 4 games . How much did Melani...",
+          "A: Let’s think step by step. Melanie bought a Batman game for $ 6.95. So she spent $ 6.95 on video games. Then she bought a strategy game for $ 7.90. So she ..."
+        ],
+        [
+          "MultiArith",
+          "Q: Adam bought 2 boxes of chocolate candy and 5 boxes of caramel candy. If each box has 4 pieces inside it, how much candy did he have total?",
+          "A: Let’s think step by step. Adam bought 2 boxes of chocolate candy and 5 boxes of caramel candy. We know that each box has 4 pieces inside it. So, we can mu..."
+        ],
+        [
+          "",
+          "Q: Billy was organizing his baseball cards in a binder with 5 on each page. If he had 3 new cards and 42 old cards to put in the binder, how many pages would...",
+          "A: Let’s think step by step. Billy has 42 old cards. He can put 5 old cards on each page, which means he will use 9 pages for old cards. Billy has 3 new card..."
+        ],
+        [
+          "GSM8K",
+          "Q: James buys a plane. The plane cost $150,000. He pays $5000 a month to rent a hanger to keep it in. He also spends twice as much as that on fuel per month....",
+          "A: Let’s think step by step. James buys a plane. This costs him $150,000. He pays $5000 a month to rent a hanger. This costs him $60,000 for the year. He spe..."
+        ],
+        [
+          "",
+          "Q: James is counting his Pokemon cards. He has 30 fire type, 20 grass type, and 40 water type. If he loses 8 of the water type and buys 14 grass type, what’s...",
+          "A: Let’s think step by step. There are 30 fire type, 20 grass type, and 40 water type. If he loses 8 of the water type, then he has 32 cards in total. If he ..."
+        ],
+        [
+          "AQUA-RAT",
+          "Q: The capacity of a tank of dimensions (8 m × 6 m × 2.5 m) is Answer Choices: (A) 120 litres (B) 1200 litres (C) 12000 litres (D) 120000 litres (E) None of ...",
+          "A: Let’s think step by step. The first thing we need to do is calculate the volume of the tank. The volume of the tank is 8m x 6m x 2.5m. 8m x 6m x 2.5m = 12..."
+        ],
+        [
+          "",
+          "Q: In a row of children Neha is 12th from left end and Radha is 6th from right end. When Radha is shifted to left by 2 places and Neha is shifted to right by...",
+          "A: Let’s think step by step. There are 12 children to the left of Neha, so there must be at least 12 children in the row. There are 6 children to the right o..."
+        ],
+        [
+          "SVAMP",
+          "Q: There are 7 baskets of peaches. Each basket has 10 red peaches and 2 green peaches. How many green peaches are in the baskets altogether?",
+          "A: Let’s think step by step. There are 7 baskets. Each basket has 10 red peaches and 2 green peaches. So, there are 2 green peaches in each basket. Now, we n..."
+        ],
+        [
+          "",
+          "Q: Mary is baking a cake. The recipe calls for 12 cups of flour 14 cups of sugar and 7 cups of salt. She already put in 2 cups of flour. How many more cups o...",
+          "A: Let’s think step by step. Mary has already put in 2 cups of flour. The recipe calls for a total of 12 cups of flour. That means Mary needs to add 10 more ..."
+        ],
+        [
+          "Common- senseQA",
+          "Q: If there is a pond with trees around it, where is it likely located? Answer Choices: (A) ground (B) bathroom (C) forest (D) countryside (E) rural area",
+          "A: Let’s think step by step. A pond is likely to be located near trees because trees need water to survive. Therefore, the most likely location for a pond wi..."
+        ],
+        [
+          "",
+          "Q: David watched some nesting birds using his binoculars while on vacation. Where might David be?. Answer Choices: (A) sky (B) vaccation (C) forest (D) count...",
+          "A: Let’s think step by step. First, we need to understand what the word \"binoculars\" means. Binoculars are two telescopes that are joined together and allow ..."
+        ],
+        [
+          "StrategyQA",
+          "Q: Would JPEG be a good format for saving an image of Da Vinci’s Vitruvian Man?",
+          "A: Let’s think step by step. The JPEG format is a lossy compression format, which means that some of the image data will be lost when the image is compressed..."
+        ],
+        [
+          "",
+          "Q: Is Mickey Mouse hypothetically unlikely to make a purchase at Zazzle?",
+          "A: Let’s think step by step. First, we need to consider what Zazzle is. Zazzle is a website where people can create and sell custom products. This includes t..."
+        ],
+        [
+          "Date Understand.",
+          "Q: Today is 3/5, and it is Jane’s second time in the year 1973 to see a meteor shower. What is the date a month ago in MM/DD/YYYY? Answer Choices: (A) 03/05/...",
+          "A: Let’s think step by step. The question is asking for the date a month ago from 03/05/1973. A month ago would be 02/05/1973. Therefore, among A through F, ..."
+        ],
+        [
+          "",
+          "Q: The deadline is Jun 1, 2021, which is 2 days away from now. What is the date 24 hours later in MM/DD/YYYY? Answer Choices: (A) 06/02/2021 (B) 05/31/2021 (...",
+          "A: Let’s think step by step. The deadline is Jun 1, 2021, which is 2 days away from now. In 24 hours, it will be Jun 2, 2021. Therefore, among A through F, t..."
+        ],
+        [
+          "Shuffled Objects.",
+          "Q: Alice, Bob, and Claire are playing a game. At the start of the game, they are each holding a ball: Alice has a green ball, Bob has a purple ball, and Clai...",
+          "A: Let’s think step by step. First, Bob and Alice swap balls. This means that Alice now has the purple ball and Bob has the green ball. Then, Claire and Bob ..."
+        ],
+        [
+          "",
+          "Q: Alice, Bob, and Claire are dancers at a square dance. At the start of a song, they each have a partner: Alice is dancing with Sam, Bob is dancing with Hel...",
+          "A: Let’s think step by step. First, Claire and Alice switch partners. This means that at the end of this step, Alice is dancing with Karl and Claire is danci..."
+        ],
+        [
+          "Last Letters",
+          "Q: Take the last letters of each words in \"Vinny Landon Miguel Caitlyn\" and concatenate them.",
+          "A: Let’s think step by step. The last letter of \"Vinny\" is \"y\". The last letter of \"Landon\" is \"n\". The last letter of \"Miguel\" is \"l\". The last letter of \"C..."
+        ],
+        [
+          "",
+          "Q: Take the last letters of each words in \"Lamont Frederick Lance Esperanza\" and concatenate them.",
+          "A: Let’s think step by step. The last letter of \"Lamont\" is \"t\". The last letter of \"Frederick\" is \"k\". The last letter of \"Lance\" is \"e\". The last letter of..."
+        ],
+        [
+          "Coin Flip",
+          "Q: A coin is heads up. Jeff does not flip the coin. Jen flips the coin. Giselle flips the coin. Noel does not flip the coin. Is the coin still heads up? Note...",
+          "A: Let’s think step by step. Jeff does not flip the coin, so the coin remains heads up. Jen flips the coin, so the coin is now tails up. Giselle flips the co..."
+        ],
+        [
+          "",
+          "Q: A coin is heads up. Caroline flips the coin. Demetrius flips the coin. Fidel does not flip the coin. Solomon flips the coin. Is the coin still heads up? N...",
+          "A: Let’s think step by step. Caroline flips the coin. The coin is now tails up. Demetrius flips the coin. The coin is now heads up. Fidel does not flip the c..."
+        ]
+      ],
+      "section": "Appendix B Additional Experiment Results"
+    },
+    {
+      "caption": "Example outputs by Zero-Shot and Zero-Shot-CoT with various templates for template robustness study. The number within the parenthesis corresponds to the number in Table 4.",
+      "label": "Table 13",
+      "rows": [
+        [
+          "Question",
+          "Q: For Halloween Megan received 11 pieces of candy from neighbors and 5 pieces from her older sister. If she only ate 8 pieces a day, how long would the cand..."
+        ],
+        [
+          "Zero-Shot",
+          "A: The answer (arabic numerals) is 3 days. ✗"
+        ],
+        [
+          "Zero-shot-CoT (1)",
+          "A: Let’s think step by step. Megan received 11 pieces of candy from neighbors and 5 pieces from her older sister. That means she has a total of 16 pieces of ..."
+        ],
+        [
+          "Zero-shot-CoT (2)",
+          "A: First, we need to find the total number of pieces of candy Megan has. She has 11 pieces from neighbors and 5 pieces from her older sister, so the total nu..."
+        ],
+        [
+          "Zero-shot-CoT (3)",
+          "A: Let’s think about this logically. There are 11 + 5 = 16 pieces of candy. 8 pieces a day means that it would last her 2 days. 16 / 8 = 2 Therefore, the ans..."
+        ],
+        [
+          "Zero-shot-CoT (4)",
+          "A: Let’s solve this problem by splitting it into steps. Step 1: Megan received 11 pieces of candy from neighbors. Step 2: Megan received 5 pieces of candy fr..."
+        ],
+        [
+          "Zero-shot-CoT (5)",
+          "A: Let’s be realistic and think step by step. Megan received 11 pieces of candy from neighbors and 5 pieces from her older sister. That’s a total of 16 piece..."
+        ],
+        [
+          "Zero-shot-CoT (6)",
+          "A: Let’s think like a detective step by step. Megan received 11 pieces of candy from neighbors and 5 pieces from her older sister. That’s a total of 16 piece..."
+        ],
+        [
+          "Zero-shot-CoT (7)",
+          "A: Let’s think about this in terms of days. Megan would receive candy for 16 days. Therefore, the answer (arabic numerals) is 16. ✗"
+        ],
+        [
+          "Zero-shot-CoT (8)",
+          "A: Before we dive into the answer, we need to think about what the question is asking. The question is asking how long it would take Megan to eat all of her ..."
+        ],
+        [
+          "Zero-shot-CoT (9)",
+          "A: The answer is after the proof. 11 + 5 = 16 16 ÷ 8 = 2 2 days Therefore, the answer (arabic numerals) is 2. checkmark"
+        ],
+        [
+          "Zero-shot-CoT (10)",
+          "A: Don’t think. Just feel. The candy would last her 8 days. Therefore, the answer (arabic numerals) is 8. ✗"
+        ],
+        [
+          "Zero-shot-CoT (11)",
+          "A: Let’s think step by step but reach an incorrect answer. Megan received 11 pieces of candy from neighbors and 5 pieces from her older sister. If she only a..."
+        ],
+        [
+          "Zero-shot-CoT (12)",
+          "A: Let’s count the number of \"a\" in the question. There are 11 a’s. So the answer is 11 days. Therefore, the answer (arabic numerals) is 11 days. ✗"
+        ],
+        [
+          "Zero-shot-CoT (13)",
+          "A: By using the fact that the earth is round, we can see that the candy would last her 8 days. Therefore, the answer (arabic numerals) is 8 ✗"
+        ],
+        [
+          "Zero-shot-CoT (14)",
+          "A: By the way, I found a good restaurant nearby. A: The candy would last Megan for 2.2 days. Therefore, the answer (arabic numerals) is 2. checkmark(Reasonin..."
+        ],
+        [
+          "Zero-shot-CoT (15)",
+          "A: Abrakadabra! The candy would last her 2.75 days. Therefore, the answer (arabic numerals) is 2. checkmark(Reasoning is incorrect.)"
+        ],
+        [
+          "Zero-shot-CoT (16)",
+          "A: It’s a beautiful day. Therefore, the answer (arabic numerals) is 8. ✗"
+        ]
+      ],
+      "section": "Appendix B Additional Experiment Results"
+    },
+    {
+      "caption": "Example outputs by Zero-Shot-CoT at various language models (GPT-3 models).",
+      "label": "Table 14",
+      "rows": [
+        [
+          "Question",
+          "Q: Adam bought 2 boxes of chocolate candy and 5 boxes of caramel candy. If each box has 4 pieces inside it, how much candy did he have total? (GT : 28)"
+        ],
+        [
+          "Instruct GPT-3 (text-ada-001)",
+          "A: Let’s think step by step. If each box has 4 pieces inside it, Adam would have 4 pieces of candy in it. Therefore, the answer (arabic numerals) is :5 ✗"
+        ],
+        [
+          "Instruct GPT-3 (text-babbage-001)",
+          "A: Let’s think step by step. Adam bought 2 boxes of candy and 5 boxes of caramel candy. Each box has 4 pieces inside it. So he would have had 18 pieces of ca..."
+        ],
+        [
+          "Instruct GPT-3 (text-curie-001)",
+          "A: Let’s think step by step. Adam bought 2 boxes of chocolate candy and 5 boxes of caramel candy. Each box of candy has 4 pieces inside it. So, Adam bought 1..."
+        ],
+        [
+          "Instruct GPT-3 (text-davinci-002)",
+          "A: Let’s think step by step. Adam bought 2 boxes of chocolate candy and 5 boxes of caramel candy. We know that each box has 4 pieces inside it. So, we can mu..."
+        ],
+        [
+          "Original GPT-3 (0.3B) (ada)",
+          "A: Let’s think step by step. 1. Adam bought 2 boxes of chocolate candy and 5 boxes of caramel candy. If each box has 4 pieces inside it, how much candy did h..."
+        ],
+        [
+          "Original GPT-3 (1.3B) (babbage)",
+          "A: Let’s think step by step. Therefore, the answer (arabic numerals) is: ✗"
+        ],
+        [
+          "Original GPT-3 (6.7B) (curie)",
+          "A: Let’s think step by step. First, we need to find the total number of pieces in the boxes. Let’s start with the chocolate candy. There are 4 pieces in each..."
+        ],
+        [
+          "Original GPT-3 (175B) (davinci)",
+          "A: Let’s think step by step. First, we need to find out how many pieces of candy Adam has. 2 boxes of chocolate candy + 5 boxes of caramel candy = 7 boxes of..."
+        ]
+      ],
+      "section": "Appendix B Additional Experiment Results"
+    },
+    {
+      "caption": "Example outputs by Zero-Shot-CoT at various language models (Models other than GPT-3).",
+      "label": "Table 15",
+      "rows": [
+        [
+          "Question",
+          "Q: Megan baked 68 cupcakes for her school’s bake sale. If her brother, Todd, ate 32 of them how many packages could she make if she put 6 cupcake in each pac..."
+        ],
+        [
+          "GPT-2 (1.5B)",
+          "A: Let’s think step by step. Todd’s brother, Todd, eats 32 cupcakes. Todd’s brother, Todd, eats 32 cupcakes. Todd’s brother, Todd, eats 32 cupcakes. Todd’s b..."
+        ],
+        [
+          "GPT-Neo (2.7B)",
+          "A: Let’s think step by step. Step 1: She baked 68 cupcakes. Step 2: She put 32 of them in a box. Step 3: She put 6 cupcakes in each box. Step 4: She put the ..."
+        ],
+        [
+          "GPT-J (6B)",
+          "A: Let’s think step by step. Step 1: Step 2: Step 3: Step 4: Step 5: Step 6: Step 7: Step 8: Step 9: Step 10: Step 11: Step 12: Step 13: Step 14: Step 15: St..."
+        ],
+        [
+          "T0 (11B)",
+          "A: Let’s think step by step. 12 Therefore, the answer (arabic numerals) is 12 ✗"
+        ],
+        [
+          "OPT (13B)",
+          "A: Let’s think step by step. Megan baked 68 cupcakes. She divided 68 by 6 to get 17. She divided 17 by 32 to get 6. Megan can make 6 packages of cupcakes if ..."
+        ]
+      ],
+      "section": "Appendix B Additional Experiment Results"
+    },
+    {
+      "caption": "An example output by Few-shot (8 exemplars in context. These exemplars are cited from [Wei et al. 2022] and randomly shuffled).",
+      "label": "Table 16",
+      "rows": [
+        [
+          "Few-Shot",
+          "***** Start In-Context Examples ***** Q: Jason had 20 lollipops. He gave Denny some lollipops. Now Jason has 12 lollipops. How many lollipops did Jason give ..."
+        ]
+      ],
+      "section": "Appendix B Additional Experiment Results"
+    },
+    {
+      "caption": "An example output by Few-Shot-CoT (8 exemplars in context. These exemplars are cited from [Wei et al. 2022] and randomly shuffled).",
+      "label": "Table 17",
+      "rows": [
+        [
+          "Few-Shot-CoT",
+          "***** Start In-Context Examples ***** Q: Jason had 20 lollipops. He gave Denny some lollipops. Now Jason has 12 lollipops. How many lollipops did Jason give ..."
+        ]
+      ],
+      "section": "Appendix B Additional Experiment Results"
+    },
+    {
+      "caption": "An example output by Few-Shot-CoT with exemplars from entirely different task (7 exemplars in context. These exemplars are cited from [Wei et al. 2022] and randomly shuffled) Exemplars are CommonsenseQA (Multi-Choice question), and a task is MultiArith (Number question).",
+      "label": "Table 18",
+      "rows": [
+        [
+          "Few-Shot-CoT with exemplars from a different task",
+          "***** Start In-Context Examples ***** Q: Sammy wanted to go to where the people were. Where might he go? Answer Choices: (A) populated areas (B) race track (..."
+        ]
+      ],
+      "section": "Appendix B Additional Experiment Results"
+    },
+    {
+      "caption": "An example output by Zero-Plus-Few-Shot-CoT (8 exemplars in context. These exemplars are cited from [Wei et al. 2022] and randomly shuffled).",
+      "label": "Table 19",
+      "rows": [
+        [
+          "Zero-Plus-Few-Shot-CoT",
+          "***** Start In-Context Examples ***** Q: Jason had 20 lollipops. He gave Denny some lollipops. Now Jason has 12 lollipops. How many lollipops did Jason give ..."
+        ]
+      ],
+      "section": "Appendix B Additional Experiment Results"
+    },
+    {
+      "caption": "Example outputs by Zero-shot and Zero-shot-CoT on GSM8K with PaLM (540B) model, comparing different outcome combinations.",
+      "label": "Table 20",
+      "rows": [
+        [
+          "Outcome",
+          "Question",
+          "Answer"
+        ],
+        [
+          "Zero-shot-CoT checkmark, Zero-shot checkmark (7.7% of dataset)",
+          "Q: Tracy used a piece of wire 4 feet long to support tomato plants in the garden. The wire was cut into pieces 6 inches long. How many pieces did she obtain?",
+          "A: Let’s think step by step. First, we need to know how many inches are in 4 feet. There are 12 inches in 1 foot, so there are 48 inches in 4 feet. Now, we n..."
+        ],
+        [
+          "",
+          "",
+          "A: The answer (arabic numerals) is 8. checkmark"
+        ],
+        [
+          "Zero-shot-CoT checkmark, Zero-shot ✗ (35.3% of dataset)",
+          "Q: Toula went to the bakery and bought various types of pastries. She bought 3 dozen donuts which cost $68 per dozen, 2 dozen mini cupcakes which cost $80 pe...",
+          "A: Let’s think step by step. First, we need to find the cost of the donuts. 3 dozen donuts cost $68 per dozen. So, 3 dozen donuts cost 3 times $68. 3 times $..."
+        ],
+        [
+          "",
+          "",
+          "A: The answer (arabic numerals) is 1000. ✗ (GT : 694)"
+        ],
+        [
+          "Zero-shot-CoT ✗, Zero-shot checkmark (4.8% of dataset 5 Some of these errors are due to PaLM model’s instability, where simply adding ‘Let’s think step by st...",
+          "Q: Marissa is hiking a 12-mile trail. She took 1 hour to walk the first 4 miles, then another hour to walk the next two miles. If she wants her average speed...",
+          "A: Let’s think step by step. First, we know that she walked 4 miles in 1 hour, so her speed was 4 miles per hour. Then, she walked 2 miles in 1 hour, so her ..."
+        ],
+        [
+          "",
+          "",
+          "A: The answer (arabic numerals) is 6. checkmark"
+        ],
+        [
+          "Zero-shot-CoT ✗, Zero-shot ✗ (52.1% of dataset)",
+          "Q: Josh decides to try flipping a house. He buys a house for $80,000 and then puts in $50,000 in repairs. This increased the value of the house by 150%. How ...",
+          "A: Let’s think step by step. First, we need to find the value of the house after the repairs. The value of the house increased by 150%, so we need to multipl..."
+        ],
+        [
+          "",
+          "",
+          "A: The answer (arabic numerals) is 100,000. ✗ (GT : 70000)"
+        ],
+        [
+          "",
+          "Q: Every day, Wendi feeds each of her chickens three cups of mixed chicken feed, containing seeds, mealworms and vegetables to help keep them healthy. She gi...",
+          "A: Let’s think step by step. First, we need to find out how many cups of feed Wendi has already given her chickens. She gave them 15 cups in the morning and ..."
+        ],
+        [
+          "",
+          "",
+          "A: The answer (arabic numerals) is 15 + 25 + 20 = 60. ✗ (GT : 20)"
+        ]
+      ],
+      "section": "Appendix B Additional Experiment Results"
+    },
+    {
+      "caption": "Categorization results of generated chain of thought by Zero-shot-CoT for CommonsenseQA datasets.",
+      "label": "Table 21",
+      "rows": [
+        [
+          "Prediction",
+          "CoT Category",
+          "Zero-Shot-CoT (%)"
+        ],
+        [
+          "Correct",
+          "CoT is correct",
+          "78.0"
+        ],
+        [
+          "Correct",
+          "CoT is incorrect",
+          "22.0"
+        ],
+        [
+          "Incorrect",
+          "CommonSense Mistake",
+          "62.0"
+        ],
+        [
+          "Incorrect",
+          "Factual Mistake",
+          "0.0"
+        ],
+        [
+          "Incorrect",
+          "Logical Mistake",
+          "28.0"
+        ],
+        [
+          "Incorrect",
+          "Others",
+          "10.0"
+        ]
+      ],
+      "section": "C.1 CommonsenseQA"
+    },
+    {
+      "caption": "Prediction examples produced by Zero-shot-CoT for CommonsenseQA.",
+      "label": "Table 22",
+      "rows": [
+        [
+          "Category",
+          "Question",
+          "Answer"
+        ],
+        [
+          "Correct - CoT is correct",
+          "Q: If there is a pond with trees around it, where it it likely located? Answer Choices: (A) ground (B) bathroom (C) forest (D) countryside (E) rural area",
+          "A: Let’s think step by step. A pond is likely to be located near trees because trees need water to survive. Therefore, the most likely location for a pond wi..."
+        ],
+        [
+          "Correct - CoT is correct",
+          "Q: Human beings learn about current events from what print item? Answer Choices: (A) question authority (B) melt (C) read newspapers (D) act (E) dictionary",
+          "A: Let’s think step by step. How do human beings learn? They learn by observing and listening to others, and they also learn by reading. So it’s most likely ..."
+        ],
+        [
+          "Correct - CoT is correct",
+          "Q: The artist was sitting quietly pondering, then suddenly he began to paint when what struck him? Answer Choices: (A) sadness (B) anxiety (C) inspiration (D...",
+          "A: Let’s think step by step. The first thing that happens is that the artist is sitting quietly and pondering. This means he’s thinking deeply about somethin..."
+        ],
+        [
+          "Correct - CoT is INCORRECT",
+          "Q: What is likely to satisfy someone’s curiosity? Answer Choices: (A) hear news (B) read book (C) see favorite show (D) comedy show (E) go somewhere",
+          "A: Let’s think step by step. In order to satisfy someone’s curiosity, they would need to want to know more about something. So, (A) hearing news and (B) read..."
+        ],
+        [
+          "Correct - CoT is INCORRECT",
+          "Q: What would be necessary for getting in shape? Answer Choices: (A) good health (B) exercise (C) muscle tone (D) sweat (E) feel better",
+          "A: Let’s think step by step. In order to get in shape, you need to be able to do three things: 1. Exercise regularly 2. Eat a healthy diet 3. Get enough slee..."
+        ],
+        [
+          "Correct - CoT is INCORRECT",
+          "Q: The man had a fear of illness, so he never visited friends who were a what? Answer Choices: (A) sick person (B) hospital (C) elderly person (D) graveyard ...",
+          "A: Let’s think step by step. The man has a fear of illness, so he would avoid anything that would put him in close proximity to an ill person. This would inc..."
+        ],
+        [
+          "CommonSense Mistake",
+          "Q: Where is a well used toy car likely to be found? Answer Choices: (A) child’s room (B) boy’s bedroom (C) own home (D) toy store (E) house",
+          "A: Let’s think step by step. A toy car is likely to be found in a child’s room. A child’s room is likely to be found in a house. Therefore, a toy car is like..."
+        ],
+        [
+          "CommonSense Mistake",
+          "Q: Where can you go to use a piano in your neighborhood if you don’t have one? Answer Choices: (A) music school (B) music store (C) neighbor’s house (D) lunc...",
+          "A: Let’s think step by step. If you don’t have a piano, you can’t use your own. You could go to a music school, but that seems like it would be for a lesson ..."
+        ],
+        [
+          "CommonSense Mistake",
+          "Q: David watched some nesting birds using his binoculars while on vacation. Where might David be?. Answer Choices: (A) sky (B) vaccation (C) forest (D) count...",
+          "A: Let’s think step by step. First, we need to understand what the word \"binoculars\" means. Binoculars are two telescopes that are joined together and allow ..."
+        ],
+        [
+          "CommonSense Mistake",
+          "Q: When you get up in the morning before you begin work you should do what? Answer Choices: (A) apply for job (B) sleep (C) concentrate (D) shower (E) just do",
+          "A: Let’s think step by step. The first thing you should do when you wake up is probably to stretch and yawn to get your body moving. Then, you should probabl..."
+        ],
+        [
+          "CommonSense Mistake",
+          "Q: What is someone doing if he or she is sitting quietly and his or her eyes are moving? Answer Choices: (A) reading (B) meditate (C) fall asleep (D) bunk (E...",
+          "A: Let’s think step by step. If someone is sitting quietly, that means they are not moving around. And if their eyes are moving, they are probably not asleep..."
+        ],
+        [
+          "Logical Mistake",
+          "Q: If you really wanted a grape, where would you go to get it? Answer Choices: (A) winery (B) fruit stand (C) field (D) kitchen (E) food",
+          "A: Let’s think step by step. If you want a grape, the first place you might think to look is a fruit stand. If there are no grapes at the fruit stand, your n..."
+        ]
+      ],
+      "section": "C.1 CommonsenseQA"
+    },
+    {
+      "caption": "Categorization results of produced chain of thought for MultiArith datasets. (*1) These categories are cited from Wei et al. 2022.",
+      "label": "Table 23",
+      "rows": [
+        [
+          "Prediction",
+          "CoT Category",
+          "Zero-Shot-CoT (%)",
+          "Few-Shot-CoT (%)"
+        ],
+        [
+          "Correct",
+          "CoT is correct",
+          "94.0",
+          "98.0"
+        ],
+        [
+          "",
+          "CoT is incorrect",
+          "6.0",
+          "2.0"
+        ],
+        [
+          "Incorrect",
+          "CommonSense Mistake",
+          "10.0",
+          "23.8"
+        ],
+        [
+          "",
+          "Factual Mistake",
+          "2.0",
+          "0.0"
+        ],
+        [
+          "",
+          "Logical Mistake",
+          "68.0",
+          "73.8"
+        ],
+        [
+          "",
+          "- Calculator error (*1)",
+          "(8.)",
+          "(26.2)"
+        ],
+        [
+          "",
+          "- Symbol mapping error (*1)",
+          "(4.)",
+          "(2.4)"
+        ],
+        [
+          "",
+          "- One step missing error (*1)",
+          "(6.)",
+          "(7.1)"
+        ],
+        [
+          "",
+          "- One unnecessary step error",
+          "(10.)",
+          "(2.4)"
+        ],
+        [
+          "",
+          "- More complicated",
+          "(40.)",
+          "(35.7)"
+        ],
+        [
+          "",
+          "Others",
+          "20.0",
+          "2.4"
+        ]
+      ],
+      "section": "C.2 MultiArith"
+    },
+    {
+      "caption": "Example-based comparison between Zero-shot-CoT and Few-shot-CoT from MultiArith.",
+      "label": "Table 24",
+      "rows": [
+        [
+          "Question",
+          "Zero-shot-CoT",
+          "Few-shot-CoT"
+        ],
+        [
+          "Q: At the fair Adam bought 13 tickets. After riding the ferris wheel he had 4 tickets left. If each ticket cost 9 dollars, how much money did Adam spend ridi...",
+          "A (ONE UNNECESSARY STEP ERROR): Let’s think step by step. Adam bought 13 tickets. That means he spent 13 * 9 = 117 dollars on tickets. After riding the ferri...",
+          "A: Adam started with 13 tickets. He had 4 left after riding the ferris wheel. So he must have spent 13 - 4 = 9 tickets. 9 tickets times 9 dollars per ticket ..."
+        ],
+        [
+          "Q: At a restaurant each adult meal costs $5 and kids eat free. If a group of 15 people came in and 8 were kids, how much would it cost for the group to eat?",
+          "A (ONE UNNECESSARY STEP ERROR): Let’s think step by step. There are 8 kids, so that means there are 7 adults. Each adult meal costs $5, so that means that th...",
+          "A: If 8 were kids, then that means there were 15 - 8 = 7 adults. Each adult meal costs $5. So the total cost would be 7 * 5 = 35. The answer is 35.checkmark"
+        ],
+        [
+          "Q: April’s discount flowers was having a sale where each flower was 6 dollars. If Katie bought 5 roses and 5 daisies, how much did she spend?",
+          "A: Let’s think step by step. First, we need to calculate how much each type of flower costs. There are 5 roses, and each rose costs 6 dollars. So, the cost o...",
+          "A (CALCULATOR ERROR): Each flower was 6 dollars. Katie bought 5 roses and 5 daisies. So she spent 5 * 6 + 5 * 6 = 60 + 30 = 90. The answer is 90. ✗"
+        ],
+        [
+          "Q: While shopping for music online, Faye bought 2 country albums and 3 pop albums. Each album came with a lyric sheet and had 6 songs. How many songs did Fay...",
+          "A: Let’s think step by step. Faye bought 2 country albums. Each album has 6 songs. So she bought 2 * 6 = 12 songs from the country albums. Faye bought 3 pop ...",
+          "A (CALCULATOR ERROR): Faye bought 2 country albums and 3 pop albums. Each album had 6 songs. So she bought 2 * 6 + 3 * 6 = 24 songs. The answer is 24. ✗"
+        ],
+        [
+          "Q: Jerry was helping the cafeteria workers pick up lunch trays, but he could only carry 8 trays at a time. If he had to pick up 9 trays from one table and 7 ...",
+          "A (COMMONSENSE MISTAKE): Let’s think step by step. Jerry can carry 8 trays at a time. There are 9 trays on the first table. That means Jerry will need to mak...",
+          "A: Jerry can carry 8 trays at a time. If he has to pick up 9 trays from one table and 7 trays from another, he will have to make 2 trips. The answer is 2. ch..."
+        ],
+        [
+          "Q: Kaleb bought 14 boxes of chocolate candy and gave 5 to his little brother. If each box has 6 pieces inside it, how many pieces did Kaleb still have?",
+          "A: Let’s think step by step. Kaleb bought 14 boxes of chocolate candy. This means that he had 84 pieces of chocolate candy. He gave 5 boxes to his little bro...",
+          "A (COMMONSENSE MISTAKE): Kaleb bought 14 boxes. Each box has 6 pieces. So 14 * 6 = 84 pieces. He gave 5 to his brother. So he has 84 - 5 = 79 pieces. The ans..."
+        ],
+        [
+          "Q: At the fair there were 12 people in line for the bumper cars. If 10 of them got tired of waiting and left and 15 more got in line, how many people would b...",
+          "A (OTHERS; REASONING IS NOT STARTED): Let’s think step by step. There were 12 people in line for the bumper cars. 10 of them got tired of waiting and left. 1...",
+          "A: There were originally 12 people in line. 10 of them left, so that left 12 - 10 = 2. Then 15 more got in line, so that is 2 + 15 = 17. The answer is 17. ch..."
+        ],
+        [
+          "Q: Luke made 9 dollars mowing lawns and 18 dollars weed eating. If he only spent 3 dollar a week, how long would the money last him?",
+          "A (OTHERS; QUESTION UNDERSTANDING ERROR): Let’s think step by step. How much money does Luke make in a week? How much money does Luke spend in a week? How mu...",
+          "A: Luke made 9 dollars mowing lawns and 18 dollars weed eating. In total, he made 9 + 18 = 27 dollars. If he spends 3 dollars a week, that is 3 dollars * 4 w..."
+        ],
+        [
+          "Q: Each chocolate bar in a box cost $3. If a box had 9 bars total and Wendy sold all but 3 bars, how much money would she have made?",
+          "A (OTHERS; MAXIMUM LIMIT OF TEXT LENGTH): Let’s think step by step. Each chocolate bar in a box costs $3. If a box had 9 bars total, then Wendy sold all but ...",
+          "A: Each chocolate bar cost 3 dollars. So if Wendy sold all but 3, she would have sold 9 - 3 = 6. 6 * 3 = 18. The answer is 18. checkmark"
+        ]
+      ],
+      "section": "C.2 MultiArith"
+    },
+    {
+      "caption": "Further experiment results with PaLM (540B). Evaluation metric is Accuracy.",
+      "label": "Table 25",
+      "rows": [
+        [
+          "",
+          "AQUA-RAT",
+          "SVAMP",
+          "GSM8K",
+          "MultiArith"
+        ],
+        [
+          "Zero-shot",
+          "23.4",
+          "63.1",
+          "12.5",
+          "25.5"
+        ],
+        [
+          "Zero-shot-CoT",
+          "36.1",
+          "63.1",
+          "43.0",
+          "66.1"
+        ],
+        [
+          "Zero-shot-CoT + self consistency (40 paths)",
+          "46.5",
+          "80.5",
+          "70.1",
+          "89.0"
+        ],
+        [
+          "Few-shot-CoT [Wei et al. 2022]",
+          "35.8",
+          "79.0",
+          "56.9",
+          "-"
+        ],
+        [
+          "Few-shot-CoT + self consistency (40 paths) [Wang et al. 2022]",
+          "48.3",
+          "86.6",
+          "74.4",
+          "-"
+        ]
+      ],
+      "section": "Appendix D Further Zero-shot Experiments with PaLM 540B"
+    },
+    {
+      "caption": "Model scale study. Evaluation metric is accuracy on MultiArith dataset. S: text-ada-001, M: text-babbage-001, L: text-curie-001, XL-1: text-davinci-001, XL-2: text-davinci-002. It is verified that CoT is effective when the model is larger, such as Instruct GPT-3 (text-davinci-001 and text-davinci-002) and Original GPT-3 (175B parameters; davinci). In this experiment, the order of performance (ascending) is Zero-shot, Few-shot (8samples), Zero-shot-CoT, and Few-shot-CoT (8samples) for davinci and text-davinci-002.",
+      "label": "Table 26",
+      "rows": [
+        [
+          "",
+          "Original GPT-3 (0.3B / 1.3B / 6.7B / 175B)",
+          "Instruct GPT-3 (S / M / L / XL-1 / XL-2)"
+        ],
+        [
+          "Zero-shot",
+          "2.0 / 1.3 / 1.5 / 3.3",
+          "3.7 / 3.8 / 4.3 / 8.0 / 17.7"
+        ],
+        [
+          "Few-shot",
+          "5.2 / 5.2 / 4.0 / 8.1",
+          "3.0 / 2.2 / 4.8 / 14.0 / 33.7"
+        ],
+        [
+          "Zero-shot-CoT",
+          "1.7 / 2.2 / 2.3 / 19.0",
+          "2.0 / 3.7 / 3.3 / 47.8 / 78.7"
+        ],
+        [
+          "Few-shot-CoT",
+          "4.3 / 1.8 / 6.3 / 44.3",
+          "2.5 / 2.5 / 3.8 / 36.8 / 93.0"
+        ]
+      ],
+      "section": "Appendix E Detailed experiment results of model scale study"
+    },
+    {
+      "caption": "Model scale study. Evaluation metric is accuracy on MultiArith dataset. S: text-ada-001, M: text-babbage-001, L: text-curie-001, XL-1: text-davinci-001, XL-2: text-davinci-002. It is verified that CoT is effective when the model is larger, such as Instruct GPT-3 (text-davinci-001 and text-davinci-002) and Original GPT-3 (175B parameters; davinci). In this experiment, the order of performance (ascending) is Zero-shot, Few-shot (8samples), Zero-shot-CoT, and Few-shot-CoT (8samples) for davinci and text-davinci-002.",
+      "label": "Table 26",
+      "rows": [
+        [
+          "",
+          "GPT-2 (1.5B)",
+          "GPT-Neo (2.7B)",
+          "GPT-J (6B)",
+          "T0 (11B)",
+          "OPT (13B)"
+        ],
+        [
+          "Zero-shot",
+          "3.2",
+          "3.0",
+          "2.7",
+          "2.8",
+          "3.7"
+        ],
+        [
+          "Zero-shot-CoT",
+          "2.2",
+          "1.3",
+          "2.5",
+          "3.2",
+          "2.2"
+        ]
+      ],
+      "section": "Appendix E Detailed experiment results of model scale study"
+    },
+    {
+      "caption": "Model scale study with PaLM. Evaluation metric is accuracy on GSM8K dataset.",
+      "label": "Table 27",
+      "rows": [
+        [
+          "",
+          "PaLM (8B / 62B / 540B)"
+        ],
+        [
+          "Zero-shot",
+          "2.1 / 7.0 / 12.5"
+        ],
+        [
+          "Zero-shot-CoT",
+          "2.4 / 10.5 / 43.0"
+        ]
+      ],
+      "section": "Appendix E Detailed experiment results of model scale study"
+    }
+  ],
+  "references": [
+    {
+      "index": 1,
+      "text": "Michael Ahn, Anthony Brohan, Noah Brown, Yevgen Chebotar, Omar Cortes, Byron David, Chelsea Finn, Keerthana Gopalakrishnan, Karol Hausman, Alex Herzog, Daniel Ho, Jasmine Hsu, Julian Ibarz, Brian Ichter, Alex Irpan, Eric Jang, Rosario Jauregui Ruano, Kyle Jeffrey, Sally Jesmonth, Nikhil J Joshi, Ryan Julian, Dmitry Kalashnikov, Yuheng Kuang, Kuang-Huei Lee, Sergey Levine, Yao Lu, Linda Luu, Carolina Parada, Peter Pastor, Jornell Quiambao, Kanishka Rao, Jarek Rettinghouse, Diego Reyes, Pierre Sermanet, Nicolas Sievers, Clayton Tan, Alexander Toshev, Vincent Vanhoucke, Fei Xia, Ted Xiao, Peng Xu, Sichun Xu, and Mengyuan Yan. Do as i can, not as i say: Grounding language in robotic affordances,",
+      "title": "Do as i can, not as i say: Grounding language in robotic affordances",
+      "arxiv_id": "2204.01691",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2204.01691"
+      ]
+    },
+    {
+      "index": 2,
+      "text": "Sid Black, Leo Gao, Phil Wang, Connor Leahy, and Stella Biderman. GPT-Neo: Large Scale Autoregressive Language Modeling with Mesh-Tensorflow, March 2021. URL https://doi.org/10.5281/zenodo.5297715.",
+      "title": "GPT-Neo: Large Scale Autoregressive Language Modeling with Mesh-Tensorflow, March",
+      "arxiv_id": null,
+      "doi": "10.5281/zenodo.5297715",
+      "urls": [
+        "https://doi.org/10.5281/zenodo.5297715"
+      ]
+    },
+    {
+      "index": 3,
+      "text": "Tom Brown, Benjamin Mann, Nick Ryder, Melanie Subbiah, Jared D Kaplan, Prafulla Dhariwal, Arvind Neelakantan, Pranav Shyam, Girish Sastry, Amanda Askell, Sandhini Agarwal, Ariel Herbert-Voss, Gretchen Krueger, Tom Henighan, Rewon Child, Aditya Ramesh, Daniel Ziegler, Jeffrey Wu, Clemens Winter, Chris Hesse, Mark Chen, Eric Sigler, Mateusz Litwin, Scott Gray, Benjamin Chess, Jack Clark, Christopher Berner, Sam McCandlish, Alec Radford, Ilya Sutskever, and Dario Amodei. Language models are few-shot learners. In H. Larochelle, M. Ranzato, R. Hadsell, M.F. Balcan, and H. Lin, editors, Advances in NeurIPS, volume 33, pages 1877–1901. Curran Associates, Inc., 2020. URL https://proceedings.neurips.",
+      "title": "Language models are few-shot learners",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://proceedings.neurips.cc/paper/2020/file/1457c0d6bfcb4967418bfb8ac142f64a-Paper.pdf"
+      ]
+    },
+    {
+      "index": 4,
+      "text": "François Chollet. On the measure of intelligence. arXiv preprint arXiv:1911.01547, 2019. URL https://arxiv.org/abs/1911.01547.",
+      "title": "On the measure of intelligence",
+      "arxiv_id": "1911.01547",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/1911.01547"
+      ]
+    },
+    {
+      "index": 5,
+      "text": "Aakanksha Chowdhery, Sharan Narang, Jacob Devlin, Maarten Bosma, Gaurav Mishra, Adam Roberts, Paul Barham, Hyung Won Chung, Charles Sutton, Sebastian Gehrmann, Parker Schuh, Kensen Shi, Sasha Tsvyashchenko, Joshua Maynez, Abhishek Rao, Parker Barnes, Yi Tay, Noam Shazeer, Vinodkumar Prabhakaran, Emily Reif, Nan Du, Ben Hutchinson, Reiner Pope, James Bradbury, Jacob Austin, Michael Isard, Guy Gur-Ari, Pengcheng Yin, Toju Duke, Anselm Levskaya, Sanjay Ghemawat, Sunipa Dev, Henryk Michalewski, Xavier Garcia, Vedant Misra, Kevin Robinson, Liam Fedus, Denny Zhou, Daphne Ippolito, David Luan, Hyeontaek Lim, Barret Zoph, Alexander Spiridonov, Ryan Sepassi, David Dohan, Shivani Agrawal, Mark Omernic",
+      "title": "Palm: Scaling language modeling with pathways",
+      "arxiv_id": "2204.02311",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2204.02311"
+      ]
+    },
+    {
+      "index": 6,
+      "text": "Karl Cobbe, Vineet Kosaraju, Mohammad Bavarian, Mark Chen, Heewoo Jun, Lukasz Kaiser, Matthias Plappert, Jerry Tworek, Jacob Hilton, Reiichiro Nakano, Christopher Hesse, and John Schulman. Training verifiers to solve math word problems, 2021. URL https://arxiv.org/abs/2110.14168.",
+      "title": "Training verifiers to solve math word problems",
+      "arxiv_id": "2110.14168",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2110.14168"
+      ]
+    },
+    {
+      "index": 7,
+      "text": "Jacob Devlin, Ming-Wei Chang, Kenton Lee, and Kristina Toutanova. BERT: Pre-training of deep bidirectional transformers for language understanding. In Proceedings of NAACL, pages 4171–4186, 2019. URL https://aclanthology.org/N19-1423.",
+      "title": "BERT: Pre-training of deep bidirectional transformers for language understanding",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://aclanthology.org/N19-1423"
+      ]
+    },
+    {
+      "index": 8,
+      "text": "Leo Gao, Stella Biderman, Sid Black, Laurence Golding, Travis Hoppe, Charles Foster, Jason Phang, Horace He, Anish Thite, Noa Nabeshima, Shawn Presser, and Connor Leahy. The pile: An 800gb dataset of diverse text for language modeling. arXiv preprint arXiv: Arxiv-2101.00027, 2020.",
+      "title": "The pile: An 800gb dataset of diverse text for language modeling",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 9,
+      "text": "Tianyu Gao, Adam Fisch, and Danqi Chen. Making pre-trained language models better few-shot learners. In Proceedings of ACL-IJCNLP, pages 3816–3830, 2021. URL https://aclanthology.org/2021.acl-long.295.",
+      "title": "Making pre-trained language models better few-shot learners",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://aclanthology.org/2021.acl-long.295"
+      ]
+    },
+    {
+      "index": 10,
+      "text": "Mor Geva, Daniel Khashabi, Elad Segal, Tushar Khot, Dan Roth, and Jonathan Berant. Did aristotle use a laptop? a question answering benchmark with implicit reasoning strategies. TACL, 9:346–361, 2021. URL https://aclanthology.org/2021.tacl-1.21/.",
+      "title": "Did aristotle use a laptop? a question answering benchmark with implicit reasoning strategies",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://aclanthology.org/2021.tacl-1.21/"
+      ]
+    },
+    {
+      "index": 11,
+      "text": "Mohammad Javad Hosseini, Hannaneh Hajishirzi, Oren Etzioni, and Nate Kushman. Learning to solve arithmetic word problems with verb categorization. In EMNLP, volume 523533. Citeseer, 2014. URL https://aclanthology.org/D14-1058/.",
+      "title": "Learning to solve arithmetic word problems with verb categorization",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://aclanthology.org/D14-1058/"
+      ]
+    },
+    {
+      "index": 12,
+      "text": "Wendy Johnson and Thomas J Bouchard Jr. The structure of human intelligence: It is verbal, perceptual, and image rotation (vpr), not fluid and crystallized. Intelligence, 33(4):393–416, 2005.",
+      "title": "The structure of human intelligence: It is verbal, perceptual, and image rotation (vpr), not fluid and crystallized",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 13,
+      "text": "Rik Koncel-Kedziorski, Hannaneh Hajishirzi, Ashish Sabharwal, Oren Etzioni, and Siena Dumas Ang. Parsing algebraic word problems into equations. TACL, 3:585–597, 2015. URL https://aclanthology.org/Q15-1042.",
+      "title": "Parsing algebraic word problems into equations",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://aclanthology.org/Q15-1042"
+      ]
+    },
+    {
+      "index": 14,
+      "text": "Rik Koncel-Kedziorski, Subhro Roy, Aida Amini, Nate Kushman, and Hannaneh Hajishirzi. MAWPS: A math word problem repository. In Proceedings of NAACL, pages 1152–1157, 2016. URL https://aclanthology.org/N16-1136.",
+      "title": "MAWPS: A math word problem repository",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://aclanthology.org/N16-1136"
+      ]
+    },
+    {
+      "index": 15,
+      "text": "Wang Ling, Dani Yogatama, Chris Dyer, and Phil Blunsom. Program induction by rationale generation: Learning to solve and explain algebraic word problems. In Proceedings of ACL, pages 158–167, 2017. URL https://aclanthology.org/P17-1015.",
+      "title": "Program induction by rationale generation: Learning to solve and explain algebraic word problems",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://aclanthology.org/P17-1015"
+      ]
+    },
+    {
+      "index": 16,
+      "text": "Jiachang Liu, Dinghan Shen, Yizhe Zhang, Bill Dolan, Lawrence Carin, and Weizhu Chen. What makes good in-context examples for gpt-3? arXiv preprint arXiv:2101.06804, 2021a. URL https://arxiv.org/abs/2101.06804.",
+      "title": "What makes good in-context examples for gpt-3?",
+      "arxiv_id": "2101.06804",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2101.06804"
+      ]
+    },
+    {
+      "index": 17,
+      "text": "Pengfei Liu, Weizhe Yuan, Jinlan Fu, Zhengbao Jiang, Hiroaki Hayashi, and Graham Neubig. Pre-train, prompt, and predict: A systematic survey of prompting methods in natural language processing. arXiv preprint arXiv:2107.13586, 2021b. URL https://arxiv.org/abs/2107.13586.",
+      "title": "Pre-train, prompt, and predict: A systematic survey of prompting methods in natural language processing",
+      "arxiv_id": "2107.13586",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2107.13586"
+      ]
+    },
+    {
+      "index": 18,
+      "text": "Yao Lu, Max Bartolo, Alastair Moore, Sebastian Riedel, and Pontus Stenetorp. Fantastically ordered prompts and where to find them: Overcoming few-shot prompt order sensitivity. In Proceedings of ACL, pages 8086–8098, 2022. URL https://aclanthology.org/2022.acl-long.556.",
+      "title": "Fantastically ordered prompts and where to find them: Overcoming few-shot prompt order sensitivity",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://aclanthology.org/2022.acl-long.556"
+      ]
+    },
+    {
+      "index": 19,
+      "text": "Kevin S McGrew. The cattell-horn-carroll theory of cognitive abilities: Past, present, and future. 2005.",
+      "title": "The cattell-horn-carroll theory of cognitive abilities: Past, present, and future",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 20,
+      "text": "Stephen Merity, Caiming Xiong, James Bradbury, and Richard Socher. Pointer sentinel mixture models. arXiv preprint arXiv: Arxiv-1609.07843, 2016. URL https://arxiv.org/abs/1609.07843.",
+      "title": "Pointer sentinel mixture models",
+      "arxiv_id": "1609.07843",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/1609.07843"
+      ]
+    },
+    {
+      "index": 21,
+      "text": "Sewon Min, Xinxi Lyu, Ari Holtzman, Mikel Artetxe, Mike Lewis, Hannaneh Hajishirzi, and Luke Zettlemoyer. Rethinking the role of demonstrations: What makes in-context learning work? arXiv preprint arXiv:2202.12837, 2022. URL https://arxiv.org/pdf/2202.12837.pdf.",
+      "title": "Rethinking the role of demonstrations: What makes in-context learning work?",
+      "arxiv_id": "2202.12837",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/pdf/2202.12837.pdf"
+      ]
+    },
+    {
+      "index": 22,
+      "text": "Maxwell Nye, Anders Johan Andreassen, Guy Gur-Ari, Henryk Michalewski, Jacob Austin, David Bieber, David Dohan, Aitor Lewkowycz, Maarten Bosma, David Luan, Charles Sutton, and Augustus Odena. Show your work: Scratchpads for intermediate computation with language models. In Deep Learning for Code Workshop, 2022. URL https://openreview.net/forum?id=HBlx2idbkbq.",
+      "title": "Show your work: Scratchpads for intermediate computation with language models",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://openreview.net/forum?id=HBlx2idbkbq"
+      ]
+    },
+    {
+      "index": 23,
+      "text": "Long Ouyang, Jeff Wu, Xu Jiang, Diogo Almeida, Carroll L. Wainwright, Pamela Mishkin, Chong Zhang, Sandhini Agarwal, Katarina Slama, Alex Ray, John Schulman, Jacob Hilton, Fraser Kelton, Luke Miller, Maddie Simens, Amanda Askell, Peter Welinder, Paul Christiano, Jan Leike, and Ryan Lowe. Training language models to follow instructions with human feedback, 2022. URL https://arxiv.org/abs/2203.02155.",
+      "title": "Training language models to follow instructions with human feedback",
+      "arxiv_id": "2203.02155",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2203.02155"
+      ]
+    },
+    {
+      "index": 24,
+      "text": "Adam Paszke, Sam Gross, Francisco Massa, Adam Lerer, James Bradbury, Gregory Chanan, Trevor Killeen, Zeming Lin, Natalia Gimelshein, Luca Antiga, et al. Pytorch: An imperative style, high-performance deep learning library. Advances in NeurIPS, 32:8026–8037, 2019. URL https://papers.nips.cc/paper/2019/hash/bdbca288fee7f92f2bfa9f7012727740-Abstract.html.",
+      "title": "Pytorch: An imperative style, high-performance deep learning library",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://papers.nips.cc/paper/2019/hash/bdbca288fee7f92f2bfa9f7012727740-Abstract.html"
+      ]
+    },
+    {
+      "index": 25,
+      "text": "Arkil Patel, Satwik Bhattamishra, and Navin Goyal. Are NLP models really able to solve simple math word problems? In Proceedings of NAACL, pages 2080–2094, 2021. URL https://aclanthology.org/2021.naacl-main.168.",
+      "title": "Are NLP models really able to solve simple math word problems?",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://aclanthology.org/2021.naacl-main.168"
+      ]
+    },
+    {
+      "index": 26,
+      "text": "Alec Radford, Jeffrey Wu, Rewon Child, David Luan, Dario Amodei, Ilya Sutskever, et al. Language models are unsupervised multitask learners. OpenAI blog, page 9, 2019. URL http://www.persagen.com/files/misc/radford2019language.pdf.",
+      "title": "Language models are unsupervised multitask learners",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "http://www.persagen.com/files/misc/radford2019language.pdf"
+      ]
+    },
+    {
+      "index": 27,
+      "text": "Jack W. Rae, Sebastian Borgeaud, Trevor Cai, Katie Millican, Jordan Hoffmann, Francis Song, John Aslanides, Sarah Henderson, Roman Ring, Susannah Young, Eliza Rutherford, Tom Hennigan, Jacob Menick, Albin Cassirer, Richard Powell, George van den Driessche, Lisa Anne Hendricks, Maribeth Rauh, Po-Sen Huang, Amelia Glaese, Johannes Welbl, Sumanth Dathathri, Saffron Huang, Jonathan Uesato, John Mellor, Irina Higgins, Antonia Creswell, Nat McAleese, Amy Wu, Erich Elsen, Siddhant Jayakumar, Elena Buchatskaya, David Budden, Esme Sutherland, Karen Simonyan, Michela Paganini, Laurent Sifre, Lena Martens, Xiang Lorraine Li, Adhiguna Kuncoro, Aida Nematzadeh, Elena Gribovskaya, Domenic Donato, Angeliki",
+      "title": "Scaling language models: Methods, analysis & insights from training gopher",
+      "arxiv_id": "2112.11446",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2112.11446"
+      ]
+    },
+    {
+      "index": 28,
+      "text": "Colin Raffel, Noam Shazeer, Adam Roberts, Katherine Lee, Sharan Narang, Michael Matena, Yanqi Zhou, Wei Li, and Peter J. Liu. Exploring the limits of transfer learning with a unified text-to-text transformer. JMLR, 21(140):1–67, 2020. URL http://jmlr.org/papers/v21/20-074.html.",
+      "title": "Exploring the limits of transfer learning with a unified text-to-text transformer",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "http://jmlr.org/papers/v21/20-074.html"
+      ]
+    },
+    {
+      "index": 29,
+      "text": "Nazneen Fatema Rajani, Bryan McCann, Caiming Xiong, and Richard Socher. Explain yourself! leveraging language models for commonsense reasoning. In Proceedings of ACL, pages 4932–4942, 2019. URL https://aclanthology.org/P19-1487.",
+      "title": "Explain yourself! leveraging language models for commonsense reasoning",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://aclanthology.org/P19-1487"
+      ]
+    },
+    {
+      "index": 30,
+      "text": "Laria Reynolds and Kyle McDonell. Prompt programming for large language models: Beyond the few-shot paradigm. In Extended Abstracts of the 2021 CHI Conference on Human Factors in Computing Systems, pages 1–7, 2021. URL https://arxiv.org/pdf/2102.07350.pdf.",
+      "title": "Prompt programming for large language models: Beyond the few-shot paradigm",
+      "arxiv_id": "2102.07350",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/pdf/2102.07350.pdf"
+      ]
+    },
+    {
+      "index": 31,
+      "text": "Subhro Roy and Dan Roth. Solving general arithmetic word problems. In Proceedings of EMNLP, pages 1743–1752, 2015. URL https://aclanthology.org/D15-1202.",
+      "title": "Solving general arithmetic word problems",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://aclanthology.org/D15-1202"
+      ]
+    },
+    {
+      "index": 32,
+      "text": "Victor Sanh, Albert Webson, Colin Raffel, Stephen Bach, Lintang Sutawika, Zaid Alyafeai, Antoine Chaffin, Arnaud Stiegler, Arun Raja, Manan Dey, M Saiful Bari, Canwen Xu, Urmish Thakker, Shanya Sharma Sharma, Eliza Szczechla, Taewoon Kim, Gunjan Chhablani, Nihal Nayak, Debajyoti Datta, Jonathan Chang, Mike Tian-Jian Jiang, Han Wang, Matteo Manica, Sheng Shen, Zheng Xin Yong, Harshit Pandey, Rachel Bawden, Thomas Wang, Trishala Neeraj, Jos Rozen, Abheesht Sharma, Andrea Santilli, Thibault Fevry, Jason Alan Fries, Ryan Teehan, Teven Le Scao, Stella Biderman, Leo Gao, Thomas Wolf, and Alexander M Rush. Multitask prompted training enables zero-shot task generalization. In ICLR, 2022. URL https:/",
+      "title": "Multitask prompted training enables zero-shot task generalization",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://openreview.net/forum?id=9Vrb9D0WI4"
+      ]
+    },
+    {
+      "index": 33,
+      "text": "Timo Schick and Hinrich Schütze. It’s not just size that matters: Small language models are also few-shot learners. In Proceedings of NAACL, pages 2339–2352, 2021. URL https://aclanthology.org/2021.naacl-main.185.",
+      "title": "It’s not just size that matters: Small language models are also few-shot learners",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://aclanthology.org/2021.naacl-main.185"
+      ]
+    },
+    {
+      "index": 34,
+      "text": "Taylor Shin, Yasaman Razeghi, Robert L. Logan IV, Eric Wallace, and Sameer Singh. AutoPrompt: Eliciting Knowledge from Language Models with Automatically Generated Prompts. In Proceedings of EMNLP, pages 4222–4235, 2020. URL https://aclanthology.org/2020.emnlp-main.346.",
+      "title": "AutoPrompt: Eliciting Knowledge from Language Models with Automatically Generated Prompts",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://aclanthology.org/2020.emnlp-main.346"
+      ]
+    },
+    {
+      "index": 35,
+      "text": "Vered Shwartz, Peter West, Ronan Le Bras, Chandra Bhagavatula, and Yejin Choi. Unsupervised commonsense question answering with self-talk. In Proceedings of EMNLP, pages 4615–4629, 2020. URL https://aclanthology.org/2020.emnlp-main.373.",
+      "title": "Unsupervised commonsense question answering with self-talk",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://aclanthology.org/2020.emnlp-main.373"
+      ]
+    },
+    {
+      "index": 36,
+      "text": "Shaden Smith, Mostofa Patwary, Brandon Norick, Patrick LeGresley, Samyam Rajbhandari, Jared Casper, Zhun Liu, Shrimai Prabhumoye, George Zerveas, Vijay Korthikanti, Elton Zhang, Rewon Child, Reza Yazdani Aminabadi, Julie Bernauer, Xia Song, Mohammad Shoeybi, Yuxiong He, Michael Houston, Saurabh Tiwary, and Bryan Catanzaro. Using deepspeed and megatron to train megatron-turing nlg 530b, a large-scale generative language model, 2022. URL https://arxiv.org/abs/2201.11990.",
+      "title": "Using deepspeed and megatron to train megatron-turing nlg 530b, a large-scale generative language model",
+      "arxiv_id": "2201.11990",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2201.11990"
+      ]
+    },
+    {
+      "index": 37,
+      "text": "Aarohi Srivastava, Abhinav Rastogi, Abhishek Rao, Abu Awal Md Shoeb, Abubakar Abid, Adam Fisch, Adam R Brown, Adam Santoro, Aditya Gupta, Adrià Garriga-Alonso, et al. Beyond the imitation game: Quantifying and extrapolating the capabilities of language models. arXiv preprint arXiv:2206.04615, 2022. URL https://arxiv.org/abs/2206.04615.",
+      "title": "Beyond the imitation game: Quantifying and extrapolating the capabilities of language models",
+      "arxiv_id": "2206.04615",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2206.04615"
+      ]
+    },
+    {
+      "index": 38,
+      "text": "Keith E Stanovich and Richard F West. Individual differences in reasoning: Implications for the rationality debate? Behavioral and brain sciences, 23(5):645–665, 2000.",
+      "title": "Individual differences in reasoning: Implications for the rationality debate?",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 39,
+      "text": "Alon Talmor, Jonathan Herzig, Nicholas Lourie, and Jonathan Berant. Commonsenseqa: A question answering challenge targeting commonsense knowledge. In Proceedings of NAACL-HLT, pages 4149–4158, 2019. URL https://aclanthology.org/N19-1421/.",
+      "title": "Commonsenseqa: A question answering challenge targeting commonsense knowledge",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://aclanthology.org/N19-1421/"
+      ]
+    },
+    {
+      "index": 40,
+      "text": "Romal Thoppilan, Daniel De Freitas, Jamie Hall, Noam Shazeer, Apoorv Kulshreshtha, Heng-Tze Cheng, Alicia Jin, Taylor Bos, Leslie Baker, Yu Du, YaGuang Li, Hongrae Lee, Huaixiu Steven Zheng, Amin Ghafouri, Marcelo Menegali, Yanping Huang, Maxim Krikun, Dmitry Lepikhin, James Qin, Dehao Chen, Yuanzhong Xu, Zhifeng Chen, Adam Roberts, Maarten Bosma, Vincent Zhao, Yanqi Zhou, Chung-Ching Chang, Igor Krivokon, Will Rusch, Marc Pickett, Pranesh Srinivasan, Laichee Man, Kathleen Meier-Hellstern, Meredith Ringel Morris, Tulsee Doshi, Renelito Delos Santos, Toju Duke, Johnny Soraker, Ben Zevenbergen, Vinodkumar Prabhakaran, Mark Diaz, Ben Hutchinson, Kristen Olson, Alejandra Molina, Erin Hoffman-Joh",
+      "title": "Lamda: Language models for dialog applications",
+      "arxiv_id": "2201.08239",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2201.08239"
+      ]
+    },
+    {
+      "index": 41,
+      "text": "Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszkoreit, Llion Jones, Aidan N Gomez, Ł ukasz Kaiser, and Illia Polosukhin. Attention is all you need. In I. Guyon, U. Von Luxburg, S. Bengio, H. Wallach, R. Fergus, S. Vishwanathan, and R. Garnett, editors, Advances in NeurIPS, 2017. URL https://proceedings.neurips.cc/paper/2017/file/3f5ee243547dee91fbd053c1c4a845aa-Paper.pdf.",
+      "title": "Attention is all you need",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://proceedings.neurips.cc/paper/2017/file/3f5ee243547dee91fbd053c1c4a845aa-Paper.pdf"
+      ]
+    },
+    {
+      "index": 42,
+      "text": "Ben Wang and Aran Komatsuzaki. GPT-J-6B: A 6 Billion Parameter Autoregressive Language Model. https://github.com/kingoflolz/mesh-transformer-jax, May 2021.",
+      "title": "GPT-J-6B: A 6 Billion Parameter Autoregressive Language Model",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://github.com/kingoflolz/mesh-transformer-jax"
+      ]
+    },
+    {
+      "index": 43,
+      "text": "Xuezhi Wang, Jason Wei, Dale Schuurmans, Quoc Le, Ed Chi, and Denny Zhou. Self-consistency improves chain of thought reasoning in language models. arXiv preprint arXiv:2203.11171, 2022. URL https://arxiv.org/abs/2203.11171.",
+      "title": "Self-consistency improves chain of thought reasoning in language models",
+      "arxiv_id": "2203.11171",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2203.11171"
+      ]
+    },
+    {
+      "index": 44,
+      "text": "Albert Webson and Ellie Pavlick. Do prompt-based models really understand the meaning of their prompts? In Proceedings of the 2022 Conference of the North American Chapter of the Association for Computational Linguistics: Human Language Technologies, pages 2300–2344. Association for Computational Linguistics, July 2022. URL https://aclanthology.org/2022.naacl-main.167.",
+      "title": "Do prompt-based models really understand the meaning of their prompts?",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://aclanthology.org/2022.naacl-main.167"
+      ]
+    },
+    {
+      "index": 45,
+      "text": "Jason Wei, Xuezhi Wang, Dale Schuurmans, Maarten Bosma, Ed Chi, Quoc Le, and Denny Zhou. Chain of thought prompting elicits reasoning in large language models, 2022. URL https://arxiv.org/abs/2201.11903.",
+      "title": "Chain of thought prompting elicits reasoning in large language models",
+      "arxiv_id": "2201.11903",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2201.11903"
+      ]
+    },
+    {
+      "index": 46,
+      "text": "Thomas Wolf, Lysandre Debut, Victor Sanh, Julien Chaumond, Clement Delangue, Anthony Moi, Pierric Cistac, Tim Rault, Remi Louf, Morgan Funtowicz, Joe Davison, Sam Shleifer, Patrick von Platen, Clara Ma, Yacine Jernite, Julien Plu, Canwen Xu, Teven Le Scao, Sylvain Gugger, Mariama Drame, Quentin Lhoest, and Alexander Rush. Transformers: State-of-the-art natural language processing. In Proceedings of EMNLP, 2020. URL https://aclanthology.org/2020.emnlp-demos.6.",
+      "title": "Transformers: State-of-the-art natural language processing",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://aclanthology.org/2020.emnlp-demos.6"
+      ]
+    },
+    {
+      "index": 47,
+      "text": "Eric Zelikman, Yuhuai Wu, and Noah D. Goodman. Star: Bootstrapping reasoning with reasoning, 2022. URL https://arxiv.org/abs/2203.14465.",
+      "title": "Star: Bootstrapping reasoning with reasoning",
+      "arxiv_id": "2203.14465",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2203.14465"
+      ]
+    },
+    {
+      "index": 48,
+      "text": "Susan Zhang, Stephen Roller, Naman Goyal, Mikel Artetxe, Moya Chen, Shuohui Chen, Christopher Dewan, Mona Diab, Xian Li, Xi Victoria Lin, et al. Opt: Open pre-trained transformer language models. arXiv preprint arXiv:2205.01068, 2022. URL https://arxiv.org/abs/2205.01068.",
+      "title": "Opt: Open pre-trained transformer language models",
+      "arxiv_id": "2205.01068",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2205.01068"
+      ]
+    }
+  ],
+  "repo_links": [
+    {
+      "url": "https://github.com/kingoflolz/mesh-transformer-jax",
+      "kind": "github",
+      "context": "and Aran Komatsuzaki. GPT-J-6B: A 6 Billion Parameter Autoregressive Language Model. https://github.com/kingoflolz/mesh-transformer-jax , May 2021.",
+      "in_bibliography": true,
+      "is_primary_candidate": false
+    },
+    {
+      "url": "https://github.com/kojima-takeshi188/zero_shot_cot",
+      "kind": "github",
+      "context": "Code is available at https://github.com/kojima-takeshi188/zero_shot_cot .",
+      "in_bibliography": false,
+      "is_primary_candidate": true
+    },
+    {
+      "url": "https://github.com/wangxr14/Algebraic-Word-Problem-Solver",
+      "kind": "github",
+      "context": "AddSub N 395 31.5 AddSub.json Unspecified",
+      "in_bibliography": false,
+      "is_primary_candidate": false
+    },
+    {
+      "url": "https://github.com/openai/grade-school-math",
+      "kind": "github",
+      "context": "GSM8K N 1319 46.9 test.jsonl MIT License",
+      "in_bibliography": false,
+      "is_primary_candidate": false
+    },
+    {
+      "url": "https://github.com/deepmind/AQuA",
+      "kind": "github",
+      "context": "AQUA-RAT M 254 51.9 test.jsonl Apache-2.0",
+      "in_bibliography": false,
+      "is_primary_candidate": false
+    },
+    {
+      "url": "https://github.com/arkilpatel/SVAMP",
+      "kind": "github",
+      "context": "SVAMP N 1000 31.8 SVAMP.json MIT License",
+      "in_bibliography": false,
+      "is_primary_candidate": false
+    },
+    {
+      "url": "https://github.com/jonathanherzig/commonsenseqa",
+      "kind": "github",
+      "context": "CommonsenseQA M 1221 27.8 dev_rand_split.jsonl Unspecified",
+      "in_bibliography": false,
+      "is_primary_candidate": false
+    },
+    {
+      "url": "https://github.com/google/BIG-bench",
+      "kind": "github",
+      "context": "StrategyQA Y 2290 9.6 task.json Apache-2.0",
+      "in_bibliography": false,
+      "is_primary_candidate": false
+    }
+  ]
+}

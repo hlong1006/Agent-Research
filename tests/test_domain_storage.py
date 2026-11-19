@@ -200,7 +200,7 @@ def test_concurrent_blob_writes_are_atomic_and_traversal_rejected(store):
 def test_migration_reopen_is_idempotent_and_future_schema_rejected(store):
     SQLiteStore(store.path,store.blobs)
     with store.transaction() as db:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 1
+        assert db.execute("PRAGMA user_version").fetchone()[0] == 3
         db.execute("PRAGMA user_version=999")
     with pytest.raises(StoreError,match="newer"):
         SQLiteStore(store.path,store.blobs)

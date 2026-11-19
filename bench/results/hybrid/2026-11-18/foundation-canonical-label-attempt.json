@@ -1,0 +1,86 @@
+{
+  "status": "degraded",
+  "error_type": null,
+  "source_title": "Attention Is All You Need",
+  "arxiv_id": "1706.03762",
+  "source_scope": "authoritative arXiv id/title resolver with cached real reader; fresh Gemini extraction/review",
+  "seconds": 12.556840799999918,
+  "source_query_calls": 0,
+  "model": "gemini-3.1-flash-lite",
+  "budget": {
+    "limit": {
+      "tokens": 60000,
+      "llm_calls": 40,
+      "tool_calls": 60,
+      "cost_microunits": 0
+    },
+    "spent": {
+      "tokens": 11805,
+      "llm_calls": 3,
+      "tool_calls": 2,
+      "cost_microunits": 0
+    },
+    "reserved": {
+      "tokens": 0,
+      "llm_calls": 0,
+      "tool_calls": 0,
+      "cost_microunits": 0
+    }
+  },
+  "currency_cost": null,
+  "concept_missing": [
+    "components",
+    "data_flow"
+  ],
+  "concept_facets": {
+    "definition": [
+      "The Transformer is a transduction model that relies entirely on self-attention to compute input and output representations, eliminating the need for RNNs or convolutions."
+    ],
+    "components": [],
+    "data_flow": [],
+    "mechanism": [],
+    "variants": []
+  },
+  "report_id": "hybrid_foundation_1794978903825619100.md",
+  "task_errors": [],
+  "provenance": {
+    "base_commit": "f8679cbab3199e245f67e46e22138035b4f23389",
+    "working_tree_source_hashes": {
+      "agents/hybrid.py": "8b97692e47e184d386a3007c1eba2d2b7f895bdd6543b71501132020d897ecee",
+      "agents/contracts.py": "303d3b056eedd9bea98b041bba605cec652acc2dd3ada66e2aec83d006d66155",
+      "runtime/policy.py": "7be594f2cc7ec643df23a915ae0d274cb0591927ac87f96d1d7473ea109473a0",
+      "runtime/executors.py": "1316c4b409f47b0c6d5e6cd37ce5b354bcf84987326a29a688a00f1736a31f2e",
+      "runtime/scheduler.py": "789ba51d013dab261992ac601d0e4882e2c183d18b45cc3ae841e0f99cf4c8a2",
+      "services/reading.py": "8e561271c31f2bb26c3b49a95aa1b4b73af70c6146ec170f780e24e0bba4c4bf",
+      "services/discovery.py": "024c060d4068d15bac4273e98d2a1766e716eb7b40f4ce8bd3766c8b1374d2a7",
+      "services/gemini_gateway.py": "6ad0f56c6f86be8e1fc92450628a3914fd46c2dfcc2d6d1849b4c2f0345fb7da",
+      "services/conversation_routing.py": "e3772241b985fdf39108faba321ff8a04a9bdd969cd8b0867267b5a8f5592b64",
+      "services/research_presentation.py": "4b9e873bdb569a4b3a6710b286cce39097c4b2dcc543b040d11fcc4c8c3e8196",
+      "services/concept_explanation.py": "faefc5ae456479912757d2221cc912b304a47e5621596ef027eb0e6dfacbed1b",
+      "prompts/pmrl_notes_prompt.py": "9370bb6525791b84a379ea3fb24cd910763ae2b74f8c96cf6bcc14cb192c3ec7",
+      "bench/research_fixtures.py": "ea410647e059caade1f4ff428c2573da3c516fb3e6afaec67f900a13a77de9ee",
+      "bench/hybrid_compare.py": "a641fa077ad6d3104fbc8c287bc42b1a4d9fcdf989919ca336dc6f2a2b1cdc06"
+    },
+    "python": "3.14.6",
+    "platform": "Windows",
+    "packages": {
+      "pydantic": "2.13.4",
+      "langgraph": "1.2.11",
+      "langgraph-checkpoint": "4.2.0",
+      "google-genai": "2.21.0",
+      "fastapi": "0.143.0"
+    },
+    "policy_version": "policy-v1",
+    "storage_schema": 3,
+    "extractor_version": "hybrid-reader-v1",
+    "cache_state": "cold isolated store per strategy/run"
+  },
+  "source_resolution_calls": 1,
+  "manifest_scope_correction": "Run used --arxiv-id; corrected initial exact-title-query label. Source/parse cache was reused; model calls were fresh.",
+  "source_ref": "source:73394b1cd101d67eccc267f34d5ac8876da1fc00286fea4b78a5aa402b85ad7e:v1",
+  "source_hash": "16b2093adaea0f019cf78f826955b84efa809a1a37de714c420fc86f4bdd9cd8",
+  "source_type": "html",
+  "extraction_ref": "extraction:74c1eb5d359a720e3c9168b832b683762a738a3e7ab724c4c45dd041ffda5239",
+  "representation_hash": "ba7fdf457e97c01e33d6dd956dd86c3433f14f037135d300ce79ef4299b9bfab",
+  "quality_check_passed": false
+}

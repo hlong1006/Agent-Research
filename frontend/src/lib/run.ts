@@ -118,6 +118,7 @@ export function runFromSnapshot(snap: RunSnapshot): RunView {
   const events = snap.traceEvents.slice().sort((a, b) => a.seq - b.seq)
   for (const ev of events) run = applyEvent(run, ev)
   run = { ...run, lastSeq: Math.max(run.lastSeq, snap.seq) }
+  run.execution = snap.execution
   run.startedMs = run.startedMs ?? parseMs(snap.startedAt)
   if (snap.status && snap.status !== 'idle') run.status = snap.status
   const terminal = run.status !== 'running'

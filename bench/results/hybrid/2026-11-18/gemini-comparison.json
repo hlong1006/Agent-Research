@@ -1,0 +1,104 @@
+{
+  "scope": "synthetic supplied-source orchestration ablation; no retrieval benchmark",
+  "live": true,
+  "usage_kind": "provider reported",
+  "model": "gemini-3.1-flash-lite",
+  "source_hash": "d139487414505ea1f2fd1c4aaefdafdeaeff37510f2f7449cc9dc1bbb612f076",
+  "runs_requested": 5,
+  "rows": [
+    {
+      "repetition": 0,
+      "strategy": "legacy",
+      "status": "degraded",
+      "seconds": 8.215630800000326,
+      "tokens": 4664,
+      "llm_calls": 3,
+      "fixture_finding_present": true,
+      "independent_semantic_gate": false
+    },
+    {
+      "repetition": 0,
+      "strategy": "fixed",
+      "status": "success",
+      "seconds": 9.861585999999988,
+      "tokens": 5406,
+      "llm_calls": 6,
+      "fixture_finding_present": true,
+      "independent_semantic_gate": true
+    },
+    {
+      "repetition": 0,
+      "strategy": "hybrid",
+      "status": "success",
+      "seconds": 5.811955099999977,
+      "tokens": 3273,
+      "llm_calls": 2,
+      "fixture_finding_present": true,
+      "independent_semantic_gate": true
+    },
+    {
+      "repetition": 1,
+      "strategy": "hybrid",
+      "status": "success",
+      "seconds": 6.160994599999867,
+      "tokens": 3268,
+      "llm_calls": 2,
+      "fixture_finding_present": true,
+      "independent_semantic_gate": true
+    },
+    {
+      "repetition": 1,
+      "strategy": "fixed",
+      "status": "degraded",
+      "seconds": 59.8251252,
+      "tokens": 0,
+      "llm_calls": 1,
+      "fixture_finding_present": false,
+      "independent_semantic_gate": true
+    }
+  ],
+  "currency_cost": null,
+  "total_tokens": 16611,
+  "total_calls": 14,
+  "release_gate": "NOT_ESTABLISHED: requires held-out real-paper semantic quality evaluation",
+  "aggregates": {
+    "legacy": {
+      "completed_fixture_runs": 1,
+      "failed_or_partial_runs": 0,
+      "median_tokens": 4664,
+      "median_seconds": 8.215630800000326,
+      "llm_calls": [
+        3
+      ]
+    },
+    "fixed": {
+      "completed_fixture_runs": 1,
+      "failed_or_partial_runs": 1,
+      "median_tokens": 5406,
+      "median_seconds": 9.861585999999988,
+      "llm_calls": [
+        6
+      ]
+    },
+    "hybrid": {
+      "completed_fixture_runs": 2,
+      "failed_or_partial_runs": 0,
+      "median_tokens": 3270.5,
+      "median_seconds": 5.986474849999922,
+      "llm_calls": [
+        2,
+        2
+      ]
+    }
+  },
+  "generation_config": {
+    "temperature": 0,
+    "reasoning": "provider_default",
+    "max_output_tokens_per_call": 6000
+  },
+  "unknown_usage_reserved_tokens": 30000,
+  "completed_experiment": false,
+  "stop_reason": "Provider timeout with unknown usage; subsequent cases not dispatched.",
+  "revision_scope": "Exploratory working tree before final reviewer batching and DAG changes; exact source hashes unavailable.",
+  "aggregate_correction": "Recomputed from original rows: finding-absent partial row is a failure, not a successful zero-token run."
+}

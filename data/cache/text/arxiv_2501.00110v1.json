@@ -1,0 +1,1874 @@
+{
+  "extraction_version": 2,
+  "paper_id": "arxiv_2501.00110_v1",
+  "title": "Modelling and Control of Spatial Behaviours in Multi-Agent Systems with Applications to Biology and Robotics",
+  "local_pdf_path": null,
+  "sections": {
+    "abstract": "Abstract\nLarge-Scale Multi-Agent Systems (LS-MAS) consist of several autonomous components, interacting in a non-trivial way, so that the emerging behaviour of the ensemble depends on the individual dynamics of the components and their reciprocal interactions. These models can describe a rich variety of natural systems, as well as artificial ones, characterised by unparalleled scalability, robustness, and flexibility. Indeed, a crucial objective is devising efficient strategies to model and control the spatial behaviours of LS-MAS to achieve specific goals. However, the inherent complexity of these systems and the wide spectrum of their emerging behaviours pose significant challenges. The overarching goal of this thesis is, therefore, to advance methods for modelling, analyzing and controlling the spatial behaviours of LS-MAS, with applications to cellular populations and swarm robotics. The thesis begins with an overview of the existing Literature, and is then organized into two distinct parts. In the context of swarm robotics, Part I deals with distributed control algorithms to spatially organize agents on geometric patterns. The contribution is twofold, encompassing both the development of original control algorithms, and providing a novel formal analysis, which allows to guarantee the emergence of specific geometric patterns. In Part II, looking at the spatial behaviours of biological agents, experiments are carried out to study the movement of microorganisms and their response to light stimuli. This allows the derivation and parametrization of mathematical models that capture these behaviours, and pave the way for the development of innovative approaches for the spatial control of microorganisms. The results presented in the thesis were developed by leveraging formal analytical tools, simulations, and experiments, using innovative platforms and original computational frameworks.\nKeywords: emerging behaviours, control theory, multi-agent systems, biology, swarm robotics.",
+    "methodology": "Sintesi in lingua italiana\nI Sistemi Multi-Agente su Larga Scala (LS-MAS) sono costituiti da molteplici componenti autonome, che interagiscono tra di loro, così che il comportamento emergente dell’insieme dipenda dalla dinamica delle singole componenti e dalle loro reciproche interazioni. Questi modelli possono descrivere una ricca varietà di sistemi, sia naturali che artificiali, caratterizzati da scalabilità, robustezza e flessibilità. Infatti, lo sviluppo di strategie per modellare e controllare i comportamenti spaziali dei LS-MAS, rappresenta un problema cruciale. Tuttavia, l’intrinseca complessità di questi sistemi e l’ampio spettro dei loro comportamenti, pongono grosse sfide. L’obiettivo di questa tesi è, quindi, quello di contribuire allo sviluppo di metodi per modellare, analizzare e controllare i comportamenti spaziali dei LS-MAS, con applicazioni alle popolazioni cellulari ed agli sciami robotici. La tesi inizia con una panoramica della Letteratura esistente, per poi essere organizzata in due parti distinte. Nel contesto della robotica degli sciami, la Parte I tratta gli algoritmi di controllo distribuito per organizzare spazialmente gli agenti su pattern geometrici. Il duplice contributo, comprende sia lo sviluppo di nuovi algoritmi di controllo, sia l’introduzione di un’analisi formale, che consente di garantire l’emergere di specifici pattern. Nella Parte II, al fine di esaminare i comportamenti spaziali di agenti biologici, vengono condotti esperimenti per studiare il movimento dei microrganismi e la loro risposta agli stimoli luminosi. Ciò consente la derivazione e la parametrizzazione di modelli matematici che catturano questi comportamenti, ed aprono la strada allo sviluppo di approcci per il controllo spaziale dei microrganismi. I risultati presentati nella tesi sono stati sviluppati sfruttando strumenti analitici, simulazioni ed esperimenti, utilizzando piattaforme innovative e strumenti computazionali originali.\nParole chiave: comportamenti emergenti, teoria del controllo, sistemi multi-agente, biologia, sciami robotici.\nList of Acronyms\nThe following acronyms are used throughout the thesis.\nDLP\ndigital light projector\nDOME\nDynamic Optical Micro-Environment\nLS-MAS\nLarge-Scale Multi-Agent Systems\nOLS\nOrdinary Least Squares\nODE\nOrdinary Differential Equation\nPDE\nPartial Differential Equation\nPTW\nPersistent Turing Walker\nSDE\nStochastic Differential Equation\nUAV\nUnmanned Aerial Vehicle\n1.1 Motivation\nThe behaviour of a rich variety of systems, in Nature and Technology, depends on the dynamics of multiple individual components and their reciprocal interactions. This is the case for both natural systems, such as gene networks in cells, flocks of birds, or global climate; and artificial ones, among others robotic swarms and internet [46, 109]. When the number of agents becomes extremely large, the role of their interconnections more intricate, and the interactions with the environment predominant, we talk of LS-MAS (LS-MAS), or swarms [13].\nThe distinctive trait of such systems lies in the emergence of complex behaviours, stemming from the interactions among the individual agents. Examples of such emerging behaviours are the synchronized flashing of fireflies, the flocking of birds [5], or the formation of patterns by swarming bacteria [29]. Furthermore, artificial multi-robot systems can be engineered to replicate these behaviours, and to address complex tasks, such as manipulation or patrolling, in a cooperative manner. The coexistence and the interplay, between the microscopic dynamics of the individual agents, and the emerging macroscopic behaviour of the swarm, define the characteristic multi-scale nature of these systems. Crucially, the distributed nature of LS-MAS (LS-MAS) guarantees scalability, i.e. the ability to cope with large and often fluctuating numbers of agents, robustness to agents’ failure and various disturbances, and flexibility to adapt to different environments and tasks [13]. These features catalysed interests around such systems, and fostered the development of new technologies and methodologies, with applications spanning from synthetic biology [46] to swarm robotics [13], from opinion dynamics [63] to infrastructures’ resilience [48].\n1.2 Open challenges\nA pressing problem for the deployment of real world applications is devising efficient strategies to model LS-MAS and control their spatial behaviour to achieve specific goals, e.g. microbial pattern formation or swarming robots coordination. However, the inherent complexity of such systems, and the wide spectrum of their possible emerging behaviours pose significant challenges to the systematic study of their dynamics and the design of general methodologies to, either, model or control their behaviour. A first difficulty lies in the formal description and classification of the different behaviours that can emerge, which, in many cases, have not been clearly classified.\nThe lack of general tools for the study of emerging behaviours in LS-MAS constitutes a second challenge. Conventional approaches from control theory can fail in guaranteeing stability, scalability and robustness, primarily due to the high dimensionality and the often non-linear nature of LS-MAS; these difficulties worsening in the presence of a variable number of agents and uncertainties. In particular, the study of stability offers unparalleled insights into the nature of dynamical systems and has been the pillar of this field, nevertheless the complexity of LS-MAS often caused this formal analysis trudging behind . Indeed, many emerging behaviours have been studied and a variety of control algorithms has been validated by simulations or experiments, while the analytical study of their stability remains unaddressed.\nMoreover, we still lack effective methodologies to build mathematical models, able of describing the intricate behaviours of real-world LS-MAS, such as the coordinated motion of fishes and birds, or the cooperation in insects colonies. The nature of such systems poses great difficulties to the bottom-up development of models form first principles. Therefore, we have to rely on top-down approaches, such as data-driven modelling [14, 122].\nLastly, the design of distributed control algorithms to achieve desired emerging behaviours has been addressed primarily in specific cases, with a more comprehensive design framework still missing. This is certainly due to intrinsic difficulties in developing control strategies able to close a loop between the microscopic and the macroscopic scales, but also the lack of models for real-world LS-MAS represents a significant obstacle.\n1.3 Main contributions\nIn this context, this thesis aims to contribute to the development of novel and effective methods for modelling, analyzing and controlling LS-MAS of mobile agents, with a focus on studying their spatial behaviours for applications to cellular populations and swarm robotics. To enhance the understanding of these emerging behaviours, and of the existing modelling and control approaches, we provide a concise review of the existing Literature. From this, we move to tackle the design and the formal analysis of distributed control algorithms for pattern formation. Specifically, we develop an interaction law that allows a swarm to self organize onto geometric patterns, such as triangular and square lattices. While this approach is validated via simulations and experiments, we apply formal tools to a similar, and very popular control algorithm, proving its local stability. Furthermore, we address the problem of constructing mathematical models able to describe the spatial behaviour of real world LS-MAS. In particular, starting from experimental data we acquired, we characterize and then model, the movement and the light response of some microorganisms, in order to provide the first step towards the development of new methodologies to control their spatial distribution.\nTo develop our results we employed",
+    "setup": "2.3.2 Distributed and centralized implementations\nAs said above, given the model of a LS-MAS of interest and the desired emerging behavior, the middle level control is a feedback control algorithm that makes the target behavior emerge. Such control law may be either centralized or distributed. In the first case a single entity observes the whole system and defines a control action that is imposed on the system. It can be implemented either by communicating the control action to each agent (centralized internal control), or by applying some modification to the environment the system is evolving in (centralized external control) [111]. On the other hand, a distributed control law prescribes that each agent autonomously computes its own action. Moreover, a distributed control algorithm should be local, that is, it only uses information that can be directly measured or estimated by the agents. Distributed and local control approaches intrinsically provide scalability with the size of the system and robustness to failure of agents [13]. Indeed, most of the literature on the control of LS-MAS focuses on these approaches, with applications to virtually any task. This is also the approach used for pattern formation and discussed in Part I.\nConversely, a centralized controller needs an infeasible increase of sensing and computation capabilities, as the number of agents increases, and represents a single point of failure. One possible solution to achieve scalability in centralized architectures, is represented by macroscopic models (see Section 2.2). Indeed, such models provide a representation of the system that is independent of the number of agents and their individual state. A possible application of this approach is the spatial control of microorganisms, discussed in Part II.\n4.3.1 Simulation setup\nWe consider a swarm consisting of N=100 agents (unless specified differently). To represent the fact that the agents are deployed from a unique source (as typically done in the literature, see e.g., [120]), their initial positions are drawn randomly with uniform distribution from a disk of radius r=2 centred at the origin. 2 That is, denoting with U([a,b]) the uniform distribution on the interval [a,b], the initial position of each agent in polar coordinates x_i(0)coloneqq(d_i,φ_i) is obtained by independently sampling φ_i~ U([0,2π[) and d_i is chosen according to the probability density function p_l(ξ):[0,r]↦R_(≥ 0) defined as p_l(ξ)=2ξ/r^2., 3 We also considered different deployment strategies (e.g., agents starting uniformly distributed from a larger disk or several disjoint disks) and verified that the results are qualitatively similar.\nInitially, for the sake of simplicity and to avoid the possibility of some agents becoming disconnected from the group, we assume that the sensing radius R_s in Definition 3.9 is large enough so that\n∀ i∈S,∀ t∈R_(≥ 0),hskip 10.00002ptI_i(t)=Ssetminus i;\ni.e., any agent can sense the relative position of all others. Later, in Section 4.3.3, we will drop this assumption and show the validity of our control strategy also for smaller values of R_s. All simulation trials are conducted in Matlab using the agent based simulator we developed SwarmSim V1 (for more information see Appendix A or visit https://github.com/diBernardoGroup/SwarmSimPublic/tree/SwarmSimV1). The agents’ speed is limited to V_max>0 and their dynamics is integrated using the forward Euler method with a fixed time step Δ t>0, The values of the parameters used in the simulations are reported in Table 4.2.\n[Table 2]\nParameter | Description | Value\nR | Desired link length | 1 m\nR_(min) | Minimum link length | 0.6 m\nR_(max) | Maximum link length | 1.1 m\nV_(max) | Maximum speed | 5 m/s\nt_(max) | Maximum simulation time | 200 s\nΔ t | Integration step | 0.01 s\nT_w | Time window | 10 s\na | Radial interaction function f_r(·) | 0.15\nb | ” | 0.15\nc | ” | 5\nPerformance evaluation\nTo assess the performance of the controlled swarm, we exploit the metrics e_θ and e_L given in Definitions 4.2 and 4.3. Namely, we select empirically the thresholds e_θ^*=0.2 and e_L^*=0.3, which are associated to satisfactory compactness and regularity of the swarm. Then, letting T_w>0 be the length of a time window, we say that e_θ is at steady-state from time t^′=kΔ t (for k∈Z) if\n|e_θ(t^′)-e_θ(t^′-jΔ t)|≤ 0.1 e_θ^*, ∀ j∈{1,2,...,lfloorfracT_wΔ trfloor}.\nWe give an analogous definition for the steady state of e_L (using e_L^* rather than e_θ^*). Then, we say that in a trial the swarm achieved steady-state at time t_ss if there exists a time instant such that both e_θ and e_L are at steady state, and t_ss is the smallest of such time instants. Moreover, we deem the trial successful if e_θ(t_ss)<e_θ^* and e_L(t_ss)<e_L^*. If in a trial steady-state is not reached in the time interval [0,t_(max)], the trial is stopped (and deemed unsuccessful). We define\ne_θ^sscoloneqqbegincasese_θ(t_ss),&if steady state is achieved, e_θ(t_max),&otherwise. endcases\ne_L^sscoloneqqbegincasese_L(t_ss),&if steady state is achieved, e_L(t_max),&otherwise. endcases\nFinally, to asses how quickly the pattern is formed, we define\nT_θ coloneqqmin{t^′∈R_(≥ 0): e_θ(t^′)≤ e_θ^*, ∀ t≥ t^′},\nT_L coloneqqmin{t^(′′)∈R_(≥ 0): e_L(t^(′′))≤ e_L^*, ∀ t≥ t^(′′)},\nT coloneqqmax{T_θ,T_L}.\n5.2 Convergence to a rigid lattice configuration\nWe can now state our main result, i.e., that, given an interaction function f (in (5.4)) generating short range repulsion and long range attraction, the set of rigid lattice configurations is locally asymptotically stable (see Definition 3.2). For this result to hold we need the following assumption on the interaction function.\nAssumption 5.1.\nf (in (5.4)) is such that:\n(a1) f(R)=0,\n(a2) f(z)>0 for z∈]0;R[ and f(z)<0 for z∈]R;R_a[,\n(a3) f(z) is continuous in ]0;R_a],\n(a4) f(z)=0 for any z>R_a.\nAn exemplary interaction function fulfilling the assumption above is portrayed in Figure 5.3.\nWithout loss of generality, we further assume that, under ",
+    "experiments": "4.5 Experimental validation\nTo further validate our control algorithm, we tested it in a real robotic scenario, using the open access Robotarium platform; see [97, 142] for further details. The experimental setup features 20 differential drive robots (GRITSBot [98]), that can move in a 3.2 m × 2 m rectangular arena. The robots have a diameter of about 11 cm, a maximum (linear) speed of 20 cm/s, and a maximum rotational speed of about 3.6 rad/s. To cope with the limited size of the arena, distances \\|r_(ij)\\| in (4.7) are doubled, while control inputs u_i are halved. The Robotarium implementation includes a collision avoidance safety protocol and transforms the velocity inputs (4.5) into appropriate acceleration control inputs for the robots. Moreover, we run an initial routine to yield an initial condition in which the agents are aggregated as much as possible at the centre, similarly to what considered in Section 4.3.\nAs a paradigmatic example, we performed a flexibility test (similarly to what done in Sec 4.3.3 and reported in Figure 4.8). During the first 33 seconds, the agents reach an aggregated initial condition. Then we set L=4 for t∈[33,165), L=6 for t∈[165,297), and L=4 for t∈[297,429], ending the simulation. We used the static control law (4.5)-(4.6) and (4.9), and to comply with the limited size of the arena, we scaled the control gains to the values G_r=0.8 and G_n=0.4, selected empirically.\nThe resulting movie is available online at https://github.com/diBernardoGroup/SwarmSimPublic/tree/SwarmSimV1/Media, while representative snapshots are reported in Figure 4.15, with the time evolution of the metrics. The metrics qualitatively reproduce the behaviour obtained in simulation (see Figure 4.8). In particular, we obtain e_θ^ss<e_θ^*, with both triangular and square patterns. On the other hand, we obtain e_L^ss<e_L^* when forming square patterns, but e_L^ss>e_L^* with triangular patterns; this does not mean that the pattern is not achieved, as it can be seen in Figure 4.15(c) showing the pattern is successfully achieved. This minor performance degradation is due to (i) the reduced number of agents, (ii) unmodelled dynamics of the differential-drive robots such as non-holonomic constraints and finite acceleration, and (iii) additional constraints such as the finite size of the arena and the size of the robots themselves.\nThe overall outcome is that, with a relative small effort, our solution can be implemented in real robots and is capable to overcome the simulation to reality gap.\n(a) t=33 s\n(b) t=127 s\n(c) t=250 s\n(d) t=425 s\n(e)\nFigure 4.15: Flexibility test in the Robotarium. (a–d) swarm at different time instants. (e) time evolution of the metrics and the parameter L. The gains are set as (G_r,G_n)=(G_r^*,G_n^*)_(L=4). During the first 33 seconds, the agents reach an aggregated initial condition.\nChapter 5 Convergence toward geometric patterns\nAs introduced in Chapter 3, proving formally the stability of distributed control algorithms for geometric pattern formation is a challenging yet crucial task. In this Chapter, which follows the contents and the structure of our work [44], we complement the numerical and experimental results presented in Chapter 4, with a novel analytical result. Specifically, we revisit the problem of geometric pattern formation using attraction/repulsion virtual forces with the aim of bridging a gap in the existing literature and deriving a general proof of convergence when considering the formation of rigid lattice configurations in multi-dimensional spaces. When compared to previous work, our stability results (i) can be applied to most control laws based on virtual forces (or potentials), rather than only to a specific algorithm [71], (ii) are sufficient rather than necessary conditions, as, e.g., in [57], (iii) characterize the asymptotic configuration of the agents, rather than just proving its boundedness [42], and (iv) guarantee the emergence of rigid lattices rather than less regular ones, e.g., the α-lattices studied in [95], which allow for disconnected graphs and the coexistence of heterogeneous patterns (e.g., triangular and square).\n5.3 Numerical validation\nIn this section, we validate numerically the result presented in Section 5.2 and estimate the basin of attraction of T.\n5.3.2 Numerical results\nTo validate Theorem 5.1, in Figure 5.5 we report the time evolution of the error e(t) for 10 simulations where the swarm starts from a perturbed rigid lattice configuration. Simulations are presented for d∈{2,3} and for both interaction functions f_1 and f_2. In all cases, infinitesimal rigidity is preserved and e(t) converges to zero, denoting local stability of the lattice.\n(a)\n(b)\n(c)\n(d)\nFigure 5.5: Time evolution of e for various interaction functions and values of d. In each panel, 10 simulations with random initial conditions are showed; the solid line is the mean; the shaded area is the minimum and maximum.\nTo estimate the basin of attraction of the set of rigid lattice configurations, we performed extensive simulations for various values of δ, and characterize the steady state configurations in Figure 5.6. Namely, for δ smaller than 0.25 for d=2 and 0.2 for d=3 all simulations converge to a rigid lattice configuration. Then, as δ increases, fewer simulations converge to rigid lattices, until none does. Note that e(0)≤ 2δ, therefore δ=0.25 (respectively δ=0.2) corresponds to a perturbation of up to 50% (respectively 40%) of the initial link length, giving an estimation of the basin of attraction of T.\n(a)\n(b)\n(c)\n(d)\n(e)\n(d)\n(e)\n(f)\n(g)\n(e)\nFigure 5.6: Simulations for different values of δ and interaction function f_2. (a), (b): Terminal values of e and ρ, respectively for d=2 and d=3. ρ is the fraction of simulations converging to an infinitesimally rigid configuration. For e, the solid line is the mean; the shaded area is the minimum and maximum. 20 simulations with random initial conditions are performed for each value of δ, and last 20 s. (c), (d): Initial and final configurations of representative simulations for specific values of δ in the case that d=2.\n5.4 Further results\nTo further confirm the effectiveness of our theoretical results, we provide below complementary semi-analytical evidence that the set of rigid lattice configurations T is locally asymptotically stable, which also excludes the presence of other equilibria in an arbitrarily small neighborhood of it. To do so, we linearize system (5.2)–(5.4) around a rigid lattice configuration, say x^*, obtaining x≈J(x^*) (x-x^*), with J(x^*)∈R^(dN× dN) derived as follows.\nJacobian of (5.2)–(5.4)\nSystem (5.2)–(5.4) can be recast as\nx=((BFG^(-1)B^T)⊗I_d)x=((BHB^T)⊗I_d)x,\nwhere F,G,H∈R^(m× m) are diagonal matrices; [F]_(ii)coloneqq f(‖r_i‖), [G]_(ii)coloneqq‖r_i‖, and HcoloneqqFG^(-1). The Jacobian of (5.14) is\nJ =(Bfrac∂H∂xB^T⊗I_d)x+(BHB^T)⊗I_deqqcolonJ_1+J_2, (5.15)\nwhere frac∂H∂x∈R^(m× m× dN) is a tensor, and [frac∂H∂xB^T]_(:,:,k)=[frac∂H∂x]_(:,:,k)B^Thskip 10.00002pt∈R^(m× N), with notation [ · ]_(:,:,k) denoting the matrix obtained by fixing the third index of the tensor. From (a1), for all rigid lattice configurations we have J_2=(BHB^T)⊗I_d=0. Then, [J_1]_(:,k)=(B[frac∂H∂x]_(:,:,k)B^T⊗I_d)x. From [61, p. 20] we have frac∂‖r_i‖^2∂[x]_k=2[M]_(i,k) (see Definition 3.6), that is frac∂‖r_i‖∂[x]_k=frac1‖r_i‖[M]_(i,k), and thus\n[frac∂H∂x]_(i,i,k) =frac∂[f(‖r_i‖)/‖r_i‖]∂‖r_i‖frac∂‖r_i‖∂[x]_k\n=[f^′(‖r_i‖)‖r_i‖-f(‖r_i‖)]‖r_i‖^(-3)[M]_(i,k),\n[frac∂H∂x]_(i,j,k) =0,hskip 10.00002ptif i≠ j.\nNumerical analysis\nWe set R=1 and generated 1520 random rigid lattice configurations (10 per each N∈{25,26,...,100}, and each d∈{2,3}). For each of these configurations, assuming f (in (5.4)) is in the form (5.13), we computed J using (5.15)–(5.16) and found that in all cases J has d(d+1)/2 zero eigenvalues with eigenvectors {w_i^0}_i, and dN-d(d+1)/2 negative eigenvalues with eigenvectors {w_j^±}_j. Moreover, Mw_i^0=0 and Mw_j^±≠0; thus, from Definition 3.7, the span of {w_i^0} corresponds to roto-translations and is a hyperplane locally tangent to Γ(x^*) (see Definition 3.13), while {w_j^±} correspond to other motions. Therefore, the center manifold theorem [68, Theorem 5.1] yields that Γ(x^*) is a center manifold of system (5.2)–(5.4). Moreover, as expected from Theorem 5.1, the reduction principle [68, Theorem 5.2] confirms that the dynamics locally converge onto the equilibrium set Γ(x^*), and excludes the presence of other equilibria in an arbitrarily small neighborhood of it.\nPart II Spatial behaviours of microorganisms\n6.1 Movement of microorganisms\nMicroorganisms can propel themselves using two main solutions, either cilia, or one or multiple flagella [37, 12] (see Figure 6.1). Flagella are long filaments that protrude from the posterior part of the body. Despite some relevant differences in structure and composition this solution is widespread across Bacteria (e.g. E. coli), Archaea and microscopic Eukaryotes (e.g. Euglena). Cilia, instead, are exclusive of Eukaryotes. These are small filaments that cover the cell membrane and can address various functions. In particular ciliate microorganisms (e.g. Paramecium) use cilia for locomotion [80].\n(a) Ciliate\n(b) Flagellate\nFigure 6.1: Graphical representation of ciliate and flagellate microorganisms.\nWe are now interested in abstracting the details of locomotion, such as the propulsion mechanism or the biochemistry behind it, to focus on a higher level description, so as to uncover and mathematically describe the kinematic features of the movement and the resulting trajectories. Such stochastic dynamics cannot be described by classical dynamical models using ODE (ODE), therefore stochastic models are introduced to include randomness [20] (see Chapter 2 for more about modelling multi-agent systems).\n6.1.1 Run and tumble dynamics\nThe motion of many microorganisms is often described in terms of “run and tumble” dynamics [8]. This is mostly the case of bacteria, such as E. coli [8], but also unicellular Eukaryotes, such as the microscopic alga Chlamydomonas reinhardtii [100]. This behaviour is characterized by almost straight movements (runs) alternated by sudden changes of direction (tumbles). Runs are usually longer and executed at a relatively high constant speed. On the contrary, tumbles occur over shorter time and produce a negligible displacement. A similar behaviour is the run-reverse-flick (adopted for example by some marine bacteria such as Vibrio alginolyticus) [115]. In this case only 180 degrees (reverse) and ~ 90 degrees (flick) rotations are present.\nBoth run and tumble, and run-reverse-flick behaviours can be mathematically described by Lévy walks [145]. This random motion resembles the biological run and tumble. Indeed, the agent moves with a constant velocity v for a randomly distributed time span τ, then randomly selects a new direction θ and start moving again with the same speed. This can be represented as the hybrid dynamical system [54] depicted in Figure 6.2. In this representation, (x,y) is the position of the agent in a 2D space, and f_τ:R_(≥ 0)→R_(≥ 0) and f_θ:[-π;+π]→R_(≥ 0) are the probability density distributions of τ and θ respectively.\nFigure 6.2: Hybrid dynamical model of the Lévy walker.\nIn the most classic case the duration of each run is sampled from either an exponential or a power-law distribution [31], while the new direction after a tumble is assumed to be uniformly distributed (i.e. f_θ=U_([-π;+π])). Naturally, many variations of this simple model have been proposed to describe richer behaviours. For example the selection of a new direction might depend on the the current one [9], this allows to model the run-reverse-flick behaviour or the fact that smaller rotations might be more likely (e.g. the average angle between two consecutive movements of E. coli is 68° [8]). Other variations have been proposed to model tumbles with non-zero duration [9], or to introduce randomness in the run phase, f",
+    "limitations": "2.4 Discussion\nThis Chapter provided a brief overview of modelling and controlling emergent behaviours of LS-MAS. Firstly, the spatial behaviours were introduced as those influencing the steady-state distribution of the agents in the space. Among these, pattern formation and density regulation will be discussed in the rest of the thesis. To study the properties of these behaviours, one needs to properly describe the dynamics of the system of interest. Hence, we discussed the microscopic and macroscopic modelling approaches, the respective features and the most relevant analysis tools. Finally, we focused on the algorithms to control the emergent behaviours, and how these can deal with the multi-scale nature of LS-MAS. In particular, we discussed of a hierarchic control architecture, to address the different problems in the control of such systems, and the importance of decentralization, to improve scalability and robustness of the system. The next Chapters will present our contributions on the control of geometric pattern formation (Chapters 3 - 5 in Part I), and the study of spatial behaviours in microorganisms (Chapters 6 - 8 in Part II).\n3.3 Discussion\nIn this Chapter we introduced the problem of geometric pattern formation, discussing the possible applications and the main challenges. We reviewed the existing solutions, classified according to the sensory requirements, and the open challenges, mainly the design of flexible control algorithms and their analytical validation. Finally, we introduced some notation and the mathematical tools, used in Chapters 4 and 5 to address, respectively, the problems of designing and analysing solutions for the formation of geometric patterns.\n4.6 Discussion\nIn this Chapter we presented a middle level control algorithm (see Section 2.3) to solve problems of geometric pattern formation, specifically our solution uses virtual forces to form square and triangular lattices. The proposed solution is distributed and displacement-based, i.e. only requires distance sensors and a compass, and does not need communication between the agents. We showed via exhaustive simulations and experiments that the strategy is effective in achieving both triangular and square lattices. As a benchmark, we also compared it with the well established distance-based strategy in [120], observing better performance particularly when the goal is that of achieving square lattices. Additionally, we showed that the control law is robust to failures of the agents and to noise, it is flexible to changes in the desired lattice and scalable with respect to the number of agents. We also presented a simple yet effective gain adaptation law to automatically tune the gains so as to be able to switch the goal pattern in real-time.\nOn the other hand, a complete proof of the convergence for this control algorithm is still lacking, mostly because of the difficulties generated by the interplay between the two virtual forces (i.e. radial and normal). Nevert"
+  },
+  "extracted_text": "=== ABSTRACT ===\nAbstract\nLarge-Scale Multi-Agent Systems (LS-MAS) consist of several autonomous components, interacting in a non-trivial way, so that the emerging behaviour of the ensemble depends on the individual dynamics of the components and their reciprocal interactions. These models can describe a rich variety of natural systems, as well as artificial ones, characterised by unparalleled scalability, robustness, and flexibility. Indeed, a crucial objective is devising efficient strategies to model and control the spatial behaviours of LS-MAS to achieve specific goals. However, the inherent complexity of these systems and the wide spectrum of their emerging behaviours pose significant challenges. The overarching goal of this thesis is, therefore, to advance methods for modelling, analyzing and controlling the spatial behaviours of LS-MAS, with applications to cellular populations and swarm robotics. The thesis begins with an overview of the existing Literature, and is then organized into two distinct parts. In the context of swarm robotics, Part I deals with distributed control algorithms to spatially organize agents on geometric patterns. The contribution is twofold, encompassing both the development of original control algorithms, and providing a novel formal analysis, which allows to guarantee the emergence of specific geometric patterns. In Part II, looking at the spatial behaviours of biological agents, experiments are carried out to study the movement of microorganisms and their response to light stimuli. This allows the derivation and parametrization of mathematical models that capture these behaviours, and pave the way for the development of innovative approaches for the spatial control of microorganisms. The results presented in the thesis were developed by leveraging formal analytical tools, simulations, and experiments, using innovative platforms and original computational frameworks.\nKeywords: emerging behaviours, control theory, multi-agent systems, biology, swarm robotics.\n\n=== METHODOLOGY ===\nSintesi in lingua italiana\nI Sistemi Multi-Agente su Larga Scala (LS-MAS) sono costituiti da molteplici componenti autonome, che interagiscono tra di loro, così che il comportamento emergente dell’insieme dipenda dalla dinamica delle singole componenti e dalle loro reciproche interazioni. Questi modelli possono descrivere una ricca varietà di sistemi, sia naturali che artificiali, caratterizzati da scalabilità, robustezza e flessibilità. Infatti, lo sviluppo di strategie per modellare e controllare i comportamenti spaziali dei LS-MAS, rappresenta un problema cruciale. Tuttavia, l’intrinseca complessità di questi sistemi e l’ampio spettro dei loro comportamenti, pongono grosse sfide. L’obiettivo di questa tesi è, quindi, quello di contribuire allo sviluppo di metodi per modellare, analizzare e controllare i comportamenti spaziali dei LS-MAS, con applicazioni alle popolazioni cellulari ed agli sciami robotici. La tesi inizia con una panoramica della Letteratura esistente, per poi essere organizzata in due parti distinte. Nel contesto della robotica degli sciami, la Parte I tratta gli algoritmi di controllo distribuito per organizzare spazialmente gli agenti su pattern geometrici. Il duplice contributo, comprende sia lo sviluppo di nuovi algoritmi di controllo, sia l’introduzione di un’analisi formale, che consente di garantire l’emergere di specifici pattern. Nella Parte II, al fine di esaminare i comportamenti spaziali di agenti biologici, vengono condotti esperimenti per studiare il movimento dei microrganismi e la loro risposta agli stimoli luminosi. Ciò consente la derivazione e la parametrizzazione di modelli matematici che catturano questi comportamenti, ed aprono la strada allo sviluppo di approcci per il controllo spaziale dei microrganismi. I risultati presentati nella tesi sono stati sviluppati sfruttando strumenti analitici, simulazioni ed esperimenti, utilizzando piattaforme innovative e strumenti computazionali originali.\nParole chiave: comportamenti emergenti, teoria del controllo, sistemi multi-agente, biologia, sciami robotici.\nList of Acronyms\nThe following acronyms are used throughout the thesis.\nDLP\ndigital light projector\nDOME\nDynamic Optical Micro-Environment\nLS-MAS\nLarge-Scale Multi-Agent Systems\nOLS\nOrdinary Least Squares\nODE\nOrdinary Differential Equation\nPDE\nPartial Differential Equation\nPTW\nPersistent Turing Walker\nSDE\nStochastic Differential Equation\nUAV\nUnmanned Aerial Vehicle\n1.1 Motivation\nThe behaviour of a rich variety of systems, in Nature and Technology, depends on the dynamics of multiple individual components and their reciprocal interactions. This is the case for both natural systems, such as gene networks in cells, flocks of birds, or global climate; and artificial ones, among others robotic swarms and internet [46, 109]. When the number of agents becomes extremely large, the role of their interconnections more intricate, and the interactions with the environment predominant, we talk of LS-MAS (LS-MAS), or swarms [13].\nThe distinctive trait of such systems lies in the emergence of complex behaviours, stemming from the interactions among the individual agents. Examples of such emerging behaviours are the synchronized flashing of fireflies, the flocking of birds [5], or the formation of patterns by swarming bacteria [29]. Furthermore, artificial multi-robot systems can be engineered to replicate these behaviours, and to address complex tasks, such as manipulation or patrolling, in a cooperative manner. The coexistence and the interplay, between the microscopic dynamics of the individual agents, and the emerging macroscopic behaviour of the swarm, define the characteristic multi-scale nature of these systems. Crucially, the distributed nature of LS-MAS (LS-MAS) guarantees scalability, i.e. the ability to cope with large and often fluctuating numbers of agents, robustness to agents’ failure and various disturbances, and flexibility to adapt to different environments and tasks [13]. These features catalysed interests around such systems, and fostered the development of new technologies and methodologies, with applications spanning from synthetic biology [46] to swarm robotics [13], from opinion dynamics [63] to infrastructures’ resilience [48].\n1.2 Open challenges\nA pressing problem for the deployment of real world applications is devising efficient strategies to model LS-MAS and control their spatial behaviour to achieve specific goals, e.g. microbial pattern formation or swarming robots coordination. However, the inherent complexity of such systems, and the wide spectrum of their possible emerging behaviours pose significant challenges to the systematic study of their dynamics and the design of general methodologies to, either, model or control their behaviour. A first difficulty lies in the formal description and classification of the different behaviours that can emerge, which, in many cases, have not been clearly classified.\nThe lack of general tools for the study of emerging behaviours in LS-MAS constitutes a second challenge. Conventional approaches from control theory can fail in guaranteeing stability, scalability and robustness, primarily due to the high dimensionality and the often non-linear nature of LS-MAS; these difficulties worsening in the presence of a variable number of agents and uncertainties. In particular, the study of stability offers unparalleled insights into the nature of dynamical systems and has been the pillar of this field, nevertheless the complexity of LS-MAS often caused this formal analysis trudging behind . Indeed, many emerging behaviours have been studied and a variety of control algorithms has been validated by simulations or experiments, while the analytical study of their stability remains unaddressed.\nMoreover, we still lack effective methodologies to build mathematical models, able of describing the intricate behaviours of real-world LS-MAS, such as the coordinated motion of fishes and birds, or the cooperation in insects colonies. The nature of such systems poses great difficulties to the bottom-up development of models form first principles. Therefore, we have to rely on top-down approaches, such as data-driven modelling [14, 122].\nLastly, the design of distributed control algorithms to achieve desired emerging behaviours has been addressed primarily in specific cases, with a more comprehensive design framework still missing. This is certainly due to intrinsic difficulties in developing control strategies able to close a loop between the microscopic and the macroscopic scales, but also the lack of models for real-world LS-MAS represents a significant obstacle.\n1.3 Main contributions\nIn this context, this thesis aims to contribute to the development of novel and effective methods for modelling, analyzing and controlling LS-MAS of mobile agents, with a focus on studying their spatial behaviours for applications to cellular populations and swarm robotics. To enhance the understanding of these emerging behaviours, and of the existing modelling and control approaches, we provide a concise review of the existing Literature. From this, we move to tackle the design and the formal analysis of distributed control algorithms for pattern formation. Specifically, we develop an interaction law that allows a swarm to self organize onto geometric patterns, such as triangular and square lattices. While this approach is validated via simulations and experiments, we apply formal tools to a similar, and very popular control algorithm, proving its local stability. Furthermore, we address the problem of constructing mathematical models able to describe the spatial behaviour of real world LS-MAS. In particular, starting from experimental data we acquired, we characterize and then model, the movement and the light response of some microorganisms, in order to provide the first step towards the development of new methodologies to control their spatial distribution.\nTo develop our results we employed\n\n=== SETUP ===\n2.3.2 Distributed and centralized implementations\nAs said above, given the model of a LS-MAS of interest and the desired emerging behavior, the middle level control is a feedback control algorithm that makes the target behavior emerge. Such control law may be either centralized or distributed. In the first case a single entity observes the whole system and defines a control action that is imposed on the system. It can be implemented either by communicating the control action to each agent (centralized internal control), or by applying some modification to the environment the system is evolving in (centralized external control) [111]. On the other hand, a distributed control law prescribes that each agent autonomously computes its own action. Moreover, a distributed control algorithm should be local, that is, it only uses information that can be directly measured or estimated by the agents. Distributed and local control approaches intrinsically provide scalability with the size of the system and robustness to failure of agents [13]. Indeed, most of the literature on the control of LS-MAS focuses on these approaches, with applications to virtually any task. This is also the approach used for pattern formation and discussed in Part I.\nConversely, a centralized controller needs an infeasible increase of sensing and computation capabilities, as the number of agents increases, and represents a single point of failure. One possible solution to achieve scalability in centralized architectures, is represented by macroscopic models (see Section 2.2). Indeed, such models provide a representation of the system that is independent of the number of agents and their individual state. A possible application of this approach is the spatial control of microorganisms, discussed in Part II.\n4.3.1 Simulation setup\nWe consider a swarm consisting of N=100 agents (unless specified differently). To represent the fact that the agents are deployed from a unique source (as typically done in the literature, see e.g., [120]), their initial positions are drawn randomly with uniform distribution from a disk of radius r=2 centred at the origin. 2 That is, denoting with U([a,b]) the uniform distribution on the interval [a,b], the initial position of each agent in polar coordinates x_i(0)coloneqq(d_i,φ_i) is obtained by independently sampling φ_i~ U([0,2π[) and d_i is chosen according to the probability density function p_l(ξ):[0,r]↦R_(≥ 0) defined as p_l(ξ)=2ξ/r^2., 3 We also considered different deployment strategies (e.g., agents starting uniformly distributed from a larger disk or several disjoint disks) and verified that the results are qualitatively similar.\nInitially, for the sake of simplicity and to avoid the possibility of some agents becoming disconnected from the group, we assume that the sensing radius R_s in Definition 3.9 is large enough so that\n∀ i∈S,∀ t∈R_(≥ 0),hskip 10.00002ptI_i(t)=Ssetminus i;\ni.e., any agent can sense the relative position of all others. Later, in Section 4.3.3, we will drop this assumption and show the validity of our control strategy also for smaller values of R_s. All simulation trials are conducted in Matlab using the agent based simulator we developed SwarmSim V1 (for more information see Appendix A or visit https://github.com/diBernardoGroup/SwarmSimPublic/tree/SwarmSimV1). The agents’ speed is limited to V_max>0 and their dynamics is integrated using the forward Euler method with a fixed time step Δ t>0, The values of the parameters used in the simulations are reported in Table 4.2.\n[Table 2]\nParameter | Description | Value\nR | Desired link length | 1 m\nR_(min) | Minimum link length | 0.6 m\nR_(max) | Maximum link length | 1.1 m\nV_(max) | Maximum speed | 5 m/s\nt_(max) | Maximum simulation time | 200 s\nΔ t | Integration step | 0.01 s\nT_w | Time window | 10 s\na | Radial interaction function f_r(·) | 0.15\nb | ” | 0.15\nc | ” | 5\nPerformance evaluation\nTo assess the performance of the controlled swarm, we exploit the metrics e_θ and e_L given in Definitions 4.2 and 4.3. Namely, we select empirically the thresholds e_θ^*=0.2 and e_L^*=0.3, which are associated to satisfactory compactness and regularity of the swarm. Then, letting T_w>0 be the length of a time window, we say that e_θ is at steady-state from time t^′=kΔ t (for k∈Z) if\n|e_θ(t^′)-e_θ(t^′-jΔ t)|≤ 0.1 e_θ^*, ∀ j∈{1,2,...,lfloorfracT_wΔ trfloor}.\nWe give an analogous definition for the steady state of e_L (using e_L^* rather than e_θ^*). Then, we say that in a trial the swarm achieved steady-state at time t_ss if there exists a time instant such that both e_θ and e_L are at steady state, and t_ss is the smallest of such time instants. Moreover, we deem the trial successful if e_θ(t_ss)<e_θ^* and e_L(t_ss)<e_L^*. If in a trial steady-state is not reached in the time interval [0,t_(max)], the trial is stopped (and deemed unsuccessful). We define\ne_θ^sscoloneqqbegincasese_θ(t_ss),&if ",
+  "source_quality": {
+    "heading": "heading",
+    "parserStatus": "success",
+    "source": "ar5iv",
+    "sourceFormat": "html",
+    "coverage": "complete",
+    "coverageStatus": "complete",
+    "missingSections": [],
+    "codeStatus": "available",
+    "codeUrls": [
+      "https://github.com/diBernardoGroup/SwarmSimPublic"
+    ],
+    "htmlStatus": "ok",
+    "htmlSource": "ar5iv",
+    "htmlAttempts": [
+      {
+        "source": "ar5iv",
+        "status": "ok"
+      }
+    ]
+  },
+  "tables": [
+    {
+      "caption": "List of simulations and experiments with indication of the corresponding section and figures.",
+      "label": "Table 4.1",
+      "rows": [
+        [
+          "Scenario",
+          "Section",
+          "Figure"
+        ],
+        [
+          "Control law (4.5),(4.6),(4.9)",
+          "",
+          ""
+        ],
+        [
+          "Tuning",
+          "4.3.2",
+          "4.4"
+        ],
+        [
+          "Validation",
+          "4.3.2",
+          "4.5"
+        ],
+        [
+          "Robustness to faults",
+          "4.3.3",
+          "4.6"
+        ],
+        [
+          "Robustness to noise",
+          "4.3.3",
+          "4.7"
+        ],
+        [
+          "Flexibility",
+          "4.3.3",
+          "4.8"
+        ],
+        [
+          "Scalability",
+          "4.3.3",
+          "4.9"
+        ],
+        [
+          "Comparison with established algorithm",
+          "4.3.4",
+          "4.10"
+        ],
+        [
+          "Adaptive gain tuning (4.23)",
+          "",
+          ""
+        ],
+        [
+          "Validation",
+          "4.4",
+          "4.11"
+        ],
+        [
+          "Robustness to faults",
+          "4.4.1",
+          "4.12"
+        ],
+        [
+          "Flexibility",
+          "4.4.1",
+          "4.14"
+        ],
+        [
+          "Scalability",
+          "4.4.1",
+          "4.14"
+        ],
+        [
+          "Robotarium experiment",
+          "4.5",
+          "4.15"
+        ]
+      ],
+      "section": "4.3 Numerical validation"
+    },
+    {
+      "caption": "Simulation parameters",
+      "label": "Table 4.2",
+      "rows": [
+        [
+          "Parameter",
+          "Description",
+          "Value"
+        ],
+        [
+          "R",
+          "Desired link length",
+          "1 m"
+        ],
+        [
+          "R_(min)",
+          "Minimum link length",
+          "0.6 m"
+        ],
+        [
+          "R_(max)",
+          "Maximum link length",
+          "1.1 m"
+        ],
+        [
+          "V_(max)",
+          "Maximum speed",
+          "5 m/s"
+        ],
+        [
+          "t_(max)",
+          "Maximum simulation time",
+          "200 s"
+        ],
+        [
+          "Δ t",
+          "Integration step",
+          "0.01 s"
+        ],
+        [
+          "T_w",
+          "Time window",
+          "10 s"
+        ],
+        [
+          "a",
+          "Radial interaction function f_r(·)",
+          "0.15"
+        ],
+        [
+          "b",
+          "”",
+          "0.15"
+        ],
+        [
+          "c",
+          "”",
+          "5"
+        ]
+      ],
+      "section": "4.3.1 Simulation setup"
+    },
+    {
+      "caption": "Projection and imaging specifications of the DOME in our setup.",
+      "label": "Table 7.1",
+      "rows": [
+        [
+          "Total magnification",
+          "Imaging pixel size [μm]",
+          "Imaging resolution [px]",
+          "Projection pixel size [μm]",
+          "Projection resolution [px]"
+        ],
+        [
+          "9X",
+          "4.44×4.44",
+          "1080×1920",
+          "30×30",
+          "480×854"
+        ],
+        [
+          "90X",
+          "1.25×1.25",
+          "",
+          "",
+          ""
+        ]
+      ],
+      "section": "7.1.1 Hardware"
+    },
+    {
+      "caption": "Components of the DOME in our setup. For up to date information visit www.theopendome.org.",
+      "label": "Table 7.2",
+      "rows": [
+        [
+          "",
+          "Component",
+          "Description",
+          "Manufacturer"
+        ],
+        [
+          "Optics",
+          "Projector",
+          "DLP evaluation module (DLPM2000EVM)",
+          "Texas Instruments"
+        ],
+        [
+          "",
+          "Condenser Lens",
+          "Ø50mm×44mm FL, PCX condenser lens",
+          "Edmund Optics"
+        ],
+        [
+          "",
+          "Tube Lens",
+          "9X tube lens",
+          "Edmund Optics"
+        ],
+        [
+          "",
+          "Objective Lens",
+          "10X DIN semi-plan standard objective",
+          "Edmund Optics"
+        ],
+        [
+          "",
+          "Long Passing Filter",
+          "Red light passing filter, Ø25.4mm to cut out blue light from the camera",
+          "Edmund Optics"
+        ],
+        [
+          "",
+          "Camera Lens",
+          "Ø25mm uncoated glass window to seal the camera.",
+          "Edmund Optics"
+        ],
+        [
+          "",
+          "O-ring",
+          "23.5-25.5mm O-ring to seal the camera",
+          ""
+        ],
+        [
+          "Electronics",
+          "Raspberry Pi 4",
+          "Model B, 4GB",
+          "Raspberry Pi"
+        ],
+        [
+          "",
+          "Raspberry Pi ZERO",
+          "Raspberry Pi ZERO W",
+          "Raspberry Pi"
+        ],
+        [
+          "",
+          "Camera",
+          "Raspberry Pi High Quality Camera Module",
+          "Raspberry Pi"
+        ],
+        [
+          "",
+          "Camera Connector",
+          "Flexible cable for Raspberry Pi Camera - 300mm",
+          "Raspberry Pi"
+        ],
+        [
+          "",
+          "MicroSD Card",
+          "MicroSD Card (Class 10 A1) 32GB",
+          "SanDisk"
+        ],
+        [
+          "",
+          "Raspberry Power Supply",
+          "Official Raspberry Pi 4 power supply (5.1V, 3A)",
+          "Raspberry Pi"
+        ],
+        [
+          "",
+          "Power Supply",
+          "Plug-in power supply (20W, 5V, 4A)",
+          "RS"
+        ],
+        [
+          "",
+          "Interface PCB",
+          "Custom board to connect the Pi ZERO adapter with the projector",
+          ""
+        ],
+        [
+          "Mechanical",
+          "3D printed parts",
+          "Custom 3D printed parts",
+          ""
+        ],
+        [
+          "",
+          "Linear Rail Set",
+          "Set of lead screw, linear bearing, rod rail support",
+          "Glvanc"
+        ],
+        [
+          "",
+          "X-Y Caliper",
+          "Caliper for the stage",
+          ""
+        ],
+        [
+          "",
+          "Linear Ball Bearing",
+          "Long linear motion ball bearings",
+          ""
+        ]
+      ],
+      "section": "7.1.1 Hardware"
+    },
+    {
+      "caption": "Species of microorganisms used in the experiments and their main features.",
+      "label": "Table 7.3",
+      "rows": [
+        [
+          "Species",
+          "Size [μm]",
+          "Speed [μm/s]",
+          "Peak light sens. [nm]",
+          "Ligth response"
+        ],
+        [
+          "P. caudatum",
+          "200-300",
+          "1100-1500",
+          "300-330",
+          "Step-down photophobic."
+        ],
+        [
+          "P. bursaria",
+          "85-150",
+          "1500-1900",
+          "440-680",
+          "Light-adapted: step-down photophobic, negative photokinesis and positive klinokinesis, photoaccumulatio. Dark-adapted or Chlorella-free: step-up photophobic ..."
+        ],
+        [
+          "E. gracilis",
+          "50-90",
+          "30-120",
+          "420-480",
+          "Phototaxis (negative or positive depending on the intensity), step-up photophobic, photodispersion."
+        ],
+        [
+          "Volvox",
+          "350-500",
+          "300-600",
+          "470-530",
+          "Negative photokinesis, photoaccumulation."
+        ]
+      ],
+      "section": "7.2.1 Microorganisms"
+    },
+    {
+      "caption": "Experimental parameters.",
+      "label": "Table 7.4",
+      "rows": [
+        [
+          "Species",
+          "Magnification",
+          "Density [μL-1]",
+          "Sample volume [μL]",
+          "Plastic frame"
+        ],
+        [
+          "P. caudatum",
+          "9X",
+          "0.19-0.95",
+          "100-150",
+          "Yes"
+        ],
+        [
+          "P. bursaria",
+          "9X",
+          "0.4-1.0",
+          "20-100",
+          "Only for larger volumes"
+        ],
+        [
+          "E. gracilis",
+          "90X",
+          "50-70",
+          "15-20",
+          "No"
+        ],
+        [
+          "Volvox",
+          "9X",
+          "0.2-0.8",
+          "120-150",
+          "Yes"
+        ]
+      ],
+      "section": "7.2.2 Experimental protocol"
+    },
+    {
+      "caption": "Types of experiments executed to characterize the movement and light response of microorganisms.",
+      "label": "Table 7.5",
+      "rows": [
+        [
+          "",
+          "Experiment",
+          "Description"
+        ],
+        [
+          "Default",
+          "No input",
+          "Constant OFF, only red background illumination."
+        ],
+        [
+          "Intensity",
+          "30% Intensity",
+          "1min OFF, 1min with 30% input, 1min OFF."
+        ],
+        [
+          "",
+          "60% Intensity",
+          "1min OFF, 1min with 60% input, 1min OFF."
+        ],
+        [
+          "",
+          "100% Intensity",
+          "1min OFF, 1min with 100% input, 1min OFF."
+        ],
+        [
+          "",
+          "Ramp",
+          "10s OFF, linearly increasing input from 0% to 100%, 10s with constant 100% input."
+        ],
+        [
+          "Frequency",
+          "Switch 10s",
+          "10s OFF, repeating ON-OFF input with 20s period and 50% duty cycle."
+        ],
+        [
+          "",
+          "Switch 5s",
+          "10s OFF, repeating ON-OFF input with 10s period and 50% duty cycle."
+        ],
+        [
+          "",
+          "Switch 1s",
+          "10s OFF, repeating ON-OFF input with 2s period and 50% duty cycle."
+        ]
+      ],
+      "section": "7.2.2 Experimental protocol"
+    },
+    {
+      "caption": "Experimental results on the movement of Euglena. Data are obtained aggregating the results of three biological replicates per case. Shown values are mean ± standard deviation and, for light ON case, percentage variation of the mean value with respect to the light OFF case.",
+      "label": "Table 7.6",
+      "rows": [
+        [
+          "Scenario",
+          "Speed [px/s]",
+          "Speed [px/s]",
+          "Speed [px/s]",
+          "Angular velocity [rad/s]",
+          "Angular velocity [rad/s]",
+          "Angular velocity [rad/s]"
+        ],
+        [
+          "",
+          "OFF",
+          "ON",
+          "",
+          "OFF",
+          "ON",
+          ""
+        ],
+        [
+          "No input",
+          "48.1±25.7",
+          "———",
+          "",
+          "0.35±0.40",
+          "———",
+          ""
+        ],
+        [
+          "30% Intensity",
+          "49.6±27.3",
+          "49.6±27.0",
+          "+0%",
+          "0.40±0.47",
+          "0.43±0.47",
+          "+6%"
+        ],
+        [
+          "60% Intensity",
+          "46.6±27.3",
+          "46.2±26.9",
+          "-1%",
+          "0.40±0.47",
+          "0.46±0.49",
+          "+14%"
+        ],
+        [
+          "100% Intensity",
+          "51.4±27.9",
+          "49.5±26.9",
+          "-4%",
+          "0.34±0.43",
+          "0.39±0.45",
+          "+14%"
+        ],
+        [
+          "Switch 1s",
+          "45.8±26.0",
+          "46.8±25.9",
+          "+2%",
+          "0.41±0.44",
+          "0.44±0.46",
+          "+7%"
+        ],
+        [
+          "Switch 5s",
+          "46.9±29.0",
+          "35.0±24.9",
+          "-25%",
+          "0.38±0.50",
+          "0.59±0.56",
+          "+57%"
+        ],
+        [
+          "Switch 10s",
+          "51.4±28.2",
+          "39.2±26.7",
+          "-24%",
+          "0.32±0.43",
+          "0.53±0.55",
+          "+67%"
+        ]
+      ],
+      "section": "7.3.2 The influence of light"
+    },
+    {
+      "caption": "Graphical representation of the experiments executed to characterize the spatial response of the microorganisms.",
+      "label": "Figure 8.5",
+      "rows": [
+        [
+          "",
+          "Experiment",
+          "Description"
+        ],
+        [
+          "Spatial inputs",
+          "Half-Half",
+          "10s OFF, half sample OFF, half ON."
+        ],
+        [
+          "",
+          "Gradient lateral",
+          "10s OFF, linear light gradient from one side of the sample to the other."
+        ],
+        [
+          "",
+          "Gradient center light",
+          "10s OFF, linear light gradients from the sides of the sample to the center."
+        ],
+        [
+          "",
+          "Gradient center dark",
+          "10s OFF, linear light gradients from the center of the sample to the sides."
+        ],
+        [
+          "",
+          "Circle light",
+          "10s OFF, lit circle on dark background."
+        ],
+        [
+          "",
+          "Circle dark",
+          "10s OFF, dark circle on lit background."
+        ]
+      ],
+      "section": "8.4 Towards spatial control"
+    },
+    {
+      "caption": "Parameters used to track Euglena.",
+      "label": "Table B.1",
+      "rows": [
+        [
+          "Parameter",
+          "Description",
+          "Value"
+        ],
+        [
+          "channel",
+          "Color channel used for gray-scale conversion",
+          "Red"
+        ],
+        [
+          "N_BG",
+          "Number of images used for background modelling",
+          "25"
+        ],
+        [
+          "b_(min)",
+          "Brightness threshold",
+          "85/255"
+        ],
+        [
+          "a_(min)",
+          "Minimum area",
+          "175 px"
+        ],
+        [
+          "a_(max)",
+          "Maximum area",
+          "1500 px"
+        ],
+        [
+          "c_(min)",
+          "Minimum compactness",
+          "0.55"
+        ],
+        [
+          "c_(max)",
+          "Maximum compactness",
+          "0.90"
+        ],
+        [
+          "δ",
+          "Tolerance on the number of detected objects",
+          "25%"
+        ],
+        [
+          "λ",
+          "Thresholds adjustment gain",
+          "2%"
+        ],
+        [
+          "γ",
+          "Inertia parameter for position estimation",
+          "0.9"
+        ]
+      ],
+      "section": "B.4 Discussion"
+    }
+  ],
+  "references": [
+    {
+      "index": 1,
+      "text": "Fabrizia Auletta, Davide Fiore, Michael J. Richardson, and Mario di Bernardo. Herding stochastic autonomous agents via local control rules and online target selection strategies. Autonomous Robots, 46(3):469–481, 2022.",
+      "title": "Herding stochastic autonomous agents via local control rules and online target selection strategies",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 2,
+      "text": "He Bai, Murat Arcak, and John Wen. Cooperative Control Design A Systematic, Passivity-Based Approach. 2011.",
+      "title": "Cooperative Control Design A Systematic, Passivity-Based Approach",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 3,
+      "text": "T. Balch and M. Hybinette. Behavior-based coordination of large-scale robot formations. Proceedings - 4th International Conference on MultiAgent Systems, ICMAS 2000, pages 363–364, 2000.",
+      "title": "Behavior-based coordination of large-scale robot formations",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 4,
+      "text": "Tucker Balch and Maria Hybinette. Social potentials for scalable multi-robot formations. Proceedings-IEEE International Conference on Robotics and Automation, 1(April):73–80, 2000.",
+      "title": "Social potentials for scalable multi-robot formations",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 5,
+      "text": "M. Ballerini, N. Cabibbo, R. Candelier, A. Cavagna, E. Cisbani, I. Giardina, V. Lecomte, A. Orlandi, G. Parisi, A. Procaccini, M. Viale, and V. Zdravkovic. Interaction ruling animal collective behavior depends on topological rather than metric distance: Evidence from a field study. Proceedings of the National Academy of Sciences of the United States of America, 105(4):1232–1237, 2008.",
+      "title": "Interaction ruling animal collective behavior depends on topological rather than metric distance: Evidence from a field study",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 6,
+      "text": "Levent Bayindir. A review of swarm robotics tasks. Neurocomputing, 172:292–321, 2016.",
+      "title": "A review of swarm robotics tasks",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 7,
+      "text": "Avraham Be’er and Gil Ariel. A statistical physics view of swarming bacteria. Movement Ecology, 7(1):1–17, 2019.",
+      "title": "A statistical physics view of swarming bacteria",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 8,
+      "text": "Howard C. Berg. Random Walks in Biology. 1993.",
+      "title": "Random Walks in Biology",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 9,
+      "text": "Howard C. Berg. E.Coli in motion, volume 28. Springer, 2004.",
+      "title": "E.Coli in motion, volume 28",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 10,
+      "text": "Jaya P.N. Bishwal. Parameter Estimation in Stochastic Differential Equations, volume 2084. Springer, 1923.",
+      "title": "Parameter Estimation in Stochastic Differential Equations, volume",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 11,
+      "text": "M. Bodnar and J. J.L. Velasquez. Derivation of macroscopic equations for individual cell-based models: A formal approach. Mathematical Methods in the Applied Sciences, 28(15):1757–1779, 2005.",
+      "title": "Derivation of macroscopic equations for individual cell-based models: A formal approach",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 12,
+      "text": "Karen Grace Bondoc-Naumovitz, Hannah Laeverenz-Schlogelhofer, Rebecca N Poon, Alexander K Boggon, Samuel A Bentley, Dario Cortese, and Kirsty Y Wan. Methods and Measures for Investigating Microscale Motility. Integrative And Comparative Biology, 63(6):1485–1508, 2023.",
+      "title": "Methods and Measures for Investigating Microscale Motility",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 13,
+      "text": "Manuele Brambilla, Eliseo Ferrante, Mauro Birattari, and Marco Dorigo. Swarm robotics: a review from the swarm engineering perspective. Swarm Intelligence, 7(1):1–41, mar 2013.",
+      "title": "Swarm robotics: a review from the swarm engineering perspective",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 14,
+      "text": "Steven L. Brunton, Joshua L. Proctor, J. Nathan Kutz, and William Bialek. Discovering governing equations from data by sparse identification of nonlinear dynamical systems. Proceedings of the National Academy of Sciences of the United States of America, 113(15):3932–3937, 2016.",
+      "title": "Discovering governing equations from data by sparse identification of nonlinear dynamical systems",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 15,
+      "text": "Francesco. Bullo. Contraction theory for dynamical systems. 2022.",
+      "title": "Contraction theory for dynamical systems",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 16,
+      "text": "Francesco Bullo, Jorge Cortés, and Sonia Martínez. Distributed Control of Robotic Networks. 2008.",
+      "title": "Distributed Control of Robotic Networks",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 17,
+      "text": "A. H. Burr. Photomovement Behavior in Simple Invertebrates. Photoreception and Vision in Invertebrates, pages 179–215, 1984.",
+      "title": "Photomovement Behavior in Simple Invertebrates",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 18,
+      "text": "Daniel Carrillo-Zapata, James Sharpe, Alan Frank T. Winfield, Luca Giuggioli, and Sabine Hauert. Toward Controllable Morphogenesis in Large Robot Swarms. IEEE Robotics and Automation Letters, 4(4):3386–3393, 2019.",
+      "title": "Toward Controllable Morphogenesis in Large Robot Swarms",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 19,
+      "text": "Arnaud Casteigts, Jérémie Albert, Serge Chaumette, Amiya Nayak, and Ivan Stojmenovic. Biconnecting a network of mobile robots using virtual angular forces. Computer Communications, 35(9):1038–1046, 2012.",
+      "title": "Biconnecting a network of mobile robots using virtual angular forces",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 20,
+      "text": "Edward A. Codling, Michael J. Plank, and Simon Benhamou. Random walk models in biology. Journal of the Royal Society Interface, 5(25):813–834, 2008.",
+      "title": "Random walk models in biology",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 21,
+      "text": "Martina Conte and Nadia Loy. A Non-Local Kinetic Model for Cell Migration: A Study of the Interplay Between Contact Guidance and Steric Hindrance. SIAM Journal on Applied Mathematics, 0(0):S429–S451, 2023.",
+      "title": "A Non-Local Kinetic Model for Cell Migration: A Study of the Interplay Between Contact Guidance and Steric Hindrance",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 22,
+      "text": "Mario Coppola, Jian Guo, Eberhard Gill, and Guido C.H.E. de Croon. Provable self-organizing pattern formation by a swarm of robots with limited knowledge. Swarm Intelligence, 13(1):59–94, 2019.",
+      "title": "Provable self-organizing pattern formation by a swarm of robots with limited knowledge",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 23,
+      "text": "Jorge Cortés. Global and robust formation-shape stabilization of relative sensing networks. Automatica, 45(12):2754–2762, 2009.",
+      "title": "Global and robust formation-shape stabilization of relative sensing networks",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 24,
+      "text": "Iain D. Couzin, Jens Krause, Nigel R. Franks, and Simon A. Levin. Effective leadership and decision-making in animal groups on the move. Nature, 433(7025):513–516, 2005.",
+      "title": "Effective leadership and decision-making in animal groups on the move",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 25,
+      "text": "Donald Cronkite and Sue Van Den Brink. The Role of Oxygen and Light in Guiding PhotoaccumuIation in the Paramecium bursaria-Chlorella Symbiosis. The journal of experimental zoology, 217:171–177, 1981.",
+      "title": "The Role of Oxygen and Light in Guiding PhotoaccumuIation in the Paramecium bursaria-Chlorella Symbiosis",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 26,
+      "text": "David F. Crouse. On implementing 2D rectangular assignment algorithms. IEEE Transactions on Aerospace and Electronic Systems, 52(4):1679–1696, 2016.",
+      "title": "On implementing 2D rectangular assignment algorithms",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 27,
+      "text": "Ana Rubio Denniss, Thomas E. Gorochowski, and Sabine Hauert. An Open Platform for High-Resolution Light-Based Control of Microscopic Collectives. Advanced Intelligent Systems, 2200009:2200009, 2022.",
+      "title": "An Open Platform for High-Resolution Light-Based Control of Microscopic Collectives",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 28,
+      "text": "Ana Rubio Denniss, Laia Freixas Mateu, Thomas Gorochowski, and Sabine Hauert. Q-learning for real time control of heterogeneous microagent collectives, 2022.",
+      "title": "Q-learning for real time control of heterogeneous microagent collectives",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 29,
+      "text": "Anjali Doshi, Marian Shaw, Ruxandra Tonea, Soonhee Moon, Anish Doshi, Andrew Laine, Jia Guo, and Tal Danino. Engineered bacterial swarm patterns as spatial records of environmental inputs. Nature Chemical Biology, 2023.",
+      "title": "Engineered bacterial swarm patterns as spatial records of environmental inputs",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 30,
+      "text": "Knut Drescher, Raymond E. Goldstein, and Idan Tuval. Fidelity of adaptive phototaxis. Proceedings of the National Academy of Sciences of the United States of America, 107(25):11171–11176, 2010.",
+      "title": "Fidelity of adaptive phototaxis",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 31,
+      "text": "S. Duncan, G. Estrada-Rodriguez, J. Stocek, M. Dragone, P. A. Vargas, and H. Gimperlein. Efficient quantitative assessment of robot swarms: Coverage and targeting Lévy strategies. Bioinspiration and Biomimetics, 17(3), 2022.",
+      "title": "Efficient quantitative assessment of robot swarms: Coverage and targeting Lévy strategies",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 32,
+      "text": "Karthik Elamvazhuthi, Chase Adams, and Spring Berman. Coverage and field estimation on bounded domains by diffusive swarms. 2016 IEEE 55th Conference on Decision and Control, CDC 2016, (Cdc):2867–2874, 2016.",
+      "title": "Coverage and field estimation on bounded domains by diffusive swarms",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 33,
+      "text": "Karthik Elamvazhuthi and Spring Berman. Mean-field models in swarm robotics: A survey. Bioinspiration and Biomimetics, 15(1):ab49a4, 2020.",
+      "title": "Mean-field models in swarm robotics: A survey",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 34,
+      "text": "Peter Engel, Louis Michel, and Marjorie Senechal. Lattice Geometry. Technical report, Institut des Hautes Etudes Scientifique, 2004.",
+      "title": "Lattice Geometry",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 35,
+      "text": "Utku Eren and Behçet Açikmeşe. Velocity field generation for density control of swarms using heat equation and smoothing kernels. In IFAC-PapersOnLine, 2017.",
+      "title": "Velocity field generation for density control of swarms using heat equation and smoothing kernels",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 36,
+      "text": "Ernesto Estrada. What is a Complex System, After All? Foundations of Science, (April), 2023.",
+      "title": "What is a Complex System, After All?",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 37,
+      "text": "Don Fawcett. Chapter 4 - Cilia and Flagella. In Jean Brachet and Alfred E Mirsky, editors, The Cell, pages 217–297. Academic Press, 1961.",
+      "title": "Chapter 4 - Cilia and Flagella",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 38,
+      "text": "David Fielding, Imogen Taylor, Simon Jones, Sabine Hauert, and Edmund R Hunt. Optical Herding of Swarms: Toward Universal Control Algorithms for Microscopic Collectives. In Proceedings of the 2023 Artificial Life Conference, 2023.",
+      "title": "Optical Herding of Swarms: Toward Universal Control Algorithms for Microscopic Collectives",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 39,
+      "text": "D Freedman. Statistical Models: Theory and Practice. Cambridge University Press, 2009.",
+      "title": "Statistical Models: Theory and Practice",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 40,
+      "text": "Gaurav Gardi, Steven Ceron, Wendong Wang, Kirstin Petersen, and Metin Sitti. Microrobot collectives with reconfigurable morphologies, behaviors, and functions. Nature Communications, 13(1):1–14, 2022.",
+      "title": "Microrobot collectives with reconfigurable morphologies, behaviors, and functions",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 41,
+      "text": "Jacques Gautrais, Christian Jost, Marc Soria, Alexandre Campo, Sébastien Motsch, Richard Fournier, Stéphane Blanco, and Guy Theraulaz. Analyzing fish movement as a persistent turning walker. Journal of Mathematical Biology, 58(3):429–445, 2009.",
+      "title": "Analyzing fish movement as a persistent turning walker",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 42,
+      "text": "Veysel Gazi and Kevin M. Passino. A class of attraction/repulsion functions for stable swarm aggregations. Proceedings of the IEEE Conference on Decision and Control, 77(18):2842–2847, 2002.",
+      "title": "A class of attraction/repulsion functions for stable swarm aggregations",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 43,
+      "text": "Piergiorgio Gentile, Valeria Chiono, Irene Carmagnola, and Paul V. Hatton. An overview of poly(lactic-co-glycolic) Acid (PLGA)-based biomaterials for bone tissue engineering. International Journal of Molecular Sciences, 15(3):3640–3659, 2014.",
+      "title": "An overview of poly(lactic-co-glycolic) Acid (PLGA)-based biomaterials for bone tissue engineering",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 44,
+      "text": "Andrea Giusti, Marco Coraggio, and Mario di Bernardo. Local Convergence of Multi-Agent Systems Toward Rigid Lattices. IEEE Control Systems Letters, 7:2869–2874, 2023.",
+      "title": "Local Convergence of Multi-Agent Systems Toward Rigid Lattices",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 45,
+      "text": "Andrea Giusti, Gian Carlo Maffettone, Davide Fiore, Marco Coraggio, and Mario di Bernardo. Distributed control for geometric pattern formation of large-scale multirobot systems. Frontiers in Robotics and AI, (September):1–16, 2023.",
+      "title": "Distributed control for geometric pattern formation of large-scale multirobot systems",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 46,
+      "text": "Thomas E. Gorochowski, Sabine Hauert, Jan Ulrich Kreft, Lucia Marucci, Namid R. Stillman, T. Y.Dora Tang, Lucia Bandiera, Vittorio Bartoli, Daniel O.R. Dixon, Alex J.H. Fedorec, Harold Fellermann, Alexander G. Fletcher, Tim Foster, Luca Giuggioli, Antoni Matyjaszkiewicz, Scott McCormick, Sandra Montes Olivas, Jonathan Naylor, Ana Rubio Denniss, and Daniel Ward. Toward Engineering Biosystems With Emergent Collective Functions. Frontiers in Bioengineering and Biotechnology, 8(June):1–9, 2020.",
+      "title": "Toward Engineering Biosystems With Emergent Collective Functions",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 47,
+      "text": "Nicolas E. Grandel, Kiara Reyes Gamas, and Matthew R. Bennett. Control of synthetic microbial consortia in time, space, and composition. Trends in Microbiology, 29(12):1095–1105, 2021.",
+      "title": "Control of synthetic microbial consortia in time, space, and composition",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 48,
+      "text": "Luis Guerrero-Bonilla, David Saldana, and Vijay Kumar. Design Guarantees for Resilient Robot Formations on Lattices. IEEE Robotics and Automation Letters, 4(1):89–96, 2019.",
+      "title": "Design Guarantees for Resilient Robot Formations on Lattices",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 49,
+      "text": "D. P. Häder. Polarotaxis, gravitaxis and vertical phototaxis in the green flagellate, Euglena gracilis. Archives of Microbiology, 147(2):179–183, 1987.",
+      "title": "Polarotaxis, gravitaxis and vertical phototaxis in the green flagellate, Euglena gracilis",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 50,
+      "text": "Donat P. Häder and Mineo Iseki. Photomovement in Euglena. In Euglena: Biochemistry, Cell and Molecular Biology, number 11, pages 207–235. 2017.",
+      "title": "Photomovement in Euglena",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 51,
+      "text": "Sabine Hauert and Sangeeta N. Bhatia. Mechanisms of cooperation in cancer nanomedicine: Towards systems nanotechnology. Trends in Biotechnology, 32(9):448–455, 2014.",
+      "title": "Mechanisms of cooperation in cancer nanomedicine: Towards systems nanotechnology",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 52,
+      "text": "Mary Katherine Heinrich, Mostafa Wahby, Marco Dorigo, and Heiko Hamann. Swarm Robotics. In Cognitive Robotics, chapter 5, pages 77–98. The MIT Press, 2022.",
+      "title": "Swarm Robotics",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 53,
+      "text": "Bruce Hendrickson. Conditions for unique graph realizations. SIAM Journal on Computing, 21(1):65–84, 1992.",
+      "title": "Conditions for unique graph realizations",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 54,
+      "text": "Thomas A. Henzinger. Theory of hybrid automata. Proceedings - Symposium on Logic in Computer Science, pages 278–292, 1996.",
+      "title": "Theory of hybrid automata",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 55,
+      "text": "Suranga Hettiarachchi and William M. Spears. Moving swarm formations through obstacle fields. Proceedings of the 2005 International Conference on Artificial Intelligence, ICAI’05, 1:97–103, 2005.",
+      "title": "Moving swarm formations through obstacle fields",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 56,
+      "text": "N A Hill. Trajectories of Swimming Micro-Organisms and Continuum Models of Bioconvection. In Hans G Othmer, Philip K Maini, and James D Murray, editors, Experimental and Theoretical Advances in Biological Pattern Formation, chapter 12, pages 101–103. Springer US, Boston, MA, 1993.",
+      "title": "Trajectories of Swimming Micro-Organisms and Continuum Models of Bioconvection",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 57,
+      "text": "Konrad Hinsen. Normal mode theory and harmonic potential approximations. In Normal Mode Analysis : Theory and Applications to Biological and Chemical Systems, chapter 1, pages 1–18. 2005.",
+      "title": "Normal mode theory and harmonic potential approximations",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 58,
+      "text": "Zahid Hossain, Engin W. Bumbacher, Alice M. Chung, Honesty Kim, Casey Litton, Ashley D. Walter, Sachin N. Pradhan, Kemi Jona, Paulo Blikstein, and Ingmar H. Riedel-Kruse. Interactive and scalable biology cloud experimentation for scientific inquiry and education. Nature Biotechnology, 34(12):1293–1298, 2016.",
+      "title": "Interactive and scalable biology cloud experimentation for scientific inquiry and education",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 59,
+      "text": "M. Ani Hsieh, Vijay Kumar, and Luiz Chaimowicz. Decentralized controllers for shape generation with robotic swarms. Robotica, 26(5):691–701, 2008.",
+      "title": "Decentralized controllers for shape generation with robotic swarms",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 60,
+      "text": "Kenji Iwatsuki and Yutaka Naitoh. Behavioural Responses to Light in Paramecium Bursaria in Relation to its Symbiotic Green Alga Chlorella. Journal of Experimental Biology, 134(1):43–60, 1988.",
+      "title": "Behavioural Responses to Light in Paramecium Bursaria in Relation to its Symbiotic Green Alga Chlorella",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 61,
+      "text": "Bill Jackson. Notes on the Rigidity of Graphs, 2007.",
+      "title": "Notes on the Rigidity of Graphs",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 62,
+      "text": "Meng Ji and Magnus Egerstedt. Distributed coordination control of multiagent systems while preserving connectedness. IEEE Transactions on Robotics, 23(4):693–703, 2007.",
+      "title": "Distributed coordination control of multiagent systems while preserving connectedness",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 63,
+      "text": "Marko Jusup, Petter Holme, Kiyoshi Kanazawa, Misako Takayasu, Ivan Romić, Zhen Wang, Sunčana Geček, Tomislav Lipić, Boris Podobnik, Lin Wang, Wei Luo, Tin Klanjšček, Jingfang Fan, Stefano Boccaletti, and Matjaž Perc. Social physics. Physics Reports, 948:1–148, 2022.",
+      "title": "Social physics",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 64,
+      "text": "Miquel Kegeleirs, Giorgio Grisetti, and Mauro Birattari. Swarm SLAM: Challenges and Perspectives. Frontiers in Robotics and AI, 8(March):1–6, 2021.",
+      "title": "Swarm SLAM: Challenges and Perspectives",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 65,
+      "text": "Hassan K. Khalil. Nonlinear Systems, volume 122. Prentice Hall, third edition, 2002.",
+      "title": "Nonlinear Systems, volume 122",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 66,
+      "text": "Oussama Khatib. Real-time obstacle avoidance for manipulators and mobile robots. In IEEE International Conference on Robotics and Automation (ICRA), pages 500–505, 1985.",
+      "title": "Real-time obstacle avoidance for manipulators and mobile robots",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 67,
+      "text": "Seungkeun Kim, Hyondong Oh, Jinyoung Suk, and Antonios Tsourdos. Coordinated trajectory planning for efficient communication relay using multiple UAVs. Control Engineering Practice, 29:42–49, 2014.",
+      "title": "Coordinated trajectory planning for efficient communication relay using multiple UAVs",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 68,
+      "text": "Yuri A Kuznetsov. Elements of Applied Bifurcation Theory, volume 112. Springer, second edition, 2004.",
+      "title": "Elements of Applied Bifurcation Theory, volume 112",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 69,
+      "text": "Amy T. Lam, Karina G. Samuel-Gama, Jonathan Griffin, Matthew Loeun, Lukas C. Gerber, Zahid Hossain, Nate J. Cira, Seung Ah Lee, and Ingmar H. Riedel-Kruse. Device and programming abstractions for spatiotemporal control of active micro-particle swarms. Lab on a Chip, 17(8):1442–1451, 2017.",
+      "title": "Device and programming abstractions for spatiotemporal control of active micro-particle swarms",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 70,
+      "text": "Robin Lamarche-Perrin, Yves Demazeau, and Jean Marc Vincent. How to build the best macroscopic description of your multi-agent system? Lecture Notes in Computer Science (including subseries Lecture Notes in Artificial Intelligence and Lecture Notes in Bioinformatics), 7879 LNAI(May):157–169, 2013.",
+      "title": "How to build the best macroscopic description of your multi-agent system?",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 71,
+      "text": "Geunho Lee and Nak Young Chong. A geometric approach to deploying robot swarms. Annals of Mathematics and Artificial Intelligence, 52(2-4):257–280, 2008.",
+      "title": "A geometric approach to deploying robot swarms",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 72,
+      "text": "Geunho Lee, Yasuhiro Nishimura, Kazutaka Tatara, and Nak Young Chong. Three dimensional deployment of robot swarms. IEEE/RSJ 2010 International Conference on Intelligent Robots and Systems, IROS 2010 - Conference Proceedings, pages 5073–5078, 2010.",
+      "title": "Three dimensional deployment of robot swarms",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 73,
+      "text": "Andrew J. Leverentz, Chad M. Topaz, and Andrew J. Bernoff. Asymptotic dynamics of attractive-repulsive swarms. SIAM Journal on Applied Dynamical Systems, 8(3):890–908, 2009.",
+      "title": "Asymptotic dynamics of attractive-repulsive swarms",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 74,
+      "text": "Guannan Li, David St-Onge, Carlo Pinciroli, Andrea Gasparri, Emanuele Garone, and Giovanni Beltrame. Decentralized progressive shape formation with robot swarms. Autonomous Robots, 43(6):1505–1521, 2019.",
+      "title": "Decentralized progressive shape formation with robot swarms",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 75,
+      "text": "Xiang Li, M. Fikret Ercan, and Yu Fai Fung. A triangular formation strategy for collective behaviors of robot swarm. Lecture Notes in Computer Science (including subseries Lecture Notes in Artificial Intelligence and Lecture Notes in Bioinformatics), 5592 LNCS(PART 1):897–911, 2009.",
+      "title": "A triangular formation strategy for collective behaviors of robot swarm",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 76,
+      "text": "Francesco Lo Iudice, Franco Garofalo, and Pietro De Lellis. Bounded Partial Pinning Control of Network Dynamical Systems. IEEE Transactions on Control of Network Systems, 10(1):238–248, 2023.",
+      "title": "Bounded Partial Pinning Control of Network Dynamical Systems",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 77,
+      "text": "Hamilton J.M. Lopes and Danielli A. Lima. Evolutionary Tabu Inverted Ant Cellular Automata with Elitist Inertia for swarm robotics as surrogate method in surveillance task using e-Puck architecture. Robotics and Autonomous Systems, 144:103840, 2021.",
+      "title": "Evolutionary Tabu Inverted Ant Cellular Automata with Elitist Inertia for swarm robotics as surrogate method in surveillance task using e-Puck architecture",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 78,
+      "text": "László Miklós Lovász. Large Networks and Graph Limits. In Colloquium Publications, 2012.",
+      "title": "Large Networks and Graph Limits",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 79,
+      "text": "Jean-Baptiste Lugagne, Caroline M. Blassick, and Mary J. Dunlop. Deep model predictive control of gene expression in thousands of single cells, 2022.",
+      "title": "Deep model predictive control of gene expression in thousands of single cells",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 80,
+      "text": "Denis H. Lynn. The Ciliated Protozoa Characterization, Classification, and Guide to the Literature. Number July. Springer, third edition, 2008.",
+      "title": "The Ciliated Protozoa Characterization, Classification, and Guide to the Literature",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 81,
+      "text": "Gian Carlo Maffettone, Alain Boldini, Mario Di Bernardo, and Maurizio Porfiri. Continuification Control of Large-Scale Multiagent Systems in a Ring. IEEE Control Systems Letters, 7:841–846, 2023.",
+      "title": "Continuification Control of Large-Scale Multiagent Systems in a Ring",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 82,
+      "text": "M. H.A. Majid, M. R. Arshad, and R. M. Mokhtar. Swarm Robotics Behaviors and Tasks: A Technical Review, volume 371. Springer International Publishing, 2022.",
+      "title": "Swarm Robotics Behaviors and Tasks: A Technical Review, volume 371",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 83,
+      "text": "H. B. Mann and D. R. Whitney. On a Test of Whether one of Two Random Variables is Stochastically Larger than the Other. The Annals of Mathematical Statistics, 18(1):50–60, 1947.",
+      "title": "On a Test of Whether one of Two Random Variables is Stochastically Larger than the Other",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 84,
+      "text": "Helena Massana-Cid, Claudio Maggi, Giacomo Frangipane, and Roberto Di Leonardo. Rectification and confinement of photokinetic bacteria in an optical feedback loop. Nature Communications, 13(1):1–8, 2022.",
+      "title": "Rectification and confinement of photokinetic bacteria in an optical feedback loop",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 85,
+      "text": "Yan Meng, Hongliang Guo, and Yaochu Jin. A morphogenetic approach to flexible and robust shape formation for swarm robotic systems, 2013.",
+      "title": "A morphogenetic approach to flexible and robust shape formation for swarm robotic systems",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 86,
+      "text": "Mehran Mesbahi and Magnus Egerstedt. Graph theoretic methods in multiagent networks. Princeton University Press, 2010.",
+      "title": "Graph theoretic methods in multiagent networks",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 87,
+      "text": "John G. Mooney and Eric N. Johnson. A Comparison of Automatic Nap-of-the-earth Guidance Strategies for Helicopters. Journal of Field Robotics, 31(4):637–653, 2014.",
+      "title": "A Comparison of Automatic Nap-of-the-earth Guidance Strategies for Helicopters",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 88,
+      "text": "Kazuki Muku, Hiroshi Yamashita, Touya Kamikubo, Nobuhiko J. Suematsu, and Makoto Iima. Long-time behavior of swimming Euglena gracilis in a heterogenous light environment. Frontiers in Cell and Developmental Biology, 11(February):1–8, 2023.",
+      "title": "Long-time behavior of swimming Euglena gracilis in a heterogenous light environment",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 89,
+      "text": "Denis Nikitin, Carlos Canudas-de Wit, and Paolo Frasca. A Continuation Method for Large-Scale Modeling and Control: From ODEs to PDE a Round Trip. IEEE Transactions on Automatic Control, 67(10), 2022.",
+      "title": "A Continuation Method for Large-Scale Modeling and Control: From ODEs to PDE a Round Trip",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 90,
+      "text": "W Nultsch and D P Hader. Photomovement in motile microorganisms-II. Photochemistry and Photobiology, 47(6):837–869, 1988.",
+      "title": "Photomovement in motile microorganisms-II",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 91,
+      "text": "Hyondong Oh and Yaochu Jin. Evolving hierarchical gene regulatory networks for morphogenetic pattern formation of swarm robots, 2014.",
+      "title": "Evolving hierarchical gene regulatory networks for morphogenetic pattern formation of swarm robots",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 92,
+      "text": "Hyondong Oh, Ataollah Ramezan Shirazi, Chaoli Sun, and Yaochu Jin. Bio-inspired self-organising multi-robot pattern formation: A review. Robotics and Autonomous Systems, 91:83–100, 2017.",
+      "title": "Bio-inspired self-organising multi-robot pattern formation: A review",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 93,
+      "text": "Kwang Kyo Oh, Myoung Chul Park, and Hyo Sung Ahn. A survey of multi-agent formation control. Automatica, 53:424–440, 2015.",
+      "title": "A survey of multi-agent formation control",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 94,
+      "text": "Hiroshi Okumura. Response to Light in Paramecium, 1963.",
+      "title": "Response to Light in Paramecium",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 95,
+      "text": "Reza Olfati-Saber. Flocking for multi-agent dynamic systems: Algorithms and theory. IEEE Transactions on Automatic Control, 51(3):401–420, 2006.",
+      "title": "Flocking for multi-agent dynamic systems: Algorithms and theory",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 96,
+      "text": "T. J. Pedley, D. R. Brumley, and R. E. Goldstein. Squirmers with swirl: A model for Volvox swimming. Journal of Fluid Mechanics, 798:165–186, 2016.",
+      "title": "Squirmers with swirl: A model for Volvox swimming",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 97,
+      "text": "Daniel Pickem, Paul Glotfelter, Li Wang, Mark Mote, Aaron Ames, Eric Feron, and Magnus Egerstedt. The Robotarium: A remotely accessible swarm robotics research testbed. Proceedings - IEEE International Conference on Robotics and Automation, pages 1699–1706, 2017.",
+      "title": "The Robotarium: A remotely accessible swarm robotics research testbed",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 98,
+      "text": "Daniel Pickem, Myron Lee, and Magnus Egerstedt. The GRITSBot in its natural habitat - A multi-robot testbed. In Proceedings of the IEEE International Conference on Robotics and Automation (ICRA 2015), volume 2015-June, pages 4062–4067, 2015.",
+      "title": "The GRITSBot in its natural habitat - A multi-robot testbed",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 99,
+      "text": "Carlo Pinciroli, Mauro Birattari, Elio Tuci, Marco Dorigo, Marco Del Rey Zapatero, Tamas Vinko, and Dario Izzo. Self-organizing and scalable shape formation for a swarm of pico satellites. Proceedings of the 2008 NASA/ESA Conference on Adaptive Hardware and Systems, AHS 2008, pages 57–61, 2008.",
+      "title": "Self-organizing and scalable shape formation for a swarm of pico satellites",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 100,
+      "text": "Marco Polin. Chlamydomonas Swims with Two “Gears” in a Eukaryotic Version of Run-and-Tumble Locomotion. Science, 487(July):487–491, 2009.",
+      "title": "Chlamydomonas Swims with Two “Gears” in a Eukaryotic Version of Run-and-Tumble Locomotion",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 101,
+      "text": "Daniel Polsby and Robert Popper. The Third Criterion: Compactness as a Procedural Safeguard Against Partisan Gerrymandering. Yale Law & Policy Review., 9(2), 1991.",
+      "title": "The Third Criterion: Compactness as a Procedural Safeguard Against Partisan Gerrymandering",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 102,
+      "text": "Souvik Roy, Mario Annunziato, and Alfio Borzì. A Fokker–Planck Feedback Control-Constrained Approach for Modelling Crowd Motion. Journal of Computational and Theoretical Transport, 45(6):442–458, 2016.",
+      "title": "A Fokker–Planck Feedback Control-Constrained Approach for Modelling Crowd Motion",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 103,
+      "text": "Michael Rubenstein, Cornejo Alejandro, and Radhika Nagpal. Programmable self-assembly in a thousand-robot swarm. Science, 345(6198):795–799, 2014.",
+      "title": "Programmable self-assembly in a thousand-robot swarm",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 104,
+      "text": "Michael Rubenstein, Adrian Cabrera, Justin Werfel, Golnaz Habibi, James McLurkin, and Radhika Nagpal. Collective transport of complex objects by simple robots. In Proceedings of the 2013 International Conference on Autonomous Agents and Multi-agent Systems, pages 47–54, 2013.",
+      "title": "Collective transport of complex objects by simple robots",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 105,
+      "text": "Giovanni Russo and Mario di Bernardo. Contraction theory and master stability function: Linking two approaches to study synchronization of complex networks. IEEE Transactions on Circuits and Systems II: Express Briefs, 56(2):177–181, 2009.",
+      "title": "Contraction theory and master stability function: Linking two approaches to study synchronization of complex networks",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 106,
+      "text": "Prabhu Sailesh, Li William, and McLurkin James. Hexagonal lattice formation in multi-robot systems. Distributed Autonomous Robotic Systems, 104:307–320, 2014.",
+      "title": "Hexagonal lattice formation in multi-robot systems",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 107,
+      "text": "M. Saji and F. Oosawa. Mechanism of Photoaccumulation in Paramecium bursaria. The Journal of protozoology, 21(4):556–561, 1974.",
+      "title": "Mechanism of Photoaccumulation in Paramecium bursaria",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 108,
+      "text": "Kazunori Sakurama and Toshiharu Sugie. Generalized Coordination of Multi-robot Systems. Foundations and Trends® in Systems and Control, 9(1):1–170, 2021.",
+      "title": "Generalized Coordination of Multi-robot Systems",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 109,
+      "text": "Markus Schatten, Petra Grd, Mladen Konecki, and Robert Kudelić. Towards a Formal Conceptualization of Organizational Design Techniques for Large Scale Multi Agent Systems. Procedia Technology, 15:576–585, 2014.",
+      "title": "Towards a Formal Conceptualization of Organizational Design Techniques for Large Scale Multi Agent Systems",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 110,
+      "text": "Antonella Sgarbossa, Giovanni Checcucci, and Francesco Lenci. Photoreception and photomovements of microorganisms. Photochemical and Photobiological Sciences, 1(7):459–467, 2002.",
+      "title": "Photoreception and photomovements of microorganisms",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 111,
+      "text": "Barbara Shannon, Criseida G. Zamora-Chimal, Lorena Postiglione, Davide Salzano, Claire S. Grierson, Lucia Marucci, Nigel J. Savery, and Mario Di Bernardo. In Vivo Feedback Control of an Antithetic Molecular-Titration Motif in Escherichia coli Using Microfluidics. ACS Synthetic Biology, 9(10):2617–2624, 2020.",
+      "title": "In Vivo Feedback Control of an Antithetic Molecular-Titration Motif in Escherichia coli Using Microfluidics",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 112,
+      "text": "Dragoslav D. Šiljak. Stability of Large-Scale Systems. IFAC Proceedings Volumes, 5(1):75–85, 1972.",
+      "title": "Stability of Large-Scale Systems",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 113,
+      "text": "Herbert A. Simon. The Architecture of Complexity. In Proceedings of the American Philosophical Society, volume 106, pages 467–482, 1962.",
+      "title": "The Architecture of Complexity",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 114,
+      "text": "Cristian A. Solari, Richard E. Michod, and Raymond E. Goldstein. Volvox barberi, the fastest swimmer of the Volvocales (Chlorophyceae). Journal of Phycology, 44(6):1395–1398, 2008.",
+      "title": "Volvox barberi, the fastest swimmer of the Volvocales (Chlorophyceae)",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 115,
+      "text": "Kwangmin Son, Filippo Menolascina, and Roman Stocker. Speed-dependent chemotactic precision in marine bacteria. Proceedings of the National Academy of Sciences of the United States of America, 113(31):8624–8629, 2016.",
+      "title": "Speed-dependent chemotactic precision in marine bacteria",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 116,
+      "text": "Yang Song and Jason M. O’Kane. Decentralized formation of arbitrary multi-robot lattices. Proceedings - IEEE International Conference on Robotics and Automation, pages 1118–1125, 2014.",
+      "title": "Decentralized formation of arbitrary multi-robot lattices",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 117,
+      "text": "Enrica Soria, Fabrizio Schiano, and Dario Floreano. SwarmLab: a MATLAB Drone Swarm Simulator. arXiv, pages 8005–8011, 2020.",
+      "title": "SwarmLab: a MATLAB Drone Swarm Simulator",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 118,
+      "text": "Diana Spears, Wesley Kerr, and William Spears. Physics-Based Robot Swarms For Coverage Problems. International Journal of Intelligent Control and Systems, 11(3):124–140, 2006.",
+      "title": "Physics-Based Robot Swarms For Coverage Problems",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 119,
+      "text": "William M. Spears and Diana F. Gordon. Using artificial physics to control agents. In Proceedings - 1999 International Conference on Information Intelligence and Systems, pages 281–288. IEEE, 1999.",
+      "title": "Using artificial physics to control agents",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 120,
+      "text": "William M. Spears, Diana F. Spears, Jerry C. Hamann, and Rodney Heil. Distributed, physics-based control of swarms of vehicles. Autonomous Robots, 17(2-3):137–162, 2004.",
+      "title": "Distributed, physics-based control of swarms of vehicles",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 121,
+      "text": "E. B. Steager, D. Wong, N. Chodosh, and V. Kumar. Optically Addressing Microscopic Bioactuators for Real-time Control. In IEEE International Conference on Robotics and Automation (ICRA), 2015.",
+      "title": "Optically Addressing Microscopic Bioactuators for Real-time Control",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 122,
+      "text": "Robert Stephany and Christopher Earls. PDE-READ: Human-readable partial differential equation discovery using deep learning. Neural Networks, 154:360–382, 2022.",
+      "title": "PDE-READ: Human-readable partial differential equation discovery using deep learning",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 123,
+      "text": "Steven H Strogatz. Nonlinear Dynamics and Chaos. 1994.",
+      "title": "Nonlinear Dynamics and Chaos",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 124,
+      "text": "Tzer Han Tan, Alexander Mietke, Junang Li, Yuchao Chen, Hugh Higinbotham, Peter J. Foster, Shreyas Gokhale, Jörn Dunkel, and Nikta Fakhri. Odd dynamics of living chiral crystals. Nature, 607(7918):287–293, 2022.",
+      "title": "Odd dynamics of living chiral crystals",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 125,
+      "text": "Salvatore Torquato. Inverse optimization techniques for targeted self-assembly. Soft Matter, 5(6):1157–1173, 2009.",
+      "title": "Inverse optimization techniques for targeted self-assembly",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 126,
+      "text": "Jason Town and Orion Weiner. Rac negative feedback links local PIP 3 rate-of-change to dynamic control of neutrophil guidance, 2023.",
+      "title": "Rac negative feedback links local PIP 3 rate-of-change to dynamic control of neutrophil guidance",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 127,
+      "text": "Angelo Trotta, Marco Di Felice, Federico Montori, Kaushik R. Chowdhury, and Luciano Bononi. Joint Coverage, Connectivity, and Charging Strategies for Distributed UAV Networks. IEEE Transactions on Robotics, 34(4):883–900, 2018.",
+      "title": "Joint Coverage, Connectivity, and Charging Strategies for Distributed UAV Networks",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 128,
+      "text": "Alan C.H. Tsang, Amy T. Lam, and Ingmar H. Riedel-Kruse. Polygonal motion and adaptable phototaxis via flagellar beat switching in the microswimmer Euglena gracilis. Nature Physics, 14(12):1216–1222, 2018.",
+      "title": "Polygonal motion and adaptable phototaxis via flagellar beat switching in the microswimmer Euglena gracilis",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 129,
+      "text": "Alan Turing. The Chemical Basis of Morphogenesis. Philosophical Transactions ofthe Royal Society ofLondon, 237(641):683–764, 1952.",
+      "title": "The Chemical Basis of Morphogenesis",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 130,
+      "text": "Noriko Ueki, Shigeru Matsunaga, Isao Inouye, and Armin Hallmann. How 5000 independent rowers coordinate their strokes in order to row into the sunlight: Phototaxis in the multicellular green alga Volvox. BMC Biology, 8, 2010.",
+      "title": "How 5000 independent rowers coordinate their strokes in order to row into the sunlight: Phototaxis in the multicellular green alga Volvox",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 131,
+      "text": "Matthew Uppington, Pierangelo Gobbo, Sabine Hauert, and Helmut Hauser. Evolving Morphologies for Locomoting Micro-scale Robotic Agents. In Proceedings of MARSS 2022 - 5th International Conference on Manipulation, Automation, and Robotics at Small Scales, pages 1–5. IEEE, 2022.",
+      "title": "Evolving Morphologies for Locomoting Micro-scale Robotic Agents",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 132,
+      "text": "Gabriele Valentini, Eliseo Ferrante, and Marco Dorigo. The best-of-n problem in robot swarms: Formalization, state of the art, and novel perspectives. Frontiers Robotics AI, 4(MAR), 2017.",
+      "title": "The best-of-n problem in robot swarms: Formalization, state of the art, and novel perspectives",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 133,
+      "text": "Thijs van den Berg. Calibrating the Ornstein-Uhlenbeck (Vasicek) model, 2011.",
+      "title": "Calibrating the Ornstein-Uhlenbeck (Vasicek) model",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 134,
+      "text": "Jan Roelof Van Der Meer and Shimshon Belkin. Where microbiology meets microengineering: Design and applications of reporter bacteria. Nature Reviews Microbiology, 8(7):511–522, 2010.",
+      "title": "Where microbiology meets microengineering: Design and applications of reporter bacteria",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 135,
+      "text": "Willem A. Velema, Jan Pieter Van Der Berg, Wiktor Szymanski, Arnold J.M. Driessen, and Ben L. Feringa. Bacterial patterning controlled by light exposure. Organic and Biomolecular Chemistry, 13(6):1639–1642, 2015.",
+      "title": "Bacterial patterning controlled by light exposure",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 136,
+      "text": "Gang Wang, Mingzhe Liu, Fengchen Wang, and Yan Chen. A Novel and Elliptical Lattice Design of Flocking Control for Multi-agent Ground Vehicles. IEEE Control Systems Letters, 7:1159–1164, 2022.",
+      "title": "A Novel and Elliptical Lattice Design of Flocking Control for Multi-agent Ground Vehicles",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 137,
+      "text": "Hanlin Wang and Michael Rubenstein. Shape Formation in Homogeneous Swarms Using Local Task Swapping. IEEE Transactions on Robotics, 36(3):1–16, 2020.",
+      "title": "Shape Formation in Homogeneous Swarms Using Local Task Swapping",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 138,
+      "text": "Ximing Wang, Jinsheng Sun, Zixing Wu, and Zhitao Li. Robust integral of sign of error-based distributed flocking control of double-integrator multi-agent systems with a varying virtual leader. International Journal of Robust and Nonlinear Control, 32(1):286–303, 2022.",
+      "title": "Robust integral of sign of error-based distributed flocking control of double-integrator multi-agent systems with a varying virtual leader",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 139,
+      "text": "Peter Washington, Karina G. Samuel-Gama, Shirish Goyal, Ashwin Ramaswami, and Ingmar H. Riedel-Kruse. Interactive programming paradigm for real-time experimentation with remote living matter. Proceedings of the National Academy of Sciences of the United States of America, 116(12):5411–5419, 2019.",
+      "title": "Interactive programming paradigm for real-time experimentation with remote living matter",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 140,
+      "text": "Ralph Wichterman. The Biology of Paramecium. Plenum Press, second edition, 1986.",
+      "title": "The Biology of Paramecium",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 141,
+      "text": "Neshika Wijewardhane, Ana Rubio Denniss, Matthew Uppington, Helmut Hauser, Thomas E Gorochowski, Eugenia Piddini, and Sabine Hauert. Long-term imaging and spatio-temporal control of living cells using light. Proceedings of MARSS 2020: International Conference on Manipulation, Automation, and Robotics at Small Scales, 2022.",
+      "title": "Long-term imaging and spatio-temporal control of living cells using light",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 142,
+      "text": "S. Wilson, P. Glotfelter, L. Wang, S. Mayya, G. Notomista, M. Mote, and M. Egerstedt. The Robotarium: Globally Impactful Opportunities, Challenges, and Lessons Learned in Remote-Access, Distributed Control of Multirobot Systems. IEEE Control Systems Magazine, 40(1):26–44, 2020.",
+      "title": "The Robotarium: Globally Impactful Opportunities, Challenges, and Lessons Learned in Remote-Access, Distributed Control of Multirobot Systems",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 143,
+      "text": "Siyuan Yang, Mingji Huang, Yongfeng Zhao, and H. P. Zhang. Controlling Cell Motion and Microscale Flow with Polarized Light Fields. Physical Review Letters, 126(5):58001, 2021.",
+      "title": "Controlling Cell Motion and Microscale Flow with Polarized Light Fields",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 144,
+      "text": "V. Zaburdaev, S. Denisov, and P. Hänggi. Perturbation spreading in many-particle systems: A random walk approach. Physical Review Letters, 106(18):16–19, 2011.",
+      "title": "Perturbation spreading in many-particle systems: A random walk approach",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 145,
+      "text": "V. Zaburdaev, S. Denisov, and J. Klafter. Lévy walks. Reviews of Modern Physics, 87(2):483–530, 2015.",
+      "title": "Lévy walks",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 146,
+      "text": "Dimitri Zarzhitsky, Diana F. Spears, and William M. Spears. Distributed robotics approach to chemical plume tracing. In 2005 IEEE/RSJ International Conference on Intelligent Robots and Systems, IROS, number June 2014, pages 4034–4039, 2005.",
+      "title": "Distributed robotics approach to chemical plume tracing",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 147,
+      "text": "Haitao Zhao, Jibo Wei, Shengchun Huang, Li Zhou, and Qi Tang. Regular topology formation based on artificial forces for distributed mobile robotic networks. IEEE Transactions on Mobile Computing, 18(10):2415–2429, 2019.",
+      "title": "Regular topology formation based on artificial forces for distributed mobile robotic networks",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 148,
+      "text": "Yongkun Zhou, Bin Rao, and Wei Wang. UAV swarm intelligence: Recent advances and future trends. IEEE Access, 8:183856–183878, 2020.",
+      "title": "UAV swarm intelligence: Recent advances and future trends",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 149,
+      "text": "Adam Zienkiewicz, David A.W. Barton, Maurizio Porfiri, and Mario di Bernardo. Data-driven stochastic modelling of zebrafish locomotion. Journal of Mathematical Biology, 71(5):1081–1105, 2015.",
+      "title": "Data-driven stochastic modelling of zebrafish locomotion",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    }
+  ],
+  "repo_links": [
+    {
+      "url": "https://github.com/diBernardoGroup/SwarmSimPublic",
+      "kind": "github",
+      "context": "SwarmSim. The up to date software and the complete documentation are available online at www.github.com/diBernardoGroup/SwarmSimPublic . Figure A.1 depicts the logo of SwarmSim.",
+      "in_bibliography": false,
+      "is_primary_candidate": true
+    },
+    {
+      "url": "https://biocomputelab.github.io",
+      "kind": "project_page",
+      "context": "and open-access equipment was designed by Denniss et al. [27] at the BioComputeLab ( www.biocomputelab.github.io ) to study the behaviour of microscopic agents (e.g. protozoa, micro-robots [131],",
+      "in_bibliography": false,
+      "is_primary_candidate": false
+    }
+  ]
+}

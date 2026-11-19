@@ -1,0 +1,1 @@
+CREATE TABLE bindings (key TEXT PRIMARY KEY, payload TEXT NOT NULL);

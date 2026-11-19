@@ -94,6 +94,9 @@ def _title_match_score(query: str, title: str) -> int:
 def _clean_arxiv_query(query: str) -> str:
     """Clean and structure search query for ArXiv API, prioritizing exact paper names."""
     cleaned = " ".join((query or "").split())
+    title=exact_title_query(cleaned)
+    if title is not None:
+        return 'ti:"'+title.replace('"','')+'"'
     if ":" in cleaned:
         return cleaned
 
@@ -108,6 +111,20 @@ def _clean_arxiv_query(query: str) -> str:
     if not terms:
         terms = raw_terms[:4]
     return " AND ".join(f"all:{term}" for term in terms[:6]) or cleaned
+
+
+def exact_title_query(query: str) -> str | None:
+    """Translate human/search-engine title aliases into arXiv's ti field.
+
+    A standalone named title is a phrase. Compound native field expressions
+    keep their Boolean operators instead of becoming one quoted title.
+    """
+    text=" ".join((query or "").split())
+    match=re.fullmatch(r"(?:intitle|title|ti)\s*:\s*(.+)",text,re.I)
+    if not match:return None
+    value=match[1].strip()
+    if re.search(r"\b(?:AND|OR|ANDNOT)\b",value):return None
+    return value.strip('"').strip() or None
 
 
 def _extract_arxiv_id(value: str) -> str:

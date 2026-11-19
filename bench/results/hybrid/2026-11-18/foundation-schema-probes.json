@@ -1,0 +1,33 @@
+[
+  {
+    "model": "gemini-3.1-flash-lite",
+    "schema": "domain-original",
+    "requests": 1,
+    "max_output_tokens": 256,
+    "status": "error",
+    "error_type": "ClientError",
+    "status_code": 400,
+    "schema_mentioned": true,
+    "complexity_mentioned": true
+  },
+  {
+    "model": "gemini-3.1-flash-lite",
+    "schema": "compact",
+    "requests": 1,
+    "max_output_tokens": 256,
+    "status": "error",
+    "error_type": "ServerError",
+    "status_code": 504,
+    "schema_mentioned": false,
+    "complexity_mentioned": false,
+    "usage_unknown": true
+  },
+  {
+    "model": "gemini-3.1-flash-lite",
+    "schema": "adaptive-json-local-validation",
+    "requests": 1,
+    "max_output_tokens": 256,
+    "status": "success",
+    "usage_tokens": 1570
+  }
+]

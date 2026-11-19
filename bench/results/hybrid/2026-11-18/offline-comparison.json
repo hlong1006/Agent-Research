@@ -1,0 +1,240 @@
+{
+  "scope": "synthetic supplied-source orchestration ablation; no retrieval benchmark",
+  "live": false,
+  "usage_kind": "simulated fixture units",
+  "model": "offline-fixture-v1",
+  "source_hash": "d139487414505ea1f2fd1c4aaefdafdeaeff37510f2f7449cc9dc1bbb612f076",
+  "runs_requested": 5,
+  "rows": [
+    {
+      "repetition": 0,
+      "strategy": "legacy",
+      "status": "degraded",
+      "seconds": 1.2606098000005659,
+      "tokens": 90,
+      "llm_calls": 3,
+      "fixture_finding_present": true,
+      "independent_semantic_gate": false
+    },
+    {
+      "repetition": 0,
+      "strategy": "fixed",
+      "status": "success",
+      "seconds": 0.27244640000026266,
+      "tokens": 180,
+      "llm_calls": 6,
+      "fixture_finding_present": true,
+      "independent_semantic_gate": true
+    },
+    {
+      "repetition": 0,
+      "strategy": "hybrid",
+      "status": "success",
+      "seconds": 0.18004490000021178,
+      "tokens": 60,
+      "llm_calls": 2,
+      "fixture_finding_present": true,
+      "independent_semantic_gate": true
+    },
+    {
+      "repetition": 1,
+      "strategy": "hybrid",
+      "status": "success",
+      "seconds": 0.1735142999996242,
+      "tokens": 60,
+      "llm_calls": 2,
+      "fixture_finding_present": true,
+      "independent_semantic_gate": true
+    },
+    {
+      "repetition": 1,
+      "strategy": "fixed",
+      "status": "success",
+      "seconds": 0.2647700999996232,
+      "tokens": 180,
+      "llm_calls": 6,
+      "fixture_finding_present": true,
+      "independent_semantic_gate": true
+    },
+    {
+      "repetition": 1,
+      "strategy": "legacy",
+      "status": "degraded",
+      "seconds": 0.06230099999993399,
+      "tokens": 90,
+      "llm_calls": 3,
+      "fixture_finding_present": true,
+      "independent_semantic_gate": false
+    },
+    {
+      "repetition": 2,
+      "strategy": "legacy",
+      "status": "degraded",
+      "seconds": 0.059666500000275846,
+      "tokens": 90,
+      "llm_calls": 3,
+      "fixture_finding_present": true,
+      "independent_semantic_gate": false
+    },
+    {
+      "repetition": 2,
+      "strategy": "fixed",
+      "status": "success",
+      "seconds": 0.3146544000001086,
+      "tokens": 180,
+      "llm_calls": 6,
+      "fixture_finding_present": true,
+      "independent_semantic_gate": true
+    },
+    {
+      "repetition": 2,
+      "strategy": "hybrid",
+      "status": "success",
+      "seconds": 0.26293170000008104,
+      "tokens": 60,
+      "llm_calls": 2,
+      "fixture_finding_present": true,
+      "independent_semantic_gate": true
+    },
+    {
+      "repetition": 3,
+      "strategy": "hybrid",
+      "status": "success",
+      "seconds": 0.27399379999951634,
+      "tokens": 60,
+      "llm_calls": 2,
+      "fixture_finding_present": true,
+      "independent_semantic_gate": true
+    },
+    {
+      "repetition": 3,
+      "strategy": "fixed",
+      "status": "success",
+      "seconds": 0.41688040000008186,
+      "tokens": 180,
+      "llm_calls": 6,
+      "fixture_finding_present": true,
+      "independent_semantic_gate": true
+    },
+    {
+      "repetition": 3,
+      "strategy": "legacy",
+      "status": "degraded",
+      "seconds": 0.15585970000029192,
+      "tokens": 90,
+      "llm_calls": 3,
+      "fixture_finding_present": true,
+      "independent_semantic_gate": false
+    },
+    {
+      "repetition": 4,
+      "strategy": "legacy",
+      "status": "degraded",
+      "seconds": 0.13557829999990645,
+      "tokens": 90,
+      "llm_calls": 3,
+      "fixture_finding_present": true,
+      "independent_semantic_gate": false
+    },
+    {
+      "repetition": 4,
+      "strategy": "fixed",
+      "status": "success",
+      "seconds": 0.3993225000003804,
+      "tokens": 180,
+      "llm_calls": 6,
+      "fixture_finding_present": true,
+      "independent_semantic_gate": true
+    },
+    {
+      "repetition": 4,
+      "strategy": "hybrid",
+      "status": "success",
+      "seconds": 0.27291760000025533,
+      "tokens": 60,
+      "llm_calls": 2,
+      "fixture_finding_present": true,
+      "independent_semantic_gate": true
+    }
+  ],
+  "currency_cost": null,
+  "total_tokens": 1650,
+  "total_calls": 55,
+  "unknown_usage_reserved_tokens": 0,
+  "release_gate": "NOT_ESTABLISHED: requires held-out real-paper semantic quality evaluation",
+  "aggregates": {
+    "legacy": {
+      "completed_fixture_runs": 5,
+      "failed_or_partial_runs": 0,
+      "median_tokens": 90,
+      "median_seconds": 0.13557829999990645,
+      "llm_calls": [
+        3,
+        3,
+        3,
+        3,
+        3
+      ]
+    },
+    "fixed": {
+      "completed_fixture_runs": 5,
+      "failed_or_partial_runs": 0,
+      "median_tokens": 180,
+      "median_seconds": 0.3146544000001086,
+      "llm_calls": [
+        6,
+        6,
+        6,
+        6,
+        6
+      ]
+    },
+    "hybrid": {
+      "completed_fixture_runs": 5,
+      "failed_or_partial_runs": 0,
+      "median_tokens": 60,
+      "median_seconds": 0.26293170000008104,
+      "llm_calls": [
+        2,
+        2,
+        2,
+        2,
+        2
+      ]
+    }
+  },
+  "generation_config": {
+    "temperature": 0,
+    "reasoning": "provider_default",
+    "max_output_tokens_per_call": 6000
+  },
+  "provenance": {
+    "base_commit": "f8679cbab3199e245f67e46e22138035b4f23389",
+    "working_tree_source_hashes": {
+      "agents/hybrid.py": "32df2f9ab8a068007241c544f93bf8a42af9f40e6aab21632b990baeaf32bb58",
+      "agents/contracts.py": "e734a733d9417c3727b6dae34e0e0eefbd9b081395284a57bc88d63a6eb51af3",
+      "runtime/policy.py": "7be594f2cc7ec643df23a915ae0d274cb0591927ac87f96d1d7473ea109473a0",
+      "runtime/executors.py": "1316c4b409f47b0c6d5e6cd37ce5b354bcf84987326a29a688a00f1736a31f2e",
+      "runtime/scheduler.py": "789ba51d013dab261992ac601d0e4882e2c183d18b45cc3ae841e0f99cf4c8a2",
+      "services/reading.py": "3bf0b48214e3ad9b2cd02c4d69066ea7f2bf49d6bdef205a2b55cd84910589f2",
+      "services/discovery.py": "eee102003867e307d4fad2fddd9fcbe86d8879724a1cbb65ed8cec25de11cb76",
+      "services/gemini_gateway.py": "4094d8e9a1d3816b318b8674ec4bc9304e42fe685bc02d4a3089d80cf8cf2f18",
+      "prompts/pmrl_notes_prompt.py": "9370bb6525791b84a379ea3fb24cd910763ae2b74f8c96cf6bcc14cb192c3ec7",
+      "bench/research_fixtures.py": "33925768fc5bd25230b2752461b3d753eb781f04816591f49b56d4fbef5dbb00",
+      "bench/hybrid_compare.py": "a641fa077ad6d3104fbc8c287bc42b1a4d9fcdf989919ca336dc6f2a2b1cdc06"
+    },
+    "python": "3.14.6",
+    "platform": "Windows",
+    "packages": {
+      "pydantic": "2.13.4",
+      "langgraph": "1.2.11",
+      "langgraph-checkpoint": "4.2.0",
+      "google-genai": "2.21.0",
+      "fastapi": "0.143.0"
+    },
+    "policy_version": "policy-v1",
+    "storage_schema": 3,
+    "extractor_version": "hybrid-reader-v1",
+    "cache_state": "cold isolated store per strategy/run"
+  }
+}

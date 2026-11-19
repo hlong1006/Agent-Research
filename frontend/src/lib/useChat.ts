@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useReducer, useRef } from 'react'
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import type { RunSnapshot, RunView, TraceEvent, Turn } from '../types'
 import { ApiError, normalizeSnapshot } from './api'
 import { applyEvent, runFromSnapshot } from './run'
-import { transport } from './transport'
+import { transport, isMock } from './transport'
 
 type Action =
+  | { type: 'restore'; turns: Turn[] }
   | { type: 'add'; turn: Turn }
   | { type: 'run'; turnId: string; run: RunView }
   | { type: 'event'; turnId: string; event: TraceEvent; receivedMs: number }
@@ -13,6 +14,7 @@ type Action =
 
 function reducer(turns: Turn[], action: Action): Turn[] {
   switch (action.type) {
+    case 'restore': return action.turns
     case 'add':
       return [...turns, action.turn]
     case 'reset':
@@ -46,6 +48,8 @@ export interface SendOptions {
 }
 
 export function useChat() {
+  const [restoring, setRestoring] = useState(!isMock)
+  const generation = useRef(0)
   const [turns, dispatch] = useReducer(reducer, [])
   const threadRef = useRef<string | null>(null)
   const closers = useRef<Array<() => void>>([])
@@ -54,7 +58,7 @@ export function useChat() {
 
   useEffect(() => () => closers.current.forEach((close) => close()), [])
 
-  const busy = turns.some((t) => (!t.run && !t.sendError) || t.run?.status === 'running')
+  const busy = restoring || turns.some((t) => (!t.run && !t.sendError) || t.run?.status === 'running')
 
   const attach = useCallback((turnId: string, runId: string, afterSeq: number) => {
     let finished = false
@@ -100,6 +104,35 @@ export function useChat() {
     })
   }, [])
 
+  useEffect(() => {
+    let cancelled = false
+    const version = generation.current
+    const restore = async () => {
+      try {
+        const id = !isMock ? localStorage.getItem('research-scout-thread') : null
+        if (!id || !transport.loadThread) return
+        const thread = await transport.loadThread(id)
+        const restored = await Promise.all(thread.messages.filter((m) => m.role === 'user' && m.runId).slice(-50).map(async (m): Promise<Turn> => {
+          try {
+            const snap = await transport.getRun(m.runId!)
+            return { id: `restored-${m.runId}`, userText: m.content, attachment: m.attachments?.[0], run: runFromSnapshot(snap) }
+          } catch { return { id: `restored-${m.runId}`, userText: m.content, sendError: 'Không tải được lượt phân tích này.' } }
+        }))
+        if (cancelled || generation.current !== version) return
+        threadRef.current = id
+        dispatch({ type: 'restore', turns: restored })
+        for (const turn of restored) if (turn.run?.status === 'running') attach(turn.id, turn.run.runId, turn.run.lastSeq)
+      } catch {
+        if (!cancelled && generation.current === version) {
+          threadRef.current = null
+          try { localStorage.removeItem('research-scout-thread') } catch { /* storage unavailable */ }
+        }
+      } finally { if (!cancelled) setRestoring(false) }
+    }
+    void restore()
+    return () => { cancelled = true }
+  }, [attach])
+
   const send = useCallback(
     async (text: string, options: SendOptions = {}) => {
       const content = text.trim()
@@ -110,7 +143,10 @@ export function useChat() {
         turn: { id: turnId, userText: options.display ?? (content || 'Phân tích file PDF'), attachment: options.attachment ?? options.file?.name },
       })
       try {
-        if (!threadRef.current) threadRef.current = await transport.createThread()
+        if (!threadRef.current) {
+          threadRef.current = await transport.createThread()
+          if (!isMock) try { localStorage.setItem('research-scout-thread', threadRef.current) } catch { /* storage unavailable */ }
+        }
         const snap = await transport.sendMessage(threadRef.current, content, options.file, options.arxivId)
         dispatch({ type: 'run', turnId, run: runFromSnapshot(snap) })
         attach(turnId, snap.runId, snap.seq)
@@ -129,11 +165,22 @@ export function useChat() {
   )
 
   const reset = useCallback(() => {
+    generation.current += 1
+    setRestoring(false)
+    if (!isMock) try { localStorage.removeItem('research-scout-thread') } catch { /* storage unavailable */ }
     closers.current.forEach((close) => close())
     closers.current = []
     threadRef.current = null
     dispatch({ type: 'reset' })
   }, [])
 
-  return { turns, busy, send, reset }
+  const resume = useCallback(async (runId: string) => {
+    if (!transport.resumeRun) return
+    const snapshot = await transport.resumeRun(runId)
+    const turnId = uid()
+    dispatch({ type: 'add', turn: { id: turnId, userText: 'Tiếp tục phân tích', run: runFromSnapshot(snapshot) } })
+    attach(turnId, snapshot.runId, snapshot.seq)
+  }, [attach])
+
+  return { turns, busy, send, reset, resume }
 }

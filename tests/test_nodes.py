@@ -237,6 +237,7 @@ def test_write_notes_two_workers_preserve_order_and_isolate_failure(monkeypatch)
 
 def test_pmrl_cache_hit_skips_llm_call(monkeypatch, tmp_path):
     monkeypatch.setattr(config, "SUMMARY_CACHE_DIR", tmp_path)
+    monkeypatch.setattr(write_notes_module,"get_llm",lambda:object())
     paper = PaperItem(paper_id="p1", title="Cached paper", summary="cached content words here")
 
     calls: list = []

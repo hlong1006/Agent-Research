@@ -12,11 +12,12 @@ from domain.tools import ToolResult
 
 
 class ExecutionError(Exception):
-    def __init__(self, code: str, *, retryable=False, usage_unknown=False):
+    def __init__(self, code: str, *, retryable=False, usage_unknown=False,reported_usage=None):
         super().__init__(code)
         self.code = code
         self.retryable = retryable
         self.usage_unknown = usage_unknown
+        self.reported_usage=reported_usage
 
 
 @dataclass(frozen=True)
@@ -108,10 +109,17 @@ class ExecutionContext:
             raise ExecutionError("BUDGET_EXHAUSTED")
         if self.model is None:
             raise ExecutionError("MODEL_GATEWAY_NOT_CONFIGURED")
+        prepare=getattr(self.model,"prepare",None)
+        if prepare is not None:prepare(request,limit=remaining)
         # Count a dispatched request even when the remote outcome is unknown.
         self.usage = self.usage.plus(Resources(llm_calls=1))
         try:
             response = self.model.generate(request, limit=remaining)
+        except ExecutionError as exc:
+            self.usage_unknown=exc.usage_unknown
+            if exc.reported_usage:
+                self.usage=self.usage.plus(Resources(tokens=exc.reported_usage.tokens,cost_microunits=exc.reported_usage.cost_microunits))
+            raise
         except Exception as exc:
             self.usage_unknown = True
             raise ExecutionError("TIMEOUT", retryable=True, usage_unknown=True) from exc
@@ -159,7 +167,12 @@ def execute(context: ExecutionContext, handler: Handler) -> Artifact:
         # A resumed loop uses a fresh attempt, but total steps remain bounded.
         output = state.get("completed_output")
         while output is None and state["steps"] < task.max_steps:
-            action = LoopAction.model_validate(context.generate({"objective":task.objective, "state":state}))
+            base = handler.build_request(task) if handler.build_request else {}
+            request={"instruction":base.get("instruction","")+" Choose a permitted tool or finish with structured output. Tools: "+", ".join(sorted(handler.allowed_tools)),
+                     "schema":LoopAction.model_json_schema(),
+                     "data":{**base.get("data",{}),"objective":task.objective,"state":state}}
+            request["state"]=state  # compatibility for injected offline gateways
+            action = LoopAction.model_validate(context.generate(request))
             state["steps"] += 1
             if action.action == "finish":
                 output = action.output

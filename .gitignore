@@ -3,3 +3,11 @@ __pycache__/
 .pytest_cache/
 .venv/
 tmp/
+.env
+.env.local
+data/hybrid/
+data/threads/
+frontend/node_modules/
+frontend/dist/
+frontend/*.tsbuildinfo
+reports/*.md

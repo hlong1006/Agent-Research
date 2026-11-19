@@ -1,0 +1,50 @@
+{
+  "date": "2026-11-18",
+  "backend": {
+    "command": "python -m pytest -q",
+    "passed": 328,
+    "warnings": 1,
+    "seconds": 30.08
+  },
+  "frontend_build": {
+    "command": "npm.cmd --prefix frontend run build",
+    "passed": true
+  },
+  "browser": {
+    "command": "PLAYWRIGHT_EXTERNAL_SERVER=1 npm.cmd run test:e2e",
+    "passed": 1,
+    "seconds": 6.7,
+    "assertions_seconds": 5.5,
+    "channel": "msedge",
+    "source": "synthetic fixture server",
+    "earlier_repeat_failure": "A stale fixture store reused verified analysis; the assertion wrongly required a new single_llm task. Fixture server now isolates each startup; test accepts valid code/reuse modes."
+  },
+  "startup": {
+    "default_hybrid": true,
+    "openapi_export": true,
+    "model_requests": 0
+  },
+  "drills": [
+    "SQLite backup/restore/hash verification",
+    "orphan cleanup dry-run and retention",
+    "real subprocess exit86 after extraction commit and startup recovery",
+    "late provider result after cancellation cannot publish",
+    "legacy rollback still serves published report"
+  ],
+  "offline_comparison_runs_per_strategy": 5,
+  "live_scope": "synthetic supplied fixture, preliminary pre-final-batching revision",
+  "release_gate": "NOT_ESTABLISHED",
+  "remaining": [
+    "held-out real-paper gold quality evaluation",
+    "complete interleaved live comparison after timeout",
+    "registered quality margin and profile calibration",
+    "staged rollout/rollback deployment drills",
+    "multi-run API load before raising active-run gate"
+  ],
+  "environment": {
+    "python": "3.14",
+    "os": "Windows",
+    "node": "24"
+  },
+  "remote_ci_run": false
+}

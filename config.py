@@ -28,6 +28,12 @@ class AppConfig:
     DEFAULT_PROVIDER: str = os.getenv("DEFAULT_PROVIDER", "gemini").lower()
     DEFAULT_MODEL: str = os.getenv("DEFAULT_MODEL", "gemini-3.1-flash-lite")
     TEMPERATURE: float = 0.0
+    RESEARCH_ENGINE: str = os.getenv("RESEARCH_ENGINE", "legacy").lower()
+    HYBRID_DIR: Path = Path(os.getenv("HYBRID_DIR") or DATA_DIR / "hybrid")
+    HYBRID_MAX_PAPERS: int = int(os.getenv("HYBRID_MAX_PAPERS", "3"))
+    HYBRID_MAX_TOKENS: int = int(os.getenv("HYBRID_MAX_TOKENS", "100000"))
+    HYBRID_MAX_ACTIVE: int = int(os.getenv("HYBRID_MAX_ACTIVE", "1"))
+    HYBRID_DEADLINE_SEC: int = int(os.getenv("HYBRID_DEADLINE_SEC", "600"))
 
     # API Keys
     GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
@@ -121,6 +127,12 @@ class AppConfig:
 
 
     def __init__(self) -> None:
+        if self.RESEARCH_ENGINE not in {"legacy", "hybrid"}:
+            raise ValueError("RESEARCH_ENGINE must be legacy or hybrid")
+        if self.RESEARCH_ENGINE=="hybrid" and self.DEFAULT_PROVIDER!="gemini":
+            raise ValueError("The hybrid live gateway currently requires DEFAULT_PROVIDER=gemini")
+        if min(self.HYBRID_MAX_PAPERS,self.HYBRID_MAX_TOKENS,self.HYBRID_MAX_ACTIVE,self.HYBRID_DEADLINE_SEC) < 1:
+            raise ValueError("Hybrid limits must be positive")
         # Create directories if they do not exist
         self.PDF_CACHE_DIR.mkdir(parents=True, exist_ok=True)
         self.TEXT_CACHE_DIR.mkdir(parents=True, exist_ok=True)

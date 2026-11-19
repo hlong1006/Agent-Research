@@ -1,0 +1,1509 @@
+{
+  "extraction_version": 2,
+  "paper_id": "arxiv_2206.07682",
+  "title": "Emergent Abilities of Large Language Models",
+  "local_pdf_path": "D:\\Agent-Research\\data\\cache\\pdfs\\arxiv_2206.07682.pdf",
+  "sections": {
+    "abstract": "Scaling up language models has been shown to predictably improve performance and sample efficiency on a wide range of downstream tasks. This paper instead discusses an unpredictable phenomenon that we refer to as emergent abilities of large language models. We consider an ability to be emergent if it is not present in smaller models but is present in larger models. Thus, emergent abilities cannot be predicted simply by extrapolating the performance of smaller models. The existence of such emergence raises the question of whether additional scaling could potentially further expand the range of capabilities of language models.",
+    "methodology": "2 Emergent Abilities Definition\nAs a broad concept, emergence is often used informally and can be reasonably interpreted in many different ways. In this paper, we will consider a focused definition of emergent abilities of large language models:\nAn ability is emergent if it is not present in smaller models but is present in larger models.\nEmergent abilities would not have been directly predicted by extrapolating a scaling law (i.e. consistent performance improvements) from small-scale models. When visualized via a scaling curve (x-axis: model scale, y-axis: performance), emergent abilities show a clear pattern—performance is near-random until a certain critical threshold of scale is reached, after which performance increases to substantially above random. This qualitative change is also known as a phase transition—a dramatic change in overall behavior that would not have been foreseen by examining smaller-scale systems (Huberman & Hogg 1987).\nToday’s language models have been scaled primarily along three factors: amount of computation, number of model parameters, and training dataset size (Kaplan et al. 2020; Hoffmann et al. 2022). In this paper, we will analyze scaling curves by plotting the performance of different models where training compute for each model is measured in FLOPs on the x-axis (Hoffmann et al. 2022). Because language models trained with more compute tend to also have more parameters, we additionally show plots with number of model parameters as the x-axis in Appendix D (see Figure 11 and Figure 12, as well as Figure 4 and Figure 10). Using training FLOPs or model parameters as the x-axis produces curves with similar shapes due to the fact that most dense Transformer language model families have scaled training compute roughly proportionally with model parameters (Kaplan et al. 2020).\nTraining dataset size is also an important factor, but we do not plot capabilities against it because many language model families use a fixed number of training examples for all model sizes (Brown et al. 2020; Rae et al. 2021; Chowdhery et al. 2022). Although we focus on training computation and model size here, there is not a single proxy that adequately captures all aspects of scale. For example, Chinchilla (Hoffmann et al. 2022) has one-fourth as many parameters as Gopher (Rae et al. 2021) but uses similar training compute; and sparse mixture-of-expert models have more parameters per training/inference compute than dense models (Fedus et al. 2021; Du et al. 2021). Overall, it may be wise to view emergence as a function of many correlated variables. For example, later in Figure 4 we will also plot emergence as a function of WikiText103 perplexity (Merity et al. 2016), which happens to closely correlate with training computation for Gopher/ Chinchilla (though this correlation may not hold in the long-run).\nNote that the scale at which an ability is first observed to emerge depends on a number of factors and is not an immutable property of the ability. For instance, emergence may occur with less training compute or fewer model parameters for models trained on higher-quality data. Conversely, emergent abilities also crucially depend on other factors such as not being limited by the amount of data, its quality, or the number of parameters in the model. Today’s language models are likely not trained optimally (Hoffmann et al. 2022), and our understanding of how to best train models will evolve over time. Our goal in this paper is not to characterize or claim that a specific scale is required to observe emergent abilities, but rather, we aim to discuss examples of emergent behavior in prior work.\n3 Few-Shot Prompted Tasks\nFigure 1: Example of an input and output for few-shot prompting.\nWe first discuss emergent abilities in the prompting paradigm, as popularized by GPT-3 (Brown et al. 2020). 2 Though GPT-3 popularized prompting, the task setup has existed since before GPT-3 (Trinh & Le 2018; McCann et al. 2018; Radford et al. 2019; Raffel et al. 2020). In prompting, a pre-trained language model is given a prompt (e.g. a natural language instruction) of a task and completes the response without any further training or gradient updates to its parameters. Brown et al. 2020 proposed few-shot prompting, which includes a few input-output examples in the model’s context (input) as a preamble before asking the model to perform the task for an unseen inference-time example. An example prompt is shown in Figure 1.\nFigure 2: Eight examples of emergence in the few-shot prompting setting. Each point is a separate model. The ability to perform a task via few-shot prompting is emergent when a language model achieves random performance until a certain scale, after which performance significantly increases to well-above random. Note that models that used more training compute also typically have more parameters—hence, we show an analogous figure with number of model parameters instead of training FLOPs as the x-axis in Figure 11. A–D: BIG-Bench 2022, 2-shot. E: Lin et al. 2021 and Rae et al. 2021. F: Patel & Pavlick 2022. G: Hendrycks et al. 2021a, Rae et al. 2021, and Hoffmann et al. 2022. H: Brown et al. 2020, Hoffmann et al. 2022, and Chowdhery et al. 2022 on the WiC benchmark (Pilehvar & Camacho-Collados 2019).\nThe ability to perform a task via few-shot prompting is emergent when a model has random performance until a certain scale, after which performance increases to well-above random. Figure 2 shows eight such emergent abilities spanning five language model families from various work.\nBIG-Bench. Figure 2A–D depicts four emergent few-shot prompted tasks from BIG-Bench, a crowd-sourced suite of over 200 benchmarks for language model evaluation (BIG-Bench 2022). Figure 2A shows an arithmetic benchmark that tests 3-digit addition and subtraction, as well as 2-digit multiplication. GPT-3 and LaMDA (Thoppilan et al. 2022) have close-to-zero performance for several orders of magnitude of training compute, before performance jumps to sharply above random at 2· 10^(22) training FLOPs (13B parameters) for GPT-3, and 10^(23) training FLOPs (68B parameters) for LaMDA. Similar emergent behavior also occurs at around the same model scale for other tasks, such as transliterating from the International Phonetic Alphabet (Figure 2B), recovering a word from its scrambled letters (Figure 2C), and Persian question-answering (Figure 2D). Even more emergent abilities from BIG-Bench are given in Appendix E.\nTruthfulQA. Figure 2E shows few-shot prompted performance on the TruthfulQA benchmark, which measures the ability to answer questions truthfully (Lin et al. 2021). This benchmark is adversarially curated against GPT-3 models, which do not perform above random, even when scaled to the largest model size. Small Gopher models also do not perform above random until scaled up to the largest model of 5· 10^(23) training FLOPs (280B parameters), for which performance jumps to more than 20% above random (Rae et al. 2021).\nGrounded conceptual mappings. Figure 2F shows the task of grounded conceptual mappings, where language models must learn to map a conceptual domain, such as a cardinal direction, represented in a textual grid world (Patel & Pavlick 2022). Again, performance only jumps to above random using the largest GPT-3 model.\nMulti-task language understanding. Figure 2G shows the Massive Multi-task Language Understanding (MMLU) benchmark, which aggregates 57 tests covering a range of topics including math, history, law, and more (Hendrycks et al. 2021a). For GPT-3, Gopher, and Chinchilla, models of ~10^(22) training FLOPs (~10B parameters) or smaller do not perform better than guessing on average over all the topics, scaling up to 3–5 · 10^(23) training FLOPs (70B–280B parameters) enables performance to substantially surpass random. This result is striking because it could imply that the ability to solve knowledge-based questions spanning a large collection of topics might require sca",
+    "setup": "Appendix C All Model Details\nTable 2 below summarizes the parameter count, number of training tokens, and the training FLOPs for the models highlighted in our work. The models span from the smallest LaMDA model with 2.1M parameters to the largest PaLM model with 540B parameters and 2.5E+24 training FLOPs—roughly 8x the computational budget of GPT-3.\n[Table 2 Parameters, training examples, and training FLOPs of large language models.]\nModel | Parameters | Train tokens | Train FLOPs\nGPT-3 | 125M | 300B | 2.25E+20\n| 350M | 300B | 6.41E+20\n| 760M | 300B | 1.37E+21\n| 1.3B | 300B | 2.38E+21\n| 2.7B | 300B | 4.77E+21\n| 6.7B | 300B | 1.20E+22\n| 13B | 300B | 2.31E+22\n| 175B | 300B | 3.14E+23\nLaMDA | 2.1M | 262B | 3.30E+18\n| 17M | 313B | 3.16E+19\n| 57M | 262B | 8.90E+19\n| 134M | 170B | 1.37E+20\n| 262M | 264B | 4.16E+20\n| 453M | 150B | 4.08E+20\n| 1.1B | 142B | 9.11E+20\n| 2.1B | 137B | 1.72E+21\n| 3.6B | 136B | 2.96E+21\n| 8.6B | 132B | 6.78E+21\n| 29B | 132B | 2.30E+22\n| 69B | 292B | 1.20E+23\n| 137B | 674B | 5.54E+23\nGopher | 417M | 300B | 7.51E+20\n| 1.4B | 300B | 2.52E+21\n| 7.1B | 300B | 1.28E+22\n| 280B | 325B | 5.46E+23\nChinchilla | 417M | 314B | 7.86E+20\n| 1.4B | 314B | 2.63E+21\n| 7.1B | [sic] 199B | 8.47E+21\n| 70B | 1.34T | 5.63E+23\nPaLM | 8B | 780B | 3.74E+22\n| 62B | 780B | 2.90E+23\n| 540B | 780B | 2.53E+24\nAnthropic LM | 800M | 850B | 4.08E+21\n| 3B | 850B | 1.53E+22\n| 12B | 850B | 6.12E+22\n| 52B | 850B | 2.65E+22",
+    "experiments": "2.5E+24 540B PaLM Chowdhery et al. (2022) r Many BIG-Bench tasks (see Appendix E) Many Many Many BIG-Bench (2022) Augmented prompting abilities r Instruction following (ﬁnetuning) 1.3E+23 68B FLAN Wei et al. (2022a) r Scratchpad: 8-digit addition (ﬁnetuning) 8.9E+19 40M LaMDA Nye et al. (2021) r Using open-book knowledge for fact checking 1.3E+22 7.1B Gopher Rae et al. (2021) r Chain-of-thought: Math word problems 1.3E+23 68B LaMDA Wei et al. (2022b) r Chain-of-thought: StrategyQA 2.9E+23 62B PaLM Chowdhery et al. (2022) r Diﬀerentiable search index 3.3E+22 11B T5 Tay et al. (2022b) r Self-consistency decoding 1.3E+23 68B LaMDA Wang et al. (2022b) r Leveraging explanations in prompting 5.0E+23 280B Gopher Lampinen et al. (2022) r Least-to-most prompting 3.1E+23 175B GPT-3 Zhou et al. (2022) r Zero-shot chain-of-thought reasoning 3.1E+23 175B GPT-3 Kojima et al. (2022) r Calibration via P(True) 2.6E+23 52B Anthropic Kadavath et al. (2022) r Multilingual chain-of-thought reasoning 2.9E+23 62B PaLM Shi et al. (2022) r Ask me anything prompting 1.4E+22 6B EleutherAI Arora et al. (2022)",
+    "limitations": "5 Discussion\nWe have seen that a range of abilities—in the few-shot prompting setup or otherwise—have thus far only been observed when evaluated on a sufficiently large language model. Hence, their emergence cannot be predicted by simply extrapolating performance on smaller-scale models. Emergent few-shot prompted tasks are also unpredictable in the sense that these tasks are not explicitly included in pre-training, and we likely do not know the full scope of few-shot prompted tasks that language models can perform. This raises the question of whether further scaling could potentially endow even-larger language models with new emergent abilities. Tasks that language models cannot currently do are prime candidates for future emergence; for instance, there are dozens of tasks in BIG-Bench for which even the largest GPT-3 and PaLM models do not achieve above-random performance (see Section E.4).\nThe ability for scale to unpredictably enable new techniques is not just theoretical. Consider the Word in Context (WiC) benchmark (Pilehvar & Camacho-Collados 2019) shown in Figure 2H, as a historical example. Here, scaling GPT-3 to around 3· 10^(23) training FLOPs (175B parameters) failed to unlock above-random one-shot prompting performance. 3 GPT-3 does achieve slightly above-random performance on the dev set with few-shot instead of one-shot prompting (~55%), but this above-random performance did not appear to be a result of scale and did not hold on the test set server. Regarding this negative result, Brown et al. 2020 cited the model architecture of GPT-3 or the use of an autoregressive language modeling objective (rather than using a denoising training objective) as potential reasons, and suggested training a model of comparable size with bidirectional architecture as a remedy. However, later work found that further scaling a decoder-only language model was actually enough to enable above-random performance on this task. As is shown in Figure 2H, scaling PaLM (Chowdhery et al. 2022) from 3· 10^(23) training FLOPs (62B parameters) to 3· 10^(24) training FLOPs (540B parameters) led to a significant jump in performance, without the significant architectural changes suggested by Brown et al. 2020.\n5.1 Potential explanations of emergence\nAlthough there are dozens of examples of emergent abilities, there are currently few compelling explanations for why such abilities emerge in the way they do. For certain tasks, there may be natural intuitions for why emergence requires a model larger than a particular threshold scale. For instance, if a multi-step reasoning task requires l steps of sequential computation, this might require a model with a depth of at least O(l) layers. It is also reasonable to assume that more parameters and more training enable better memorization that could be helpful for tasks requiring world knowledge. 4 Though note that encoding world knowledge in parameters is just one approach; there are others (Guu et al. 2020; Borgeaud et al. 20"
+  },
+  "extracted_text": "=== ABSTRACT ===\nScaling up language models has been shown to predictably improve performance and sample efficiency on a wide range of downstream tasks. This paper instead discusses an unpredictable phenomenon that we refer to as emergent abilities of large language models. We consider an ability to be emergent if it is not present in smaller models but is present in larger models. Thus, emergent abilities cannot be predicted simply by extrapolating the performance of smaller models. The existence of such emergence raises the question of whether additional scaling could potentially further expand the range of capabilities of language models.\n\n=== METHODOLOGY ===\n2 Emergent Abilities Definition\nAs a broad concept, emergence is often used informally and can be reasonably interpreted in many different ways. In this paper, we will consider a focused definition of emergent abilities of large language models:\nAn ability is emergent if it is not present in smaller models but is present in larger models.\nEmergent abilities would not have been directly predicted by extrapolating a scaling law (i.e. consistent performance improvements) from small-scale models. When visualized via a scaling curve (x-axis: model scale, y-axis: performance), emergent abilities show a clear pattern—performance is near-random until a certain critical threshold of scale is reached, after which performance increases to substantially above random. This qualitative change is also known as a phase transition—a dramatic change in overall behavior that would not have been foreseen by examining smaller-scale systems (Huberman & Hogg 1987).\nToday’s language models have been scaled primarily along three factors: amount of computation, number of model parameters, and training dataset size (Kaplan et al. 2020; Hoffmann et al. 2022). In this paper, we will analyze scaling curves by plotting the performance of different models where training compute for each model is measured in FLOPs on the x-axis (Hoffmann et al. 2022). Because language models trained with more compute tend to also have more parameters, we additionally show plots with number of model parameters as the x-axis in Appendix D (see Figure 11 and Figure 12, as well as Figure 4 and Figure 10). Using training FLOPs or model parameters as the x-axis produces curves with similar shapes due to the fact that most dense Transformer language model families have scaled training compute roughly proportionally with model parameters (Kaplan et al. 2020).\nTraining dataset size is also an important factor, but we do not plot capabilities against it because many language model families use a fixed number of training examples for all model sizes (Brown et al. 2020; Rae et al. 2021; Chowdhery et al. 2022). Although we focus on training computation and model size here, there is not a single proxy that adequately captures all aspects of scale. For example, Chinchilla (Hoffmann et al. 2022) has one-fourth as many parameters as Gopher (Rae et al. 2021) but uses similar training compute; and sparse mixture-of-expert models have more parameters per training/inference compute than dense models (Fedus et al. 2021; Du et al. 2021). Overall, it may be wise to view emergence as a function of many correlated variables. For example, later in Figure 4 we will also plot emergence as a function of WikiText103 perplexity (Merity et al. 2016), which happens to closely correlate with training computation for Gopher/ Chinchilla (though this correlation may not hold in the long-run).\nNote that the scale at which an ability is first observed to emerge depends on a number of factors and is not an immutable property of the ability. For instance, emergence may occur with less training compute or fewer model parameters for models trained on higher-quality data. Conversely, emergent abilities also crucially depend on other factors such as not being limited by the amount of data, its quality, or the number of parameters in the model. Today’s language models are likely not trained optimally (Hoffmann et al. 2022), and our understanding of how to best train models will evolve over time. Our goal in this paper is not to characterize or claim that a specific scale is required to observe emergent abilities, but rather, we aim to discuss examples of emergent behavior in prior work.\n3 Few-Shot Prompted Tasks\nFigure 1: Example of an input and output for few-shot prompting.\nWe first discuss emergent abilities in the prompting paradigm, as popularized by GPT-3 (Brown et al. 2020). 2 Though GPT-3 popularized prompting, the task setup has existed since before GPT-3 (Trinh & Le 2018; McCann et al. 2018; Radford et al. 2019; Raffel et al. 2020). In prompting, a pre-trained language model is given a prompt (e.g. a natural language instruction) of a task and completes the response without any further training or gradient updates to its parameters. Brown et al. 2020 proposed few-shot prompting, which includes a few input-output examples in the model’s context (input) as a preamble before asking the model to perform the task for an unseen inference-time example. An example prompt is shown in Figure 1.\nFigure 2: Eight examples of emergence in the few-shot prompting setting. Each point is a separate model. The ability to perform a task via few-shot prompting is emergent when a language model achieves random performance until a certain scale, after which performance significantly increases to well-above random. Note that models that used more training compute also typically have more parameters—hence, we show an analogous figure with number of model parameters instead of training FLOPs as the x-axis in Figure 11. A–D: BIG-Bench 2022, 2-shot. E: Lin et al. 2021 and Rae et al. 2021. F: Patel & Pavlick 2022. G: Hendrycks et al. 2021a, Rae et al. 2021, and Hoffmann et al. 2022. H: Brown et al. 2020, Hoffmann et al. 2022, and Chowdhery et al. 2022 on the WiC benchmark (Pilehvar & Camacho-Collados 2019).\nThe ability to perform a task via few-shot prompting is emergent when a model has random performance until a certain scale, after which performance increases to well-above random. Figure 2 shows eight such emergent abilities spanning five language model families from various work.\nBIG-Bench. Figure 2A–D depicts four emergent few-shot prompted tasks from BIG-Bench, a crowd-sourced suite of over 200 benchmarks for language model evaluation (BIG-Bench 2022). Figure 2A shows an arithmetic benchmark that tests 3-digit addition and subtraction, as well as 2-digit multiplication. GPT-3 and LaMDA (Thoppilan et al. 2022) have close-to-zero performance for several orders of magnitude of training compute, before performance jumps to sharply above random at 2· 10^(22) training FLOPs (13B parameters) for GPT-3, and 10^(23) training FLOPs (68B parameters) for LaMDA. Similar emergent behavior also occurs at around the same model scale for other tasks, such as transliterating from the International Phonetic Alphabet (Figure 2B), recovering a word from its scrambled letters (Figure 2C), and Persian question-answering (Figure 2D). Even more emergent abilities from BIG-Bench are given in Appendix E.\nTruthfulQA. Figure 2E shows few-shot prompted performance on the TruthfulQA benchmark, which measures the ability to answer questions truthfully (Lin et al. 2021). This benchmark is adversarially curated against GPT-3 models, which do not perform above random, even when scaled to the largest model size. Small Gopher models also do not perform above random until scaled up to the largest model of 5· 10^(23) training FLOPs (280B parameters), for which performance jumps to more than 20% above random (Rae et al. 2021).\nGrounded conceptual mappings. Figure 2F shows the task of grounded conceptual mappings, where language models must learn to map a conceptual domain, such as a cardinal direction, represented in a textual grid world (Patel & Pavlick 2022). Again, performance only jumps to above random using the largest GPT-3 model.\nMulti-task language understanding. Figure 2G shows the Massive Multi-task Language Understanding (MMLU) benchmark, which aggregates 57 tests covering a range of topics including math, history, law, and more (Hendrycks et al. 2021a). For GPT-3, Gopher, and Chinchilla, models of ~10^(22) training FLOPs (~10B parameters) or smaller do not perform better than guessing on average over all the topics, scaling up to 3–5 · 10^(23) training FLOPs (70B–280B parameters) enables performance to substantially surpass random. This result is striking because it could imply that the ability to solve knowledge-based questions spanning a large collection of topics might require sca\n\n=== SETUP ===\nAppendix C All Model Details\nTable 2 below summarizes the parameter count, number of training tokens, and the training FLOPs for the models highlighted in our work. The models span from the smallest LaMDA model with 2.1M parameters to the largest PaLM model with 540B parameters and 2.5E+24 training FLOPs—roughly 8x the computational budget of GPT-3.\n[Table 2 Parameters, training examples, and training FLOPs of large language models.]\nModel | Parameters | Train tokens | Train FLOPs\nGPT-3 | 125M | 300B | 2.25E+20\n| 350M | 300B | 6.41E+20\n| 760M | 300B | 1.37E+21\n| 1.3B | 300B | 2.38E+21\n| 2.7B | 300B | 4.77E+21\n| 6.7B | 300B | 1.20E+22\n| 13B | 300B | 2.31E+22\n| 175B | 300B | 3.14E+23\nLaMDA | 2.1M | 262B | 3.30E+18\n| 17M | 313B | 3.16E+19\n| 57M | 262B | 8.90E+19\n| 134M | 170B | 1.37E+20\n| 262M | 264B | 4.16E+20\n| 453M | 150B | 4.08E+20\n| 1.1B | 142B | 9.11E+20\n| 2.1B | 137B | 1.72E+21\n| 3.6B | 136B | 2.96E+21\n| 8.6B | 132B | 6.78E+21\n| 29B | 132B | 2.30E+22\n| 69B | 292B | 1.20E+23\n| 137B | 674B | 5.54E+23\nGopher | 417M | 300B | 7.51E+20\n| 1.4B | 300B | 2.52E+21\n| 7.1B | 300B | 1.28E+22\n| 280B | 325B | 5.46E+23\nChinchilla | 417M | 314B | 7.86E+20\n| 1.4B | 314B | 2.63E+21\n| 7.1B | [sic] 199B | 8.47E+21\n| 70B | 1.34T | 5.63E+23\nPaLM | 8B | 780B | 3.74E+22\n| 62B | 780B | 2.90E+23\n| 540B | 780B | 2.53E+24\nAnthropic LM | 800M | 850B | 4.08E+21\n| 3B | 850B | 1.53E+22\n| 12B | 850B | 6.12E+22\n| 52B | 850B | 2.65E+22\n\n=== EXPERIMENTS ===\n2.5E+24 540B PaLM Chowdhery et al. (2022) r Many BIG-Bench tasks (see Appendix E) Many Many Many BIG-Bench (2022) Augmented prompting abilities r Instruction following (ﬁnetuning) 1.3E+23 68B FLAN Wei et al. (2022a) r Scratchpad: 8-digit addition (ﬁnetuning) 8.9E+19 40M LaMDA Nye et al. (2021) r Using open-book knowledge for fact checking 1.3E+22 7.1B Gopher Rae et al. (2021) r Chain-of-thought: Math word problems 1.3E+23 68B LaMDA Wei et al. (2022b) r Chain-of-thought: StrategyQA 2.9E+23 62B PaLM Chowdhery et al. (2022) r Diﬀerentiable search index 3.3E+22 11B T5 Tay et al. (2022b) r Self-consistency decoding 1.3E+23 68B LaMDA Wang et al. (2022b) r Leveraging explanations in prompting 5.0E+23 280B Gopher Lampinen et al. (2022) r Least-to-most prompting 3.1E+23 175B GPT-3 Zhou et al. (2022) r Zero-shot chain-of-thought reasoning 3.1E+23 175B GPT-3 Kojima et al. (2022) r Calibration via P(True) 2.6E+23 52B Anthropic Kadavath et al. (2022) r Multilingual chain-of-thought reasoning 2.9E+23 62B PaLM Shi et al. (2022) r Ask me anything prompting 1.4E+22 6B EleutherAI Arora et al. (2022)\n\n=== LIMITATIONS ===\n5 Discussion\nWe have seen that a range of abilities—in the few-shot prompting setup or otherwise—have thus far only been observed when evaluated on a sufficiently large language model. Hence, their emergence cannot be predicted by simply extrapolating performance on smaller-scale models. Emergent few-shot prompted tasks are also unpredictable in the sense that these tasks are not explicitly included in pre-training, and we likely do not know the full scope of few-shot prompted tasks that language models can perform. This raises the question of whether further scaling could potentially endow even-larger language models with new emergent abilities. Tasks that language models cannot currently do are prime candidates for future emergence; for instance, there are dozens of tasks in BIG-Bench for which even the largest GPT-3 and PaLM models do not achieve above-random performance (see Section E.4).\nThe ability for scale to unpredictably enable new techniques is not just theoretical. Consider the Word in Context (WiC) benchmark (Pilehvar & Camacho-Collados 2019) shown in Figure 2H, as a historical example. Here, scaling GPT-3 to around 3· 10^(23) training FLOPs (175B parameters) failed to unlock above-random one-shot prompting performance. 3 GPT-3 does achieve slightly above-random performance on the dev set with few-shot instead of one-shot prompting (~55%), but this above-random performance did not appear to be a result of scale and did not hold on the test set server. Regarding this negative result, Brown et al. 2020 cited the model architecture of GPT-3 or the use of an autoregressive language modeling objective (rather than using a denoising training objective) as potential reasons, and suggested training a model of comparable size with bidirectional architecture as a remedy. However, later work found that further scaling a decoder-only language model was actually enough to enable above-random performance on this task. As is shown in Figure 2H, scaling PaLM (Chowdhery et al. 2022) from 3· 10^(23) training FLOPs (62B parameters) to 3· 10^(24) training FLOPs (540B parameters) led to a significant jump in performance, without the significant architectural changes suggested by Brown et al. 2020.\n5.1 Potential explanations of emergence\nAlthough there are dozens of examples of emergent abilities, there are currently few compelling explanations for why such abilities emerge in the way they do. For certain tasks, there may be natural intuitions for why emergence requires a model larger than a particular threshold scale. For instance, if a multi-step reasoning task requires l steps of sequential computation, this might require a model with a depth of at least O(l) layers. It is also reasonable to assume that more parameters and more training enable better memorization that could be helpful for tasks requiring world knowledge. 4 Though note that encoding world knowledge in parameters is just one approach; there are others (Guu et al. 2020; Borgeaud et al. 20\n\nPublished in Transactions on Machine Learning Research (08/2022)\n\nEmergent Abilities of Large Language Models\n\nJason Wei 1\njasonwei@google.com\nYi Tay 1\nyitay@google.com\nRishi Bommasani 2\nnlprishi@stanford.edu\nColin Raﬀel 3\ncraﬀel@gmail.com\nBarret Zoph 1\nbarretzoph@google.com\nSebastian Borgeaud 4\nsborgeaud@deepmind.com\nDani Yogatama 4\ndyogatama@deepmind.com\nMaarten Bosma 1\nbosma@google.com\nDenny Zhou 1\ndennyzhou@google.com\nDonald Metzler 1\nmetzler@google.com\nEd H. Chi 1\nedchi@google.com\nTatsunori Hashimoto 2\nthashim@stanford.edu\nOriol Vinyals 4\nvinyals@deepmind.com\nPercy Liang 2\npliang@stanford.edu\nJeﬀDean 1\njeﬀ@google.com\nWilliam Fedus 1\nliamfedus@google.com\n\narXiv:2206.07682v2  [cs.CL]  26 Oct 2022\n\n1Google Research\n2Stanford Unive",
+  "source_quality": {
+    "heading": "heading",
+    "parserStatus": "success",
+    "source": "mixed",
+    "sourceFormat": "mixed",
+    "coverage": "complete",
+    "coverageStatus": "complete",
+    "missingSections": [],
+    "codeStatus": "not_found",
+    "codeUrls": [],
+    "htmlStatus": "ok",
+    "htmlSource": "ar5iv",
+    "htmlAttempts": [
+      {
+        "source": "ar5iv",
+        "status": "ok"
+      }
+    ],
+    "pdfFilledSections": [
+      "experiments"
+    ]
+  },
+  "tables": [
+    {
+      "caption": "List of emergent abilities of large language models and the scale (both training FLOPs and number of model parameters) at which the abilities emerge.",
+      "label": "Table 1",
+      "rows": [
+        [
+          "",
+          "Emergent scale",
+          "Emergent scale",
+          "",
+          ""
+        ],
+        [
+          "",
+          "Train. FLOPs",
+          "Params.",
+          "Model",
+          "Reference"
+        ],
+        [
+          "Few-shot prompting abilities",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "Addition/subtraction (3 digit)",
+          "2.3E+22",
+          "13B",
+          "GPT-3",
+          "Brown et al. 2020"
+        ],
+        [
+          "Addition/subtraction (4-5 digit)",
+          "3.1E+23",
+          "175B",
+          "",
+          ""
+        ],
+        [
+          "MMLU Benchmark (57 topic avg.)",
+          "3.1E+23",
+          "175B",
+          "GPT-3",
+          "Hendrycks et al. 2021a"
+        ],
+        [
+          "Toxicity classification (CivilComments)",
+          "1.3E+22",
+          "7.1B",
+          "Gopher",
+          "Rae et al. 2021"
+        ],
+        [
+          "Truthfulness (Truthful QA)",
+          "5.0E+23",
+          "280B",
+          "",
+          ""
+        ],
+        [
+          "MMLU Benchmark (26 topics)",
+          "5.0E+23",
+          "280B",
+          "",
+          ""
+        ],
+        [
+          "Grounded conceptual mappings",
+          "3.1E+23",
+          "175B",
+          "GPT-3",
+          "Patel & Pavlick 2022"
+        ],
+        [
+          "MMLU Benchmark (30 topics)",
+          "5.0E+23",
+          "70B",
+          "Chinchilla",
+          "Hoffmann et al. 2022"
+        ],
+        [
+          "Word in Context (WiC) benchmark",
+          "2.5E+24",
+          "540B",
+          "PaLM",
+          "Chowdhery et al. 2022"
+        ],
+        [
+          "Many BIG-Bench tasks (see Appendix E)",
+          "Many",
+          "Many",
+          "Many",
+          "BIG-Bench 2022"
+        ],
+        [
+          "Augmented prompting abilities",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "Instruction following (finetuning)",
+          "1.3E+23",
+          "68B",
+          "FLAN",
+          "Wei et al. 2022a"
+        ],
+        [
+          "Scratchpad: 8-digit addition (finetuning)",
+          "8.9E+19",
+          "40M",
+          "LaMDA",
+          "Nye et al. 2021"
+        ],
+        [
+          "Using open-book knowledge for fact checking",
+          "1.3E+22",
+          "7.1B",
+          "Gopher",
+          "Rae et al. 2021"
+        ],
+        [
+          "Chain-of-thought: Math word problems",
+          "1.3E+23",
+          "68B",
+          "LaMDA",
+          "Wei et al. 2022b"
+        ],
+        [
+          "Chain-of-thought: StrategyQA",
+          "2.9E+23",
+          "62B",
+          "PaLM",
+          "Chowdhery et al. 2022"
+        ],
+        [
+          "Differentiable search index",
+          "3.3E+22",
+          "11B",
+          "T5",
+          "Tay et al. 2022b"
+        ],
+        [
+          "Self-consistency decoding",
+          "1.3E+23",
+          "68B",
+          "LaMDA",
+          "Wang et al. 2022b"
+        ],
+        [
+          "Leveraging explanations in prompting",
+          "5.0E+23",
+          "280B",
+          "Gopher",
+          "Lampinen et al. 2022"
+        ],
+        [
+          "Least-to-most prompting",
+          "3.1E+23",
+          "175B",
+          "GPT-3",
+          "Zhou et al. 2022"
+        ],
+        [
+          "Zero-shot chain-of-thought reasoning",
+          "3.1E+23",
+          "175B",
+          "GPT-3",
+          "Kojima et al. 2022"
+        ],
+        [
+          "Calibration via P(True)",
+          "2.6E+23",
+          "52B",
+          "Anthropic",
+          "Kadavath et al. 2022"
+        ],
+        [
+          "Multilingual chain-of-thought reasoning",
+          "2.9E+23",
+          "62B",
+          "PaLM",
+          "Shi et al. 2022"
+        ],
+        [
+          "Ask me anything prompting",
+          "1.4E+22",
+          "6B",
+          "EleutherAI",
+          "Arora et al. 2022"
+        ]
+      ],
+      "section": "4 Augmented Prompting Strategies"
+    },
+    {
+      "caption": "Parameters, training examples, and training FLOPs of large language models.",
+      "label": "Table 2",
+      "rows": [
+        [
+          "Model",
+          "Parameters",
+          "Train tokens",
+          "Train FLOPs"
+        ],
+        [
+          "GPT-3",
+          "125M",
+          "300B",
+          "2.25E+20"
+        ],
+        [
+          "",
+          "350M",
+          "300B",
+          "6.41E+20"
+        ],
+        [
+          "",
+          "760M",
+          "300B",
+          "1.37E+21"
+        ],
+        [
+          "",
+          "1.3B",
+          "300B",
+          "2.38E+21"
+        ],
+        [
+          "",
+          "2.7B",
+          "300B",
+          "4.77E+21"
+        ],
+        [
+          "",
+          "6.7B",
+          "300B",
+          "1.20E+22"
+        ],
+        [
+          "",
+          "13B",
+          "300B",
+          "2.31E+22"
+        ],
+        [
+          "",
+          "175B",
+          "300B",
+          "3.14E+23"
+        ],
+        [
+          "LaMDA",
+          "2.1M",
+          "262B",
+          "3.30E+18"
+        ],
+        [
+          "",
+          "17M",
+          "313B",
+          "3.16E+19"
+        ],
+        [
+          "",
+          "57M",
+          "262B",
+          "8.90E+19"
+        ],
+        [
+          "",
+          "134M",
+          "170B",
+          "1.37E+20"
+        ],
+        [
+          "",
+          "262M",
+          "264B",
+          "4.16E+20"
+        ],
+        [
+          "",
+          "453M",
+          "150B",
+          "4.08E+20"
+        ],
+        [
+          "",
+          "1.1B",
+          "142B",
+          "9.11E+20"
+        ],
+        [
+          "",
+          "2.1B",
+          "137B",
+          "1.72E+21"
+        ],
+        [
+          "",
+          "3.6B",
+          "136B",
+          "2.96E+21"
+        ],
+        [
+          "",
+          "8.6B",
+          "132B",
+          "6.78E+21"
+        ],
+        [
+          "",
+          "29B",
+          "132B",
+          "2.30E+22"
+        ],
+        [
+          "",
+          "69B",
+          "292B",
+          "1.20E+23"
+        ],
+        [
+          "",
+          "137B",
+          "674B",
+          "5.54E+23"
+        ],
+        [
+          "Gopher",
+          "417M",
+          "300B",
+          "7.51E+20"
+        ],
+        [
+          "",
+          "1.4B",
+          "300B",
+          "2.52E+21"
+        ],
+        [
+          "",
+          "7.1B",
+          "300B",
+          "1.28E+22"
+        ],
+        [
+          "",
+          "280B",
+          "325B",
+          "5.46E+23"
+        ],
+        [
+          "Chinchilla",
+          "417M",
+          "314B",
+          "7.86E+20"
+        ],
+        [
+          "",
+          "1.4B",
+          "314B",
+          "2.63E+21"
+        ],
+        [
+          "",
+          "7.1B",
+          "[sic] 199B",
+          "8.47E+21"
+        ],
+        [
+          "",
+          "70B",
+          "1.34T",
+          "5.63E+23"
+        ],
+        [
+          "PaLM",
+          "8B",
+          "780B",
+          "3.74E+22"
+        ],
+        [
+          "",
+          "62B",
+          "780B",
+          "2.90E+23"
+        ],
+        [
+          "",
+          "540B",
+          "780B",
+          "2.53E+24"
+        ],
+        [
+          "Anthropic LM",
+          "800M",
+          "850B",
+          "4.08E+21"
+        ],
+        [
+          "",
+          "3B",
+          "850B",
+          "1.53E+22"
+        ],
+        [
+          "",
+          "12B",
+          "850B",
+          "6.12E+22"
+        ],
+        [
+          "",
+          "52B",
+          "850B",
+          "2.65E+22"
+        ]
+      ],
+      "section": "Appendix C All Model Details"
+    }
+  ],
+  "references": [
+    {
+      "index": 1,
+      "text": "Omri Abend, Tom Kwiatkowski, Nathaniel J Smith, Sharon Goldwater, and Mark Steedman. Bootstrapping language acquisition. Cognition, 164:116–143, 2017. URL https://homepages.inf.ed.ac.uk/sgwater/papers/cognition17-bootstrapping.pdf.",
+      "title": "Bootstrapping language acquisition",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://homepages.inf.ed.ac.uk/sgwater/papers/cognition17-bootstrapping.pdf"
+      ]
+    },
+    {
+      "index": 2,
+      "text": "Michael Ahn, Anthony Brohan, Noah Brown, Yevgen Chebotar, Omar Cortes, Byron David, Chelsea Finn, Keerthana Gopalakrishnan, Karol Hausman, Alex Herzog, et al. Do as I can, not as I say: Grounding language in robotic affordances. arXiv preprint arXiv:2204.01691, 2022. URL https://arxiv.org/abs/2204.01691.",
+      "title": "Do as I can, not as I say: Grounding language in robotic affordances",
+      "arxiv_id": "2204.01691",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2204.01691"
+      ]
+    },
+    {
+      "index": 3,
+      "text": "Jean-Baptiste Alayrac, Jeff Donahue, Pauline Luc, Antoine Miech, Iain Barr, Yana Hasson, Karel Lenc, Arthur Mensch, Katie Millican, Malcolm Reynolds, et al. Flamingo: A visual language model for few-shot learning. NeurIPS, 2022. URL https://arxiv.org/abs/2204.14198.",
+      "title": "Flamingo: A visual language model for few-shot learning",
+      "arxiv_id": "2204.14198",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2204.14198"
+      ]
+    },
+    {
+      "index": 4,
+      "text": "Philip W. Anderson. More is different: Broken symmetry and the nature of the hierarchical structure of science. Science, 177(4047):393–396, 1972. URL http://www.lanais.famaf.unc.edu.ar/cursos/em/Anderson-MoreDifferent-1972.pdf.",
+      "title": "More is different: Broken symmetry and the nature of the hierarchical structure of science",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "http://www.lanais.famaf.unc.edu.ar/cursos/em/Anderson-MoreDifferent-1972.pdf"
+      ]
+    },
+    {
+      "index": 5,
+      "text": "Simran Arora, Avanika Narayan, Mayee F Chen, Laurel J Orr, Neel Guha, Kush Bhatia, Ines Chami, Frederic Sala, and Christopher Ré. Ask me anything: A simple strategy for prompting language models. arXiv preprint arXiv:2210.02441, 2022. URL https://arxiv.org/abs/2210.02441.",
+      "title": "Ask me anything: A simple strategy for prompting language models",
+      "arxiv_id": "2210.02441",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2210.02441"
+      ]
+    },
+    {
+      "index": 6,
+      "text": "Mikel Artetxe, Shruti Bhosale, Naman Goyal, Todor Mihaylov, Myle Ott, Sam Shleifer, Xi Victoria Lin, Jingfei Du, Srinivasan Iyer, Ramakanth Pasunuru, et al. Efficient large scale language modeling with mixtures of experts. arXiv preprint arXiv:2112.10684, 2021. URL https://arxiv.org/abs/2112.10684.",
+      "title": "Efficient large scale language modeling with mixtures of experts",
+      "arxiv_id": "2112.10684",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2112.10684"
+      ]
+    },
+    {
+      "index": 7,
+      "text": "Amanda Askell, Yuntao Bai, Anna Chen, Dawn Drain, Deep Ganguli, Tom Henighan, Andy Jones, Nicholas Joseph, Ben Mann, Nova DasSarma, et al. A general language assistant as a laboratory for alignment. arXiv preprint arXiv:2112.00861, 2021. URL https://arxiv.org/abs/2112.00861.",
+      "title": "A general language assistant as a laboratory for alignment",
+      "arxiv_id": "2112.00861",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2112.00861"
+      ]
+    },
+    {
+      "index": 8,
+      "text": "Fabrice Bellard. gpt2tc: Text completion and compression using GPT-2, 2021. URL https://bellard.org/libnc/gpt2tc.html. Accessed Apr. 26, 2022.",
+      "title": "gpt2tc: Text completion and compression using GPT-2",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://bellard.org/libnc/gpt2tc.html"
+      ]
+    },
+    {
+      "index": 9,
+      "text": "Emily M. Bender, Timnit Gebru, Angelina McMillan-Major, and Shmargaret Shmitchell. On the dangers of stochastic parrots: Can language models be too big? Proceedings of the 2021 ACM Conference on Fairness, Accountability, and Transparency, 2021. URL https://dl.acm.org/doi/pdf/10.1145/3442188.3445922.",
+      "title": "On the dangers of stochastic parrots: Can language models be too big?",
+      "arxiv_id": null,
+      "doi": "10.1145/3442188.3445922",
+      "urls": [
+        "https://dl.acm.org/doi/pdf/10.1145/3442188.3445922"
+      ]
+    },
+    {
+      "index": 10,
+      "text": "BIG-Bench. Beyond the imitation game: Measuring and extrapolating the capabilities of language models. arXiv preprint arXiv:2206.04615, 2022. URL https://arxiv.org/abs/2206.04615.",
+      "title": "Beyond the imitation game: Measuring and extrapolating the capabilities of language models",
+      "arxiv_id": "2206.04615",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2206.04615"
+      ]
+    },
+    {
+      "index": 11,
+      "text": "Rishi Bommasani, Drew A. Hudson, Ehsan Adeli, Russ Altman, Simran Arora, Sydney von Arx, Michael S. Bernstein, Jeannette Bohg, Antoine Bosselut, Emma Brunskill, et al. On the opportunities and risks of foundation models. arXiv preprint arXiv:2108.07258, 2021. URL https://arxiv.org/abs/2108.07258.",
+      "title": "On the opportunities and risks of foundation models",
+      "arxiv_id": "2108.07258",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2108.07258"
+      ]
+    },
+    {
+      "index": 12,
+      "text": "Sebastian Borgeaud, Arthur Mensch, Jordan Hoffmann, Trevor Cai, Eliza Rutherford, Katie Millican, George van den Driessche, Jean-Baptiste Lespiau, Bogdan Damoc, Aidan Clark, et al. Improving language models by retrieving from trillions of tokens. arXiv preprint arXiv:2112.04426, 2021. URL https://arxiv.org/abs/2112.04426.",
+      "title": "Improving language models by retrieving from trillions of tokens",
+      "arxiv_id": "2112.04426",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2112.04426"
+      ]
+    },
+    {
+      "index": 13,
+      "text": "Tom Brown, Benjamin Mann, Nick Ryder, Melanie Subbiah, Jared D. Kaplan, Prafulla Dhariwal, Arvind Neelakantan, Pranav Shyam, Girish Sastry, Amanda Askell, et al. Language models are few-shot learners. NeurIPS, 2020. URL https://papers.nips.cc/paper/2020/hash/1457c0d6bfcb4967418bfb8ac142f64a-Abstract.html.",
+      "title": "Language models are few-shot learners",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://papers.nips.cc/paper/2020/hash/1457c0d6bfcb4967418bfb8ac142f64a-Abstract.html"
+      ]
+    },
+    {
+      "index": 14,
+      "text": "Nicholas Carlini, Florian Tramer, Eric Wallace, Matthew Jagielski, Ariel Herbert-Voss, Katherine Lee, Adam Roberts, Tom Brown, Dawn Song, Ulfar Erlingsson, et al. Extracting training data from large language models. USENIX Security, 2021. URL https://www.usenix.org/conference/usenixsecurity21/presentation/carlini-extracting.",
+      "title": "Extracting training data from large language models",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://www.usenix.org/conference/usenixsecurity21/presentation/carlini-extracting"
+      ]
+    },
+    {
+      "index": 15,
+      "text": "Nicholas Carlini, Daphne Ippolito, Matthew Jagielski, Katherine Lee, Florian Tramer, and Chiyuan Zhang. Quantifying memorization across neural language models. arXiv preprint arXiv:2202.07646, 2022. URL https://arxiv.org/abs/2202.07646.",
+      "title": "Quantifying memorization across neural language models",
+      "arxiv_id": "2202.07646",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2202.07646"
+      ]
+    },
+    {
+      "index": 16,
+      "text": "Stephanie C.Y. Chan, Adam Santoro, Andrew K. Lampinen, Jane X. Wang, Aaditya Singh, Pierre H. Richemond, Jay McClelland, and Felix Hill. Data distributional properties drive emergent few-shot learning in transformers. arXiv preprint arXiv:2205.05055, 2022. URL https://arxiv.org/abs/2205.05055.",
+      "title": "Data distributional properties drive emergent few-shot learning in transformers",
+      "arxiv_id": "2205.05055",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2205.05055"
+      ]
+    },
+    {
+      "index": 17,
+      "text": "Aakanksha Chowdhery, Sharan Narang, Jacob Devlin, Maarten Bosma, Gaurav Mishra, Hyung Won Chung, Charles Sutton, Sebastian Gehrmann, Parker Schuh, et al. PaLM: Scaling language modeling with Pathways. arXiv preprint arXiv:2204.02311, 2022. URL https://arxiv.org/abs/2204.02311.",
+      "title": "PaLM: Scaling language modeling with Pathways",
+      "arxiv_id": "2204.02311",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2204.02311"
+      ]
+    },
+    {
+      "index": 18,
+      "text": "Hyung Won Chung, Le Hou, Shayne Longpre, Barret Zoph, Yi Tay, William Fedus, Eric Li, Xuezhi Wang, Mostafa Dehghani, Siddhartha Brahma, et al. Scaling instruction-finetuned language models. arXiv preprint arXiv:2210.11416, 2022. URL https://arxiv.org/abs/2210.11416.",
+      "title": "Scaling instruction-finetuned language models",
+      "arxiv_id": "2210.11416",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2210.11416"
+      ]
+    },
+    {
+      "index": 19,
+      "text": "Karl Cobbe, Vineet Kosaraju, Mohammad Bavarian, Jacob Hilton, Reiichiro Nakano, Christopher Hesse, and John Schulman. Training verifiers to solve math word problems. arXiv preprint arXiv:2110.14168, 2021. URL https://arxiv.org/abs/2110.14168.",
+      "title": "Training verifiers to solve math word problems",
+      "arxiv_id": "2110.14168",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2110.14168"
+      ]
+    },
+    {
+      "index": 20,
+      "text": "Andy Coenen, Luke Davis, Daphne Ippolito, Emily Reif, and Ann Yuan. Wordcraft: A human-AI collaborative editor for story writing. arXiv preprint arXiv:2107.07430, 2021. URL https://arxiv.org/abs/2107.07430.",
+      "title": "Wordcraft: A human-AI collaborative editor for story writing",
+      "arxiv_id": "2107.07430",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2107.07430"
+      ]
+    },
+    {
+      "index": 21,
+      "text": "Antonella Corradini and Timothy O’Connor. Emergence in science and philosophy, volume 6. Routledge, 2010. URL https://books.google.com/books?hl=en&lr=&id=55RaBwAAQBAJ&oi=fnd&pg=PP1&dq=Emergence+in+science+and+philosophy&ots=2_8VNDXLfv&sig=1aisq_WouF95Cx58WWMZ0Gq3RNk.",
+      "title": "Emergence in science and philosophy, volume 6",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://books.google.com/books?hl=en&lr=&id=55RaBwAAQBAJ&oi=fnd&pg=PP1&dq=Emergence+in+science+and+philosophy&ots=2_8VNDXLfv&sig=1aisq_WouF95Cx58WWMZ0Gq3RNk"
+      ]
+    },
+    {
+      "index": 22,
+      "text": "Mostafa Dehghani, Stephan Gouws, Oriol Vinyals, Jakob Uszkoreit, and Łukasz Kaiser. Universal transformers. arXiv preprint arXiv:1807.03819, 2018. URL https://arxiv.org/abs/1807.03819.",
+      "title": "Universal transformers",
+      "arxiv_id": "1807.03819",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/1807.03819"
+      ]
+    },
+    {
+      "index": 23,
+      "text": "Jacob Devlin, Ming-Wei Chang, Kenton Lee, and Kristina Toutanova. BERT: Pre-training of deep bidirectional transformers for language understanding. NAACL, 2019. URL https://aclanthology.org/N19-1423.",
+      "title": "BERT: Pre-training of deep bidirectional transformers for language understanding",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://aclanthology.org/N19-1423"
+      ]
+    },
+    {
+      "index": 24,
+      "text": "Nan Du, Yanping Huang, Andrew M. Dai, Simon Tong, Dmitry Lepikhin, Yuanzhong Xu, Maxim Krikun, Yanqi Zhou, Adams Wei Yu, Orhan Firat, et al. GLaM: Efficient scaling of language models with mixture-of-experts. ICML, 2021. URL https://arxiv.org/abs/2112.06905.",
+      "title": "GLaM: Efficient scaling of language models with mixture-of-experts",
+      "arxiv_id": "2112.06905",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2112.06905"
+      ]
+    },
+    {
+      "index": 25,
+      "text": "William Fedus, Barret Zoph, and Noam Shazeer. Switch transformers: Scaling to trillion parameter models with simple and efficient sparsity. arXiv preprint arXiv:2101.03961, 2021. URL https://arxiv.org/abs/2101.03961.",
+      "title": "Switch transformers: Scaling to trillion parameter models with simple and efficient sparsity",
+      "arxiv_id": "2101.03961",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2101.03961"
+      ]
+    },
+    {
+      "index": 26,
+      "text": "Stephanie Forrest. Emergent computation: Self-organizing, collective, and cooperative phenomena in natural and artificial computing networks. Physica D: Nonlinear Phenomena, 42(1-3):1–11, 1990. URL https://www.sciencedirect.com/science/article/abs/pii/016727899090063U.",
+      "title": "Emergent computation: Self-organizing, collective, and cooperative phenomena in natural and artificial computing networks",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://www.sciencedirect.com/science/article/abs/pii/016727899090063U"
+      ]
+    },
+    {
+      "index": 27,
+      "text": "Deep Ganguli, Danny Hernandez, Liane Lovitt, Nova DasSarma, Tom Henighan, Andy Jones, Nicholas Joseph, Jackson Kernion, Ben Mann, Amanda Askell, et al. Predictability and surprise in large generative models. arXiv preprint arXiv:2202.07785, 2022. URL https://arxiv.org/abs/2202.07785.",
+      "title": "Predictability and surprise in large generative models",
+      "arxiv_id": "2202.07785",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2202.07785"
+      ]
+    },
+    {
+      "index": 28,
+      "text": "Tianyu Gao, Adam Fisch, and Danqi Chen. Making pre-trained language models better few-shot learners. ACL, 2021. doi: 10.18653/v1/2021.acl-long.295. URL https://aclanthology.org/2021.acl-long.295.",
+      "title": "Making pre-trained language models better few-shot learners",
+      "arxiv_id": null,
+      "doi": "10.18653/v1/2021.acl-long.295",
+      "urls": [
+        "https://aclanthology.org/2021.acl-long.295"
+      ]
+    },
+    {
+      "index": 29,
+      "text": "Samuel Gehman, Suchin Gururangan, Maarten Sap, Yejin Choi, and Noah A. Smith. RealToxicityPrompts: Evaluating neural toxic degeneration in language models. In Findings of EMNLP, 2020. doi: 10.18653/v1/2020.findings-emnlp.301. URL https://aclanthology.org/2020.findings-emnlp.301.",
+      "title": "RealToxicityPrompts: Evaluating neural toxic degeneration in language models",
+      "arxiv_id": null,
+      "doi": "10.18653/v1/2020.findings-emnlp.301",
+      "urls": [
+        "https://aclanthology.org/2020.findings-emnlp.301"
+      ]
+    },
+    {
+      "index": 30,
+      "text": "Alex Graves. Adaptive computation time for recurrent neural networks. arXiv preprint arXiv:1603.08983, 2016. URL https://arxiv.org/abs/1603.08983.",
+      "title": "Adaptive computation time for recurrent neural networks",
+      "arxiv_id": "1603.08983",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/1603.08983"
+      ]
+    },
+    {
+      "index": 31,
+      "text": "Kelvin Guu, Kenton Lee, Zora Tung, Panupong Pasupat, and Ming-Wei Chang. REALM: Retrieval-augmented language model pre-training. ICML, 2020. URL https://arxiv.org/abs/2002.08909.",
+      "title": "REALM: Retrieval-augmented language model pre-training",
+      "arxiv_id": "2002.08909",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2002.08909"
+      ]
+    },
+    {
+      "index": 32,
+      "text": "David A. Harper and Paul A. Lewis. New perspectives on emergence in economics. New Perspectives on Emergence in Economics, pp. 2–3, 2012. URL https://www.sciencedirect.com/science/article/pii/S0167268112000200?casa_token=fLs2nCYo_64AAAAA:H2sSpSygJmEqXgmpM4jLyeppph3C4TgEsaSXm5RkOpT0r4q2A1x9Su3u4uycK4sIC6a8NdLiSw.",
+      "title": "New perspectives on emergence in economics",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://www.sciencedirect.com/science/article/pii/S0167268112000200?casa_token=fLs2nCYo_64AAAAA:H2sSpSygJmEqXgmpM4jLyeppph3C4TgEsaSXm5RkOpT0r4q2A1x9Su3u4uycK4sIC6a8NdLiSw"
+      ]
+    },
+    {
+      "index": 33,
+      "text": "Dan Hendrycks, Collin Burns, Steven Basart, Andy Zou, Mantas Mazeika, Dawn Song, and Jacob Steinhardt. Measuring massive multitask language understanding. ICLR, 2021a. URL https://openreview.net/forum?id=d7KBjmI3GmQ.",
+      "title": "Measuring massive multitask language understanding",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://openreview.net/forum?id=d7KBjmI3GmQ"
+      ]
+    },
+    {
+      "index": 34,
+      "text": "Dan Hendrycks, Nicholas Carlini, John Schulman, and Jacob Steinhardt. Unsolved problems in ML safety. arXiv preprint arXiv:2109.13916, 2021b. URL https://arxiv.org/abs/2109.13916.",
+      "title": "Unsolved problems in ML safety",
+      "arxiv_id": "2109.13916",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2109.13916"
+      ]
+    },
+    {
+      "index": 35,
+      "text": "Jordan Hoffmann, Sebastian Borgeaud, Arthur Mensch, Elena Buchatskaya, Trevor Cai, Eliza Rutherford, Diego de Las Casas, Lisa Anne Hendricks, Johannes Welbl, Aidan Clark, et al. Training compute-optimal large language models. NeurIPS, 2022. URL https://arxiv.org/abs/2203.15556.",
+      "title": "Training compute-optimal large language models",
+      "arxiv_id": "2203.15556",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2203.15556"
+      ]
+    },
+    {
+      "index": 36,
+      "text": "Ari Holtzman, Peter West, Vered Shwartz, Yejin Choi, and Luke Zettlemoyer. Surface form competition: Why the highest probability answer isn’t always right. EMNLP, 2021. URL https://aclanthology.org/2021.emnlp-main.564.",
+      "title": "Surface form competition: Why the highest probability answer isn’t always right",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://aclanthology.org/2021.emnlp-main.564"
+      ]
+    },
+    {
+      "index": 37,
+      "text": "Wenlong Huang, Pieter Abbeel, Deepak Pathak, and Igor Mordatch. Language models as zero-shot planners: Extracting actionable knowledge for embodied agents. arXiv preprint arXiv:2201.07207, 2022. URL https://arxiv.org/pdf/2201.07207.",
+      "title": "Language models as zero-shot planners: Extracting actionable knowledge for embodied agents",
+      "arxiv_id": "2201.07207",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/pdf/2201.07207"
+      ]
+    },
+    {
+      "index": 38,
+      "text": "Bernardo A. Huberman and Tad Hogg. Phase transitions in artificial intelligence systems. Artificial Intelligence, 33(2):155–171, 1987. URL https://www.sciencedirect.com/science/article/abs/pii/0004370287900336.",
+      "title": "Phase transitions in artificial intelligence systems",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://www.sciencedirect.com/science/article/abs/pii/0004370287900336"
+      ]
+    },
+    {
+      "index": 39,
+      "text": "Harold Y. Hwang, Yoh Iwasa, Masashi Kawasaki, Bernhard Keimer, Naoto Nagaosa, and Yoshinori Tokura. Emergent phenomena at oxide interfaces. Nature Materials, 11(2):103–113, 2012. URL https://www.nature.com/articles/nmat3223.",
+      "title": "Emergent phenomena at oxide interfaces",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://www.nature.com/articles/nmat3223"
+      ]
+    },
+    {
+      "index": 40,
+      "text": "Max Jaderberg, Wojciech Marian Czarnecki, Simon Osindero, Oriol Vinyals, Alex Graves, David Silver, and Koray Kavukcuoglu. Decoupled neural interfaces using synthetic gradients. ICML, 2017. URL https://arxiv.org/abs/1608.05343.",
+      "title": "Decoupled neural interfaces using synthetic gradients",
+      "arxiv_id": "1608.05343",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/1608.05343"
+      ]
+    },
+    {
+      "index": 41,
+      "text": "Dan Jurafsky and James H. Martin. Speech and Language Processing: An Introduction to Natural Language Processing, Computational Linguistics, and Speech Recognition. Prentice Hall series in Artificial Intelligence. Pearson Prentice Hall, 2009. ISBN 9780131873216. URL https://books.google.com/books?id=fZmj5UNK8AQC.",
+      "title": "Speech and Language Processing: An Introduction to Natural Language Processing, Computational Linguistics, and Speech Recognition",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://books.google.com/books?id=fZmj5UNK8AQC"
+      ]
+    },
+    {
+      "index": 42,
+      "text": "Saurav Kadavath, Tom Conerly, Amanda Askell, Tom Henighan, Dawn Drain, Ethan Perez, Nicholas Schiefer, Zac Hatfield Dodds, Nova DasSarma, Eli Tran-Johnson, et al. Language models (mostly) know what they know. arXiv preprint arXiv:2207.05221, 2022. URL https://arxiv.org/abs/2207.05221.",
+      "title": "Language models (mostly) know what they know",
+      "arxiv_id": "2207.05221",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2207.05221"
+      ]
+    },
+    {
+      "index": 43,
+      "text": "Nikhil Kandpal, Eric Wallace, and Colin Raffel. Deduplicating training data mitigates privacy risks in language models. ICML, 2022. URL https://arxiv.org/abs/2202.06539.",
+      "title": "Deduplicating training data mitigates privacy risks in language models",
+      "arxiv_id": "2202.06539",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2202.06539"
+      ]
+    },
+    {
+      "index": 44,
+      "text": "Jared Kaplan, Sam McCandlish, Tom Henighan, Tom B. Brown, Benjamin Chess, Rewon Child, Scott Gray, Alec Radford, Jeffrey Wu, and Dario Amodei. Scaling laws for neural language models. arXiv preprint arXiv:2001.08361, 2020. URL https://arxiv.org/abs/2001.08361.",
+      "title": "Scaling laws for neural language models",
+      "arxiv_id": "2001.08361",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2001.08361"
+      ]
+    },
+    {
+      "index": 45,
+      "text": "Takeshi Kojima, Shixiang Shane Gu, Machel Reid, Yutaka Matsuo, and Yusuke Iwasawa. Large language models are zero-shot reasoners. NeurIPS, 2022. URL https://arxiv.org/abs/2205.11916.",
+      "title": "Large language models are zero-shot reasoners",
+      "arxiv_id": "2205.11916",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2205.11916"
+      ]
+    },
+    {
+      "index": 46,
+      "text": "Andrew K. Lampinen, Ishita Dasgupta, Stephanie C.Y. Chan, Kory Matthewson, Michael Henry Tessler, Antonia Creswell, James L. McClelland, Jane X. Wang, and Felix Hill. Can language models learn from explanations in context? Findings of EMNLP, 2022. URL https://arxiv.org/abs/2204.02329.",
+      "title": "Can language models learn from explanations in context?",
+      "arxiv_id": "2204.02329",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2204.02329"
+      ]
+    },
+    {
+      "index": 47,
+      "text": "Katherine Lee, Daphne Ippolito, Andrew Nystrom, Chiyuan Zhang, Douglas Eck, Chris Callison-Burch, and Nicholas Carlini. Deduplicating training data makes language models better. ACL, 2022a. URL https://arxiv.org/abs/2107.06499.",
+      "title": "Deduplicating training data makes language models better",
+      "arxiv_id": "2107.06499",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2107.06499"
+      ]
+    },
+    {
+      "index": 48,
+      "text": "Mina Lee, Percy Liang, and Qian Yang. Coauthor: Designing a human-AI collaborative writing dataset for exploring language model capabilities. CHI, 2022b. URL https://arxiv.org/abs/2201.06796.",
+      "title": "Coauthor: Designing a human-AI collaborative writing dataset for exploring language model capabilities",
+      "arxiv_id": "2201.06796",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2201.06796"
+      ]
+    },
+    {
+      "index": 49,
+      "text": "Dmitry Lepikhin, HyoukJoong Lee, Yuanzhong Xu, Dehao Chen, Orhan Firat, Yanping Huang, Maxim Krikun, Noam Shazeer, and Zhifeng Chen. Gshard: Scaling giant models with conditional computation and automatic sharding. ICLR, 2021. URL https://openreview.net/forum?id=qrwe7XHTmYb.",
+      "title": "Gshard: Scaling giant models with conditional computation and automatic sharding",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://openreview.net/forum?id=qrwe7XHTmYb"
+      ]
+    },
+    {
+      "index": 50,
+      "text": "Percy Liang. Semi-supervised learning for natural language. PhD thesis, Massachusetts Institute of Technology, 2005. URL https://www-cs.stanford.edu/˜pliang/papers/meng-thesis.pdf.",
+      "title": "Semi-supervised learning for natural language",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://www-cs.stanford.edu/~pliang/papers/meng-thesis.pdf"
+      ]
+    },
+    {
+      "index": 51,
+      "text": "Percy Liang, Rishi Bommasani, Kathleen A. Creel, and Rob Reich. The time is now to develop community norms for the release of foundation models, 2022. URL https://crfm.stanford.edu/2022/05/17/community-norms.html.",
+      "title": "The time is now to develop community norms for the release of foundation models",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://crfm.stanford.edu/2022/05/17/community-norms.html"
+      ]
+    },
+    {
+      "index": 52,
+      "text": "Stephanie Lin, Jacob Hilton, and Owain Evans. TruthfulQA: Measuring how models mimic human falsehoods. arXiv preprint arXiv:2109.07958, 2021. URL https://arxiv.org/abs/2109.07958.",
+      "title": "TruthfulQA: Measuring how models mimic human falsehoods",
+      "arxiv_id": "2109.07958",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2109.07958"
+      ]
+    },
+    {
+      "index": 53,
+      "text": "Christopher D. Manning. Human language understanding & reasoning. Daedalus, 151(2):127–138, 2022. URL https://www.amacad.org/publication/human-language-understanding-reasoning.",
+      "title": "Human language understanding & reasoning",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://www.amacad.org/publication/human-language-understanding-reasoning"
+      ]
+    },
+    {
+      "index": 54,
+      "text": "Christopher D. Manning, Kevin Clark, John Hewitt, Urvashi Khandelwal, and Omer Levy. Emergent linguistic structure in artificial neural networks trained by self-supervision. Proceedings of the National Academy of Sciences, 117(48):30046–30054, 2020. URL https://www.pnas.org/doi/10.1073/pnas.1907367117.",
+      "title": "Emergent linguistic structure in artificial neural networks trained by self-supervision",
+      "arxiv_id": null,
+      "doi": "10.1073/pnas.1907367117",
+      "urls": [
+        "https://www.pnas.org/doi/10.1073/pnas.1907367117"
+      ]
+    },
+    {
+      "index": 55,
+      "text": "Bryan McCann, Nitish Shirish Keskar, Caiming Xiong, and Richard Socher. The natural language decathlon: Multitask learning as question answering. arXiv preprint arXiv:1806.08730, 2018. URL https://arxiv.org/abs/1806.08730.",
+      "title": "The natural language decathlon: Multitask learning as question answering",
+      "arxiv_id": "1806.08730",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/1806.08730"
+      ]
+    },
+    {
+      "index": 56,
+      "text": "Stephen Merity, Caiming Xiong, James Bradbury, and Richard Socher. Pointer sentinel mixture models, 2016. URL https://huggingface.co/datasets/wikitext.",
+      "title": "Pointer sentinel mixture models",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://huggingface.co/datasets/wikitext"
+      ]
+    },
+    {
+      "index": 57,
+      "text": "Scott Miller, Jethran Guinness, and Alex Zamanian. Name tagging with word clusters and discriminative training. In NAACL, 2004. URL https://aclanthology.org/N04-1043.",
+      "title": "Name tagging with word clusters and discriminative training",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://aclanthology.org/N04-1043"
+      ]
+    },
+    {
+      "index": 58,
+      "text": "Sewon Min, Mike Lewis, Hannaneh Hajishirzi, and Luke Zettlemoyer. Noisy channel language model prompting for few-shot text classification. ACL, 2022a. URL https://arxiv.org/abs/2108.04106.",
+      "title": "Noisy channel language model prompting for few-shot text classification",
+      "arxiv_id": "2108.04106",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2108.04106"
+      ]
+    },
+    {
+      "index": 59,
+      "text": "Sewon Min, Xinxi Lyu, Ari Holtzman, Mikel Artetxe, Mike Lewis, Hannaneh Hajishirzi, and Luke Zettlemoyer. Rethinking the role of demonstrations: What makes in-context learning work? arXiv preprint arXiv:2202.12837, 2022b. URL https://arxiv.org/abs/2202.12837.",
+      "title": "Rethinking the role of demonstrations: What makes in-context learning work?",
+      "arxiv_id": "2202.12837",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2202.12837"
+      ]
+    },
+    {
+      "index": 60,
+      "text": "Maxwell Nye, Anders Johan Andreassen, Guy Gur-Ari, Henryk Michalewski, Jacob Austin, David Bieber, David Dohan, Aitor Lewkowycz, Maarten Bosma, David Luan, et al. Show your work: Scratchpads for intermediate computation with language models. arXiv preprint arXiv:2112.00114, 2021. URL https://openreview.net/forum?id=iedYJm92o0a.",
+      "title": "Show your work: Scratchpads for intermediate computation with language models",
+      "arxiv_id": "2112.00114",
+      "doi": null,
+      "urls": [
+        "https://openreview.net/forum?id=iedYJm92o0a"
+      ]
+    },
+    {
+      "index": 61,
+      "text": "Catherine Olsson, Nelson Elhage, Neel Nanda, Nicholas Joseph, Nova DasSarma, Tom Henighan, et al. In-context learning and induction heads. Transformer Circuits, 2022. URL https://transformer-circuits.pub/2022/in-context-learning-and-induction-heads/index.html.",
+      "title": "In-context learning and induction heads",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://transformer-circuits.pub/2022/in-context-learning-and-induction-heads/index.html"
+      ]
+    },
+    {
+      "index": 62,
+      "text": "Long Ouyang, Jeff Wu, Xu Jiang, Diogo Almeida, Carroll L. Wainwright, Pamela Mishkin, Chong Zhang, Sandhini Agarwal, Katarina Slama, Alex Ray, et al. Training language models to follow instructions with human feedback. arXiv preprint arXiv:2203.02155, 2022. URL https://arxiv.org/abs/2203.02155.",
+      "title": "Training language models to follow instructions with human feedback",
+      "arxiv_id": "2203.02155",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2203.02155"
+      ]
+    },
+    {
+      "index": 63,
+      "text": "Kishore Papineni, Salim Roukos, Todd Ward, and Wei-Jing Zhu. BLEU: a method for automatic evaluation of machine translation. In ACL, 2002. URL https://aclanthology.org/P02-1040.pdf.",
+      "title": "BLEU: a method for automatic evaluation of machine translation",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://aclanthology.org/P02-1040.pdf"
+      ]
+    },
+    {
+      "index": 64,
+      "text": "Alicia Parrish, Angelica Chen, Nikita Nangia, Vishakh Padmakumar, Jason Phang, Jana Thompson, Phu Mon Htut, and Samuel Bowman. BBQ: A hand-built bias benchmark for question answering. In Findings of ACL, 2022. URL https://arxiv.org/abs/2110.08193.",
+      "title": "BBQ: A hand-built bias benchmark for question answering",
+      "arxiv_id": "2110.08193",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2110.08193"
+      ]
+    },
+    {
+      "index": 65,
+      "text": "Roma Patel and Ellie Pavlick. Mapping language models to grounded conceptual spaces. ICLR, 2022. URL https://openreview.net/forum?id=gJcEM8sxHK.",
+      "title": "Mapping language models to grounded conceptual spaces",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://openreview.net/forum?id=gJcEM8sxHK"
+      ]
+    },
+    {
+      "index": 66,
+      "text": "Ethan Perez, Saffron Huang, Francis Song, Trevor Cai, Roman Ring, John Aslanides, Amelia Glaese, Nat McAleese, and Geoffrey Irving. Red teaming language models with language models. arXiv preprint arXiv:2202.03286, 2022. URL https://arxiv.org/abs/2202.03286.",
+      "title": "Red teaming language models with language models",
+      "arxiv_id": "2202.03286",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2202.03286"
+      ]
+    },
+    {
+      "index": 67,
+      "text": "Mohammad Taher Pilehvar and Jose Camacho-Collados. WiC: the word-in-context dataset for evaluating context-sensitive meaning representations. NAACL, 2019. URL https://aclanthology.org/N19-1128.",
+      "title": "WiC: the word-in-context dataset for evaluating context-sensitive meaning representations",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://aclanthology.org/N19-1128"
+      ]
+    },
+    {
+      "index": 68,
+      "text": "Alec Radford, Jeffrey Wu, Rewon Child, David Luan, Dario Amodei, Ilya Sutskever, et al. Language models are unsupervised multitask learners. OpenAI blog, 1(8), 2019. URL https://d4mucfpksywv.cloudfront.net/better-language-models/language_models_are_unsupervised_multitask_learners.pdf.",
+      "title": "Language models are unsupervised multitask learners",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://d4mucfpksywv.cloudfront.net/better-language-models/language_models_are_unsupervised_multitask_learners.pdf"
+      ]
+    },
+    {
+      "index": 69,
+      "text": "Jack W. Rae, Sebastian Borgeaud, Trevor Cai, Katie Millican, Jordan Hoffmann, Francis Song, John Aslanides, Sarah Henderson, Roman Ring, Susannah Young, et al. Scaling language models: Methods, analysis & insights from training Gopher. arXiv preprint arXiv:2112.11446, 2021. URL https://arxiv.org/abs/2112.11446.",
+      "title": "Scaling language models: Methods, analysis & insights from training Gopher",
+      "arxiv_id": "2112.11446",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2112.11446"
+      ]
+    },
+    {
+      "index": 70,
+      "text": "Colin Raffel, Noam Shazeer, Adam Roberts, Katherine Lee, Sharan Narang, Michael Matena, Yanqi Zhou, Wei Li, and Peter J. Liu. Exploring the limits of transfer learning with a unified text-to-text transformer. Journal of Machine Learning Research, 2020. URL https://jmlr.org/papers/v21/20-074.html.",
+      "title": "Exploring the limits of transfer learning with a unified text-to-text transformer",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://jmlr.org/papers/v21/20-074.html"
+      ]
+    },
+    {
+      "index": 71,
+      "text": "Aditya Ramesh, Prafulla Dhariwal, Alex Nichol, Casey Chu, and Mark Chen. Hierarchical text-conditional image generation with clip latents. arXiv preprint arXiv:2204.06125, 2022. URL https://arxiv.org/abs/2204.06125.",
+      "title": "Hierarchical text-conditional image generation with clip latents",
+      "arxiv_id": "2204.06125",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2204.06125"
+      ]
+    },
+    {
+      "index": 72,
+      "text": "Yasaman Razeghi, Robert L Logan IV, Matt Gardner, and Sameer Singh. Impact of pretraining term frequencies on few-shot reasoning. arXiv preprint arXiv:2202.07206, 2022. URL https://arxiv.org/abs/2202.07206.",
+      "title": "Impact of pretraining term frequencies on few-shot reasoning",
+      "arxiv_id": "2202.07206",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2202.07206"
+      ]
+    },
+    {
+      "index": 73,
+      "text": "Laria Reynolds and Kyle McDonell. Prompt programming for large language models: Beyond the few-shot paradigm. Extended Abstracts of the 2021 CHI Conference on Human Factors in Computing Systems, 2021. URL https://arxiv.org/abs/2102.07350.",
+      "title": "Prompt programming for large language models: Beyond the few-shot paradigm",
+      "arxiv_id": "2102.07350",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2102.07350"
+      ]
+    },
+    {
+      "index": 74,
+      "text": "Rachel Rudinger, Chandler May, and Benjamin Van Durme. Social bias in elicited natural language inferences. In Proceedings of the First ACL Workshop on Ethics in Natural Language Processing, 2017. URL https://aclanthology.org/W17-1609.",
+      "title": "Social bias in elicited natural language inferences",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://aclanthology.org/W17-1609"
+      ]
+    },
+    {
+      "index": 75,
+      "text": "Victor Sanh, Albert Webson, Colin Raffel, Stephen Bach, Lintang Sutawika, Zaid Alyafeai, Antoine Chaffin, Arnaud Stiegler, Teven Le Scao, Arun Raja, et al. Multitask prompted training enables zero-shot task generalization. ICLR, 2022. URL https://openreview.net/forum?id=9Vrb9D0WI4.",
+      "title": "Multitask prompted training enables zero-shot task generalization",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://openreview.net/forum?id=9Vrb9D0WI4"
+      ]
+    },
+    {
+      "index": 76,
+      "text": "Nikunj Saunshi, Sadhika Malladi, and Sanjeev Arora. A mathematical exploration of why language models help solve downstream tasks. ICLR, 2021. URL https://arxiv.org/abs/2010.03648.",
+      "title": "A mathematical exploration of why language models help solve downstream tasks",
+      "arxiv_id": "2010.03648",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2010.03648"
+      ]
+    },
+    {
+      "index": 77,
+      "text": "Timo Schick and Hinrich Schütze. It’s not just size that matters: Small language models are also few-shot learners. NAACL, June 2021. URL https://aclanthology.org/2021.naacl-main.185.",
+      "title": "It’s not just size that matters: Small language models are also few-shot learners",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://aclanthology.org/2021.naacl-main.185"
+      ]
+    },
+    {
+      "index": 78,
+      "text": "Freda Shi, Mirac Suzgun, Markus Freitag, Xuezhi Wang, Suraj Srivats, Soroush Vosoughi, Hyung Won Chung, Yi Tay, Sebastian Ruder, Denny Zhou, Dipanjan Das, and Jason Wei. Language models are multilingual chain-of-thought reasoners. arXiv preprint arXiv:2210.03057, 2022. URL https://arxiv.org/abs/2210.03057.",
+      "title": "Language models are multilingual chain-of-thought reasoners",
+      "arxiv_id": "2210.03057",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2210.03057"
+      ]
+    },
+    {
+      "index": 79,
+      "text": "Jacob Steinhardt. On the risks of emergent behavior in foundation models, October 2021. URL https://bounded-regret.ghost.io/on-the-risks-of-emergent-behavior-in-foundation-models/. Accessed Apr 13, 2022.",
+      "title": "On the risks of emergent behavior in foundation models, October",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://bounded-regret.ghost.io/on-the-risks-of-emergent-behavior-in-foundation-models/"
+      ]
+    },
+    {
+      "index": 80,
+      "text": "Jacob Steinhardt. Future ml systems will be qualitatively different, 2022. URL https://bounded-regret.ghost.io/future-ml-systems-will-be-qualitatively-different/. Accessed May 20, 2022.",
+      "title": "Future ml systems will be qualitatively different",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://bounded-regret.ghost.io/future-ml-systems-will-be-qualitatively-different/"
+      ]
+    },
+    {
+      "index": 81,
+      "text": "Mirac Suzgun, Nathan Scales, Nathaneal Scharli, Sebastian Gehrmann, Yi Tay, Hyung Won Chung, Aakanksha Chowdhery, Quoc V. Le, Ed H. Chi, Denny ZHou, and Jason Wei. Challenging BIG-Bench tasks and whether chain-of-thought can solve them. arXiv preprint arXiv:2210.09261, 2022. URL https://arxiv.org/abs/2210.09261.",
+      "title": "Challenging BIG-Bench tasks and whether chain-of-thought can solve them",
+      "arxiv_id": "2210.09261",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2210.09261"
+      ]
+    },
+    {
+      "index": 82,
+      "text": "Yi Tay, Mostafa Dehghani, Vinh Q. Tran, Xavier Garcia, Dara Bahri, Tal Schuster, Huaixiu Steven Zheng, Neil Houlsby, and Donald Metzler. Unifying language learning paradigms. arXiv preprint arXiv:2205.05131, 2022a. URL https://arxiv.org/abs/2205.05131.",
+      "title": "Unifying language learning paradigms",
+      "arxiv_id": "2205.05131",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2205.05131"
+      ]
+    },
+    {
+      "index": 83,
+      "text": "Yi Tay, Vinh Q. Tran, Mostafa Dehghani, Jianmo Ni, Dara Bahri, Harsh Mehta, Zhen Qin, Kai Hui, Zhe Zhao, Jai Gupta, et al. Transformer memory as a differentiable search index. arXiv preprint arXiv:2202.06991, 2022b. URL https://arxiv.org/abs/2202.06991.",
+      "title": "Transformer memory as a differentiable search index",
+      "arxiv_id": "2202.06991",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2202.06991"
+      ]
+    },
+    {
+      "index": 84,
+      "text": "Yi Tay, Jason Wei, Hyung Won Chung, Vinh Q Tran, David R So, Siamak Shakeri, Xavier Garcia, Huaixiu Steven Zheng, Jinfeng Rao, Aakanksha Chowdhery, et al. Transcending scaling laws with 0.1% extra compute. arXiv preprint arXiv:2210.11399, 2022c. URL https://arxiv.org/abs/2210.11399.",
+      "title": "Transcending scaling laws with 0.1% extra compute",
+      "arxiv_id": "2210.11399",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2210.11399"
+      ]
+    },
+    {
+      "index": 85,
+      "text": "Ryan Teehan, Miruna Clinciu, Oleg Serikov, Eliza Szczechla, Natasha Seelam, Shachar Mirkin, and Aaron Gokaslan. Emergent structures and training dynamics in large language models. In ACL Big Science Workshop, 2022. URL https://aclanthology.org/2022.bigscience-1.11/.",
+      "title": "Emergent structures and training dynamics in large language models",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://aclanthology.org/2022.bigscience-1.11/"
+      ]
+    },
+    {
+      "index": 86,
+      "text": "Romal Thoppilan, Daniel De Freitas, Jamie Hall, Noam Shazeer, Apoorv Kulshreshtha, Heng-Tze Cheng, Alicia Jin, Taylor Bos, Leslie Baker, Yu Du, et al. LaMDA: Language models for dialog applications. arXiv preprint arXiv:2201.08239, 2022. URL https://arxiv.org/abs/2201.08239.",
+      "title": "LaMDA: Language models for dialog applications",
+      "arxiv_id": "2201.08239",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2201.08239"
+      ]
+    },
+    {
+      "index": 87,
+      "text": "Trieu H. Trinh and Quoc V. Le. A simple method for commonsense reasoning. arXiv preprint arXiv:1806.02847, 2018. URL https://arxiv.org/abs/1806.02847.",
+      "title": "A simple method for commonsense reasoning",
+      "arxiv_id": "1806.02847",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/1806.02847"
+      ]
+    },
+    {
+      "index": 88,
+      "text": "Thomas Wang, Adam Roberts, Daniel Hesslow, Teven Le Scao, Hyung Won Chung, Iz Beltagy, Julien Launay, and Colin Raffel. What language model architecture and pretraining objective work best for zero-shot generalization? ICML, 2022a. URL https://arxiv.org/abs/2204.05832.",
+      "title": "What language model architecture and pretraining objective work best for zero-shot generalization?",
+      "arxiv_id": "2204.05832",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2204.05832"
+      ]
+    },
+    {
+      "index": 89,
+      "text": "Xuezhi Wang, Jason Wei, Dale Schuurmans, Quoc Le, Ed Chi, and Denny Zhou. Self-consistency improves chain of thought reasoning in language models. arXiv preprint arXiv:2203.11171, 2022b. URL https://arxiv.org/abs/2203.11171.",
+      "title": "Self-consistency improves chain of thought reasoning in language models",
+      "arxiv_id": "2203.11171",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2203.11171"
+      ]
+    },
+    {
+      "index": 90,
+      "text": "Colin Wei, Sang Michael Xie, and Tengyu Ma. Why do pretrained language models help in downstream tasks? An analysis of head and prompt tuning. NeurIPS, 2021a. URL https://openreview.net/forum?id=MDMV2SxCboX.",
+      "title": "Why do pretrained language models help in downstream tasks? An analysis of head and prompt tuning",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://openreview.net/forum?id=MDMV2SxCboX"
+      ]
+    },
+    {
+      "index": 91,
+      "text": "Jason Wei, Dan Garrette, Tal Linzen, and Ellie Pavlick. Frequency effects on syntactic rule learning in transformers. EMNLP, 2021b. doi: 10.18653/v1/2021.emnlp-main.72. URL https://aclanthology.org/2021.emnlp-main.72.",
+      "title": "Frequency effects on syntactic rule learning in transformers",
+      "arxiv_id": null,
+      "doi": "10.18653/v1/2021.emnlp-main.72",
+      "urls": [
+        "https://aclanthology.org/2021.emnlp-main.72"
+      ]
+    },
+    {
+      "index": 92,
+      "text": "Jason Wei, Maarten Bosma, Vincent Y. Zhao, Kelvin Guu, Adams Wei Yu, Brian Lester, Nan Du, Andrew M. Dai, and Quoc V. Le. Finetuned language models are zero-shot learners. ICLR, 2022a. URL https://openreview.net/forum?id=gEZrGCozdqR.",
+      "title": "Finetuned language models are zero-shot learners",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://openreview.net/forum?id=gEZrGCozdqR"
+      ]
+    },
+    {
+      "index": 93,
+      "text": "Jason Wei, Xuezhi Wang, Dale Schuurmans, Maarten Bosma, Ed Chi, Quoc Le, and Denny Zhou. Chain of thought prompting elicits reasoning in large language models. NeurIPS, 2022b. URL https://arxiv.org/abs/2201.11903.",
+      "title": "Chain of thought prompting elicits reasoning in large language models",
+      "arxiv_id": "2201.11903",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2201.11903"
+      ]
+    },
+    {
+      "index": 94,
+      "text": "Laura Weidinger, John Mellor, Maribeth Rauh, Conor Griffin, Jonathan Uesato, Po-Sen Huang, Myra Cheng, Mia Glaese, Borja Balle, Atoosa Kasirzadeh, et al. Ethical and social risks of harm from language models. arXiv preprint arXiv:2112.04359, 2021. URL https://arxiv.org/abs/2112.04359.",
+      "title": "Ethical and social risks of harm from language models",
+      "arxiv_id": "2112.04359",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2112.04359"
+      ]
+    },
+    {
+      "index": 95,
+      "text": "Tongshuang Wu, Michael Terry, and Carrie J. Cai. AI chains: Transparent and controllable human-AI interaction by chaining large language model prompts. arXiv preprint arXiv:2110.01691, 2021. URL https://arxiv.org/abs/2110.01691.",
+      "title": "AI chains: Transparent and controllable human-AI interaction by chaining large language model prompts",
+      "arxiv_id": "2110.01691",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2110.01691"
+      ]
+    },
+    {
+      "index": 96,
+      "text": "Tongshuang Wu, Ellen Jiang, Aaron Donsbach, Jeff Gray, Alejandra Molina, Michael Terry, and Carrie J. Cai. PromptChainer: Chaining large language model prompts through visual programming. arXiv preprint arXiv:2203.06566, 2022a. URL https://arxiv.org/abs/2203.06566.",
+      "title": "PromptChainer: Chaining large language model prompts through visual programming",
+      "arxiv_id": "2203.06566",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2203.06566"
+      ]
+    },
+    {
+      "index": 97,
+      "text": "Yuhuai Wu, Markus N Rabe, DeLesley Hutchins, and Christian Szegedy. Memorizing transformers. arXiv preprint arXiv:2203.08913, 2022b.",
+      "title": "Memorizing transformers",
+      "arxiv_id": "2203.08913",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 98,
+      "text": "Sang Michael Xie, Aditi Raghunathan, Percy Liang, and Tengyu Ma. An explanation of in-context learning as implicit bayesian inference. ICLR, 2022. URL https://arxiv.org/abs/2111.02080.",
+      "title": "An explanation of in-context learning as implicit bayesian inference",
+      "arxiv_id": "2111.02080",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2111.02080"
+      ]
+    },
+    {
+      "index": 99,
+      "text": "Andy Zeng, Adrian Wong, Stefan Welker, Krzysztof Choromanski, Federico Tombari, Aveek Purohit, Michael Ryoo, Vikas Sindhwani, Johnny Lee, Vincent Vanhoucke, et al. Socratic models: Composing zero-shot multimodal reasoning with language. arXiv preprint arXiv:2204.00598, 2022. URL https://arxiv.org/abs/2204.00598.",
+      "title": "Socratic models: Composing zero-shot multimodal reasoning with language",
+      "arxiv_id": "2204.00598",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2204.00598"
+      ]
+    },
+    {
+      "index": 100,
+      "text": "Yian Zhang, Alex Warstadt, Xiaocheng Li, and Samuel R. Bowman. When do you need billions of words of pretraining data? In ACL, 2021. doi: 10.18653/v1/2021.acl-long.90. URL https://aclanthology.org/2021.acl-long.90.",
+      "title": "When do you need billions of words of pretraining data?",
+      "arxiv_id": null,
+      "doi": "10.18653/v1/2021.acl-long.90",
+      "urls": [
+        "https://aclanthology.org/2021.acl-long.90"
+      ]
+    },
+    {
+      "index": 101,
+      "text": "Zihao Zhao, Eric Wallace, Shi Feng, Dan Klein, and Sameer Singh. Calibrate before use: Improving few-shot performance of language models. ICML, 2021. URL https://arxiv.org/abs/2102.09690.",
+      "title": "Calibrate before use: Improving few-shot performance of language models",
+      "arxiv_id": "2102.09690",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2102.09690"
+      ]
+    },
+    {
+      "index": 102,
+      "text": "Denny Zhou, Nathanael Schärli, Le Hou, Jason Wei, Nathan Scales, Xuezhi Wang, Dale Schuurmans, Olivier Bousquet, Quoc Le, and Ed Chi. Least-to-most prompting enables complex reasoning in large language models. arXiv preprint arXiv:2205.10625, 2022. URL https://arxiv.org/abs/2205.10625.",
+      "title": "Least-to-most prompting enables complex reasoning in large language models",
+      "arxiv_id": "2205.10625",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2205.10625"
+      ]
+    },
+    {
+      "index": 103,
+      "text": "Barret Zoph, Irwan Bello, Sameer Kumar, Nan Du, Yanping Huang, Jeff Dean, Noam Shazeer, and William Fedus. Designing effective sparse expert models. arXiv preprint arXiv:2202.08906, 2022. URL https://arxiv.org/abs/2202.08906.",
+      "title": "Designing effective sparse expert models",
+      "arxiv_id": "2202.08906",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2202.08906"
+      ]
+    }
+  ],
+  "repo_links": [
+    {
+      "url": "https://github.com/inverse-scaling/prize",
+      "kind": "github",
+      "context": "2, and, in some scenarios, do increase with model scale (see the Inverse Scaling Prize 6 https://github.com/inverse-scaling/prize ). Since work on emergent abilities incentivizes scaling language",
+      "in_bibliography": false,
+      "is_primary_candidate": false
+    },
+    {
+      "url": "https://huggingface.co/datasets/wikitext",
+      "kind": "other",
+      "context": "Xiong, James Bradbury, and Richard Socher. Pointer sentinel mixture models, 2016. URL https://huggingface.co/datasets/wikitext .",
+      "in_bibliography": true,
+      "is_primary_candidate": false
+    }
+  ]
+}

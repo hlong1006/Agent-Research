@@ -1,0 +1,8 @@
+{
+  "status": "source_resolution_failed",
+  "source_query_calls": 1,
+  "matches": 0,
+  "source_error": "TIMEOUT",
+  "model_calls": 0,
+  "quality_check_passed": false
+}

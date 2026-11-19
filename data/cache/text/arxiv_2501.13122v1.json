@@ -1,0 +1,2006 @@
+{
+  "extraction_version": 2,
+  "paper_id": "arxiv_2501.13122_v1",
+  "title": "Zero-Shot Verification-guided Chain of Thoughts",
+  "local_pdf_path": null,
+  "sections": {
+    "abstract": "Previous works have demonstrated the effectiveness of Chain-of-Thought (COT) prompts and verifiers in guiding Large Language Models (LLMs) through the space of reasoning. However, most such studies either use a fine-tuned verifier or rely on manually handcrafted few-shot examples. In contrast, in this paper, we focus on LLM-based self-verification of self-generated reasoning steps via COT prompts in a completely zero-shot regime. To explore this setting, we design a new zero-shot prompt, which we call COT STEP, to aid zero-shot decomposition of reasoning steps and design two new zero-shot prompts for LLM-based verifiers. We evaluate the verifiers’ ability to classify the correctness of reasoning chains and explore different ways to use verifier scores in guiding reasoning for various mathematical and commonsense reasoning tasks with different LLMs.",
+    "methodology": "2 Main Components\nIn this section, we discuss the main components of our experiments that are relevant for all our research questions (RQ1-3).\n2.1 Models\nFor our experiments, we primarily focus on two openly-licensed models in the main paper - (1) SOLAR (SOLAR 10.7B Instruct) 1 SOLAR is an instruction-tuned depth-scaled variation of Llama 2. Kim et al. 2024 and (2) Phi3 (Phi 3 Mini 128K Instruct) Abdin et al. 2024 and show additional experiments on other models such as Mistral (Mistral 7B Instruct v0.2) Jiang et al. 2023 and Llama3 (LLama 3.0 8B Instruct) Dubey et al. 2024 in Appendix B.\n[Table 1]\nPrompt Style | GSM8K | GSMH | AQuA | StratQA | CSQA | GSM8K | GSMH | AQuA | StratQA | CSQA\nSOLAR 10.7B Instruct | SOLAR 10.7B Instruct | SOLAR 10.7B Instruct | SOLAR 10.7B Instruct | SOLAR 10.7B Instruct | SOLAR 10.7B Instruct | SOLAR 10.7B Instruct + SC@20 | SOLAR 10.7B Instruct + SC@20 | SOLAR 10.7B Instruct + SC@20 | SOLAR 10.7B Instruct + SC@20 | SOLAR 10.7B Instruct + SC@20\nBase | 17.06 | 5.38 | 6.69 | 31.09 | 63.96 | 17.67 | 7.28 | 30.71 | 65.42 | 72.40\nCOT | 73.62 | 28.96 | 6.69 | 58.47 | 66.67 | 83.40 | 37.38 | 42.9 | 73.10 | 78.79\nPS+ | 68.39 | 26.61 | 10.63 | 30.87 | 51.27 | 84.9 | 39.20 | 47.24 | 69.78 | 80.43\nTAB COT | 65.2 | 26.69 | 8.66 | 52.66 | 65.19 | 80.52 | 36.16 | 41.73 | 73.89 | 80.51\nCOT STEP | 73.54 | 30.63 | 11.02 | 58.95 | 67.32 | 84.91 | 37.45 | 38.58 | 73.76 | 79.85\nPhi3 Mini 128K Instruct | Phi3 Mini 128K Instruct | Phi3 Mini 128K Instruct | Phi3 Mini 128K Instruct | Phi3 Mini 128K Instruct | Phi3 Mini 128K Instruct | Phi3 Mini 128K Instruct + SC@20 | Phi3 Mini 128K Instruct + SC@20 | Phi3 Mini 128K Instruct + SC@20 | Phi3 Mini 128K Instruct + SC@20 | Phi3 Mini 128K Instruct + SC@20\nBase | 51.40 | 24.19 | 19.29 | 9.2 | 69.53 | 77.64 | 38.29 | 45.67 | 40.13 | 73.55\nCOT | 84.84 | 37.6 | 18.89 | 44.63 | 69.37 | 91.28 | 45.03 | 64.57 | 61.75 | 76.33\nPS+ | 81.5 | 36.24 | 14.96 | 17.21 | 56.76 | 90.9 | 46.02 | 66.54 | 55.72 | 75.18\nTAB COT | 73.77 | 32.98 | 12.6 | 45.98 | 67.90 | 86.81 | 44.05 | 57.87 | 63.67 | 74.86\nCOT STEP | 83.25 | 38.59 |\n2.2 Existing Prompts\nIn our experiments, we consider four major existing zero-shot prompt strategies. We describe them here. Note that we use a simplified representation of user-assistant conversational turns to describe the prompt structure for generality and brevity. 2 Different models based on how they were instruction-tuned, require different kinds of templates to represent user-assistant conversational turns which we use accordingly in experiments. The specific template information can be found in Huggingface Wolf et al. 2020 tokenizer configs in the corresponding model pages.\n(P1) Base: Base represents the baseline zero-shot prompting style for question answering that we use. Given a question, such as “What is 2+2?\", the prompt to elicit an answer would look like: “User: Q: What is 2+2? \\n Assistant: A:\".\n(P2) COT: COT (Chain Of Thoughts) represents the standard zero-shot COT prompt Kojima et al. 2022. This can be expressed as “User: Q: What is 2+2? \\n Assistant: Let’s think step by step.\". Such a prompt is designed to prime the models to generate more explicit chain of reasoning steps before producing an answer.\n(P3) PS+: PS+ represents the plan-and-solve zero shot PS+ prompt presented by Wang et al. 2023a as an extension over plain COT. This can be expressed as: “User: Q: What is 2+2? \\n Assistant: A: Let’s first understand the problem, extract relevant variables and their corresponding numerals, and devise a plan. Then, let’s carry out the plan, calculate intermediate variables (pay attention to correct numeral calculation and commonsense), solve the problem step by step, and show the answer.\"\n(P4) TAB COT: TAB COT represents another zero shot prompt originally presented by Ziqi and Lu 2023. This can be expressed as: “User: Q: What is 2+2? \\n Assistant: A: \\n| step | subquestion | process | result\\n\". Such a prompt primes the model to perform chain of thought style reasoning in a tabular format.\nNote that we mainly focus on prompt strategies that do not require any additional data (label-free or not), pseudo-data generation, or involvement in any sophisticated meta-prompting Yuan et al. 2024; Jin et al. 2024; Zhou et al. 2024; Chen et al. 2023; Wan et al. 2023b; Wan et al. 2023a. Such works can be explored in future work. Besides the prompts discussed above (P1-4), Xu et al. 2024 proposed a zero-shot prompt for re-reading the question and Kong et al. 2024 recently proposed role-play-based zero-shot prompting. They can be orthogonal augmentations to any of the existing zero-shot prompts. We do not focus on them for this paper.\n2.3 Our COT STEP Prompt for Thought Decomposition\nMany of our experiments require LLM-based self-verification of the correctness of the reasoning steps induced by COT-styled prompts. However, this requires some strategy to decompose the reasoning steps (or thoughts) to be evaluated separately. In case of few-shot COT prompts, this can be done by providing exemplars with a specific reasoning format that can be exploited to automatically parse reasoning steps. However, that is not possible with zero-shot COT prompts. Most of the existing zero-shot COT prompts discussed above, do not provide any specific formatting constraint that would allow us to systematically demarcate reasoning steps. 3 We can use new lines to decompose reasoning steps but that is a non-ideal heuristic that does not guarantee a semantically meaningful chunking of steps.\nTAB COT is an interesting exception compared to other existing prompts since it does induce the model to follow a specific tabular structure corresponding to the given columns. Thus, we can treat each generated row in the table (based on TAB COT) as a single reasoning step which can be decomposed based on new line markers (“\\n\"). Nevertheless, we generally find the performance of TAB COT to be lower compared to other existing prompts as we will show later. We also find just the basic COT prompt to be a good enough contender (lx@sectionsign3.1). As such, we design a simple variant of the standard zero-shot COT prompt that makes the model always generate thoughts automatically in a structured manner where each thought (reasoning step) is separated cleanly into different numbered steps. We call this prompt as COT STEP.\n(P5) COT STEP: COT STEP is a novel variant of zero-shot COT prompt. This can be expressed as: “User: Q: What is 2+2? \\n Assistant: A: Let’s think step by step.\\n\\nStep 1: \". This prompt primes the model to organize its reasoning steps into numbered steps (Step 1, Step 2, …). Given such structured outputs from COT-STEP, the reasoning steps (or “thoughts\") can easily be decomposed automatically by using ‘Step <number>:’ as a delimiter.\nUser: Here is a question: [QUESTION] For the given question, here is a (potentially partial) reasoning process: [THE REASONING CHAIN SO FAR] Double-check the last reasoning step (STEP [NUMBER]), let’s analyze its correctness to choose the correct option for the following question. Question: Is the last solution (in STEP [NUMBER]) correct? (A) Yes (B) No Assistant: Answer: (\nFigure 1: The R-prompt template used for LLMs to verify/evaluate the last (potentially partial) reasoning step in a given generated reasoning chain. The blue color represents placeholders for the template that is to be filled with the input data-specific information (the question, and generated reasoning step with the last step number).\n2.4 Datasets\nWe evaluate our research questions on five Qusetion Answering-based reasoning datasets - (1) GSM8K Cobbe et al. 2021 (2) GSM-HARD (GSMH) Gao et al. 2023 (3) AQuA Ling et al. 2017 (4) StrategyQA (StratQA) Geva et al. 2021 (5) CommonsenseQA (CSQA) Talmor et al. 2019, which are mathematical reasoning (first three) and commonsense reasoning datasets (last two).\n3 RQ1: COT Prompt Comparisons\nIn this section, we seek to compare the existing zero-shot prompts alongside our COT STE",
+    "setup": "4.1 Self-Verification: Task Setup and Prompts\nTask Setup For self-verification, given an input question and its associated (potentially partial) reasoning chain, the task is to determine whether the last step in the chain is correct or not. 4 We can also evaluate other dimensions such as helpfulness and factual-grounded-ness but in this paper, we focus on correctness. Thus, the self-verification happen at a step-level granularity.\nR-prompt For this task, we design a zero-shot self-verification prompt as shown in Figure 1, which we call R-prompt. The prompt is adapted from the one-shot verification prompt used in Ling et al. 2023 for a simplified zero-shot context.\nCOTR-prompt Similar to Ling et al. 2023, we also explore a COT variant of the R-prompt which we call the COTR-prompt. After the “Assistant: \" in R-Prompt in Figure 1, the COTR-prompt variant replaces “Answer: (\" with the following line: “Answer: Let’s double-check step by step.\\n\".\n4.1.1 Verification Answer Extraction\nFrom Figure 1, “(A)\" represents “Yes\" to the correctness of the given reasoning step whereas “(B)\" represents “No\". Thus, as a heuristic, we then check if \"A)\" is present in the generated response or not. If present, we consider that the LLM predicts the last (potentially partial) reasoning step to be correct, otherwise we consider that it predicts the last step to be incorrect. Given that the R-prompt is primed to immediately generate “A\" or “B\" as an option in the next step, we restrict its maximum generation length to 2. For COTR-prompt, we set the maximum generation length to 512.\n4.1.2 Verification Score Generation\nAbove we discussed how we get the LLM-based self-verification prediction. Here, we discuss how we get a score for the correctness (the answer “(A)\") of the last reasoning step from the LLM. There are two components (C1 and C2) to generating an overall scalar score for a reasoning step.\nC1: Reasoning Step Generation The component C1 returns the average log-probability (token-wise) for the generation of the last reasoning step in the input reasoning chain (that is to be verified). Let us call the returned score (obtained during the generation with COT prompts (from §2.2 and §2.3), e.g., with COT STEP) as s_(C1). Note C1 has nothing to do with the self-verification prompt (R-prompt or COTR-prompt) or verification prediction.\nC2: Reasoning Step Verification The component C2 first calculates the average log-probability (token-wise) of the generation of the response to the verification prompt (R-prompt or COTR-prompt from §4.1). Let us call the returned score as s_(C2). The final value returned by C2 is then:\nvskip-2.84526pts_(c2)=begincasess_(C2)&prediction = (A) log(1-exps_(C2))&prediction = (B)endcases\nThis scoring is reliant on the prediction (answer extraction) from the verification prompt (R-prompt/COTR-prompt) as described in §4.1.1. s_(c2) is designed to correlate positively with the probability of correctness of the given reasoning step.\nUnification: The two scores s_(C1) and s_(C2) are then averaged and exponentiated to return the final unified scalar score (s_f):\ns_f=exp(fracs_(C1)+s_(C2)2)\nWe take inspiration from Xie et al. 2023 in incorporating both the generation probability of the reasoning step and the probability of verification prediction for the final score of the reasoning step. However, unlike Xie et al. 2023, our approach is simpler in that we take a simple average instead of introducing new tunable hyperparameters. In Appendix B, we also discuss some ablation experiments where we use only C2 for scoring. There, we show that C1 is required for the best performance.\n[Table 2]\n| Question Source: GSM8K | Question Source: GSM8K | Question Source: GSM8K | Question Source: GSM8K | Question Source: GSM8K | Question Source: CSQA | Question Source: CSQA | Question Source: CSQA | Question Source: CSQA | Question Source: CSQA\nVerifier Setup | Acc | TNR | TPR | Prec | F1 | Acc | TNR | TPR | Prec | F1\nReasoning Chain Generation Prompt: TAB COT | Reasoning Chain Generation Prompt: TAB COT | Reasoning Chain Generation Prompt: TAB COT | Reasoning Chain Generation Prompt: TAB COT | Reasoning Chain Generation Prompt: TAB COT | Reasoning Chain Generation Prompt: TAB COT | Reasoning Chain Generation Prompt: TAB COT | Reasoning Chain Generation Prompt: TAB COT | Reasoning Chain Generation Prompt: TAB COT | Reasoning Chain Generation Prompt: TAB COT | Reasoning Chain Generation Prompt: TAB COT\nSOLAR + R-prompt | 57.15 | 16.9 | 97.40 | 53.96 | 69.45 | 52.85 | 9.6 | 96.1 | 51.53 | 67.09\nSOLAR + COTR-prompt | 67.30 | 49.8 | 84.8 | 62.82 | 72.17 | 53.55 | 30.60 | 76.5 | 52.43 | 62.22\nPhi3 + R-prompt | 61.35 | 28.7 | 94.0 | 56.87 | 70.86 | 49.4 | 56.90 | 41.9 | 49.29 | 45.30\nPhi3 + COTR-prompt | 80.2 | 73.5 | 86.9 | 76.63 | 81.44 | 51.95 | 15.0 | 88.9 | 51.12 | 64.91\nReasoning Chain Generation Prompt: COT STEP | Reasoning Chain Generation Prompt: COT STEP | Reasoning Chain Generation Prompt: COT STEP | Reasoning Chain Generation Prompt: COT STEP | Reasoning Chain Generation Prompt: COT STEP | Reasoning Chain Generation Prompt: COT STEP | Reasoning Chain Generati\nAppendix A Search Hyperparameters\nFor step-wise greedy search (SG), at each turn, we generate k=5 reasoning steps. When combining SG with SC, at the first turn we generate 20 reasoning steps. We keep all the 20 reasoning steps and independently continue 20 reasoning chains. Each of the 20 chains use SG as before from the second turn (generating k=5 candidates and greedily selecting the maximum scoring candidate). In the end, we get 20 reasoning chains with 20 corresponding answers. We then apply majority voting.\nFor step-wise beam search (SB), we use a beam width of 16. That is, at every turn, we generate 16 reasoning steps per b (let us say) beam (initially 1). If at least 16 beams have reached terminal status (i.e. the end of sequence marker is reached by each of the chains in the beams) among the 16b beams, we stop the search and return the majori",
+    "experiments": "Appendix B Additional Results\nIn this section, we share several additional experimental results.\nB.1 Zero Shot Prompt Comparisons with Other LLMs\nIn Table 6, we compare the zero shot prompt performance (including step-wise greedy search with COT STEP) of other LLM models like Mistral (Mistral 7B Instruct v0.2) Jiang et al. 2023 and Llama3 (LLama 3.0 8B Instruct) Dubey et al. 2024. We observe the same patterns that we did with SOLAR 10.7B and Phi3 in the main paper.\nB.2 Evaluating Self-Verification\nIn Table 7, we present an extended version of Table 2. We present the results on more correctness classification datasets generated from reasoning chains of other COT prompts (PS+, COT) and results by more LLM verifiers (Llama3, Mistral). In case of prompts like COT/PS+, we use new-line to decompose reasoning steps. For the mathematical datasets (based on GSM8K), we find that COT STEP reasoning chains lead to the best for most (if not all) LLM models as verifier (with COTR prompt) on balance (Accuracy, F1 measures). This further justifies the choice of COT STEP. R-prompt tends to remain highly biased towards either rejecting any reasoning chain as incorrect (increasing true negative rate at a high cost of true positive rate) or accepting any reasoning chain as correct (increasing true positive rate at a high cost of true negative rate). COTR-prompt, in contrast, tends to have a better balance. For commonsense reasoning-based datasets (based on CommonsenseQA as the question source), our observations remain similar to before as discussed in the main paper.\nB.3 TAB COT vs COT STEP\nBoth TAB COT and COT STEP allows a principled way to automatically parse reasoning steps in a zero-shot regime. As such, we compare these two prompting strategy a bit more closely. First, we check the potential of using verifier scores for adjusting self-consistency aggregations. Table 8 is an extension of Table 3 that includes result of TAB COT with the three proposed (lx@sectionsign5.1 verifier score-based aggregation strategies (Max, Weighted, and Filter) to augment self-consistency. The observations are similar to before. Even for TAB COT the majority voting baseline remains a strong contended and neither of the three policies outperform it substantially. However, when comparing COT STEP against TAB COT, COT STEP appears to generally perform better. Second, we also check the potential of using TAB COT decomposition with verifier scores to search the reasoning space via step-wise greedy search (SG) or step-wise beam search. In Table 9, we extend Table 4 with results from TAB COT showing its performance with step-wise greedy search (with and without self-consistency). In Table 10, we extend Table 5 with results from TAB COT showing its performance with step-wise beam search. In both cases, we find COT STEP to perform much better than TAB COT in general.\nB.4 Verification Score Ablation\nIn this section we conduct a short ablation study to check whether component C1 (described in lx@sectionsign4.1.2 for verifier score computation is important or not. We compare the performance of Phi3 and SOLAR while using them as verifiers with and without C1 for scoring and guiding them through the step-wise greedy search (SG). In Table 11, we report the results. The results show that removing C1 generally tend to harm the performance of SG - thus, underscoring the importance of the component.",
+    "limitations": "8 Limitations\nWe utilize an automatic way of constructing correctness classification dataset. However, this method is not perfect - for it assumes that just because the predicted answer is correct the reasoning chain as a whole is correct. In some cases that may not be true Lanham et al. 2023. However, this is a trade-off to make to get the benefit of automaticity. There exists some data with step-level ground truth verification scores Cobbe et al. 2021; Lightman et al. 2024 however only the automated construction offers a way to conveniently evaluate the verification of different prompts for reasoning step generation."
+  },
+  "extracted_text": "=== ABSTRACT ===\nPrevious works have demonstrated the effectiveness of Chain-of-Thought (COT) prompts and verifiers in guiding Large Language Models (LLMs) through the space of reasoning. However, most such studies either use a fine-tuned verifier or rely on manually handcrafted few-shot examples. In contrast, in this paper, we focus on LLM-based self-verification of self-generated reasoning steps via COT prompts in a completely zero-shot regime. To explore this setting, we design a new zero-shot prompt, which we call COT STEP, to aid zero-shot decomposition of reasoning steps and design two new zero-shot prompts for LLM-based verifiers. We evaluate the verifiers’ ability to classify the correctness of reasoning chains and explore different ways to use verifier scores in guiding reasoning for various mathematical and commonsense reasoning tasks with different LLMs.\n\n=== METHODOLOGY ===\n2 Main Components\nIn this section, we discuss the main components of our experiments that are relevant for all our research questions (RQ1-3).\n2.1 Models\nFor our experiments, we primarily focus on two openly-licensed models in the main paper - (1) SOLAR (SOLAR 10.7B Instruct) 1 SOLAR is an instruction-tuned depth-scaled variation of Llama 2. Kim et al. 2024 and (2) Phi3 (Phi 3 Mini 128K Instruct) Abdin et al. 2024 and show additional experiments on other models such as Mistral (Mistral 7B Instruct v0.2) Jiang et al. 2023 and Llama3 (LLama 3.0 8B Instruct) Dubey et al. 2024 in Appendix B.\n[Table 1]\nPrompt Style | GSM8K | GSMH | AQuA | StratQA | CSQA | GSM8K | GSMH | AQuA | StratQA | CSQA\nSOLAR 10.7B Instruct | SOLAR 10.7B Instruct | SOLAR 10.7B Instruct | SOLAR 10.7B Instruct | SOLAR 10.7B Instruct | SOLAR 10.7B Instruct | SOLAR 10.7B Instruct + SC@20 | SOLAR 10.7B Instruct + SC@20 | SOLAR 10.7B Instruct + SC@20 | SOLAR 10.7B Instruct + SC@20 | SOLAR 10.7B Instruct + SC@20\nBase | 17.06 | 5.38 | 6.69 | 31.09 | 63.96 | 17.67 | 7.28 | 30.71 | 65.42 | 72.40\nCOT | 73.62 | 28.96 | 6.69 | 58.47 | 66.67 | 83.40 | 37.38 | 42.9 | 73.10 | 78.79\nPS+ | 68.39 | 26.61 | 10.63 | 30.87 | 51.27 | 84.9 | 39.20 | 47.24 | 69.78 | 80.43\nTAB COT | 65.2 | 26.69 | 8.66 | 52.66 | 65.19 | 80.52 | 36.16 | 41.73 | 73.89 | 80.51\nCOT STEP | 73.54 | 30.63 | 11.02 | 58.95 | 67.32 | 84.91 | 37.45 | 38.58 | 73.76 | 79.85\nPhi3 Mini 128K Instruct | Phi3 Mini 128K Instruct | Phi3 Mini 128K Instruct | Phi3 Mini 128K Instruct | Phi3 Mini 128K Instruct | Phi3 Mini 128K Instruct | Phi3 Mini 128K Instruct + SC@20 | Phi3 Mini 128K Instruct + SC@20 | Phi3 Mini 128K Instruct + SC@20 | Phi3 Mini 128K Instruct + SC@20 | Phi3 Mini 128K Instruct + SC@20\nBase | 51.40 | 24.19 | 19.29 | 9.2 | 69.53 | 77.64 | 38.29 | 45.67 | 40.13 | 73.55\nCOT | 84.84 | 37.6 | 18.89 | 44.63 | 69.37 | 91.28 | 45.03 | 64.57 | 61.75 | 76.33\nPS+ | 81.5 | 36.24 | 14.96 | 17.21 | 56.76 | 90.9 | 46.02 | 66.54 | 55.72 | 75.18\nTAB COT | 73.77 | 32.98 | 12.6 | 45.98 | 67.90 | 86.81 | 44.05 | 57.87 | 63.67 | 74.86\nCOT STEP | 83.25 | 38.59 |\n2.2 Existing Prompts\nIn our experiments, we consider four major existing zero-shot prompt strategies. We describe them here. Note that we use a simplified representation of user-assistant conversational turns to describe the prompt structure for generality and brevity. 2 Different models based on how they were instruction-tuned, require different kinds of templates to represent user-assistant conversational turns which we use accordingly in experiments. The specific template information can be found in Huggingface Wolf et al. 2020 tokenizer configs in the corresponding model pages.\n(P1) Base: Base represents the baseline zero-shot prompting style for question answering that we use. Given a question, such as “What is 2+2?\", the prompt to elicit an answer would look like: “User: Q: What is 2+2? \\n Assistant: A:\".\n(P2) COT: COT (Chain Of Thoughts) represents the standard zero-shot COT prompt Kojima et al. 2022. This can be expressed as “User: Q: What is 2+2? \\n Assistant: Let’s think step by step.\". Such a prompt is designed to prime the models to generate more explicit chain of reasoning steps before producing an answer.\n(P3) PS+: PS+ represents the plan-and-solve zero shot PS+ prompt presented by Wang et al. 2023a as an extension over plain COT. This can be expressed as: “User: Q: What is 2+2? \\n Assistant: A: Let’s first understand the problem, extract relevant variables and their corresponding numerals, and devise a plan. Then, let’s carry out the plan, calculate intermediate variables (pay attention to correct numeral calculation and commonsense), solve the problem step by step, and show the answer.\"\n(P4) TAB COT: TAB COT represents another zero shot prompt originally presented by Ziqi and Lu 2023. This can be expressed as: “User: Q: What is 2+2? \\n Assistant: A: \\n| step | subquestion | process | result\\n\". Such a prompt primes the model to perform chain of thought style reasoning in a tabular format.\nNote that we mainly focus on prompt strategies that do not require any additional data (label-free or not), pseudo-data generation, or involvement in any sophisticated meta-prompting Yuan et al. 2024; Jin et al. 2024; Zhou et al. 2024; Chen et al. 2023; Wan et al. 2023b; Wan et al. 2023a. Such works can be explored in future work. Besides the prompts discussed above (P1-4), Xu et al. 2024 proposed a zero-shot prompt for re-reading the question and Kong et al. 2024 recently proposed role-play-based zero-shot prompting. They can be orthogonal augmentations to any of the existing zero-shot prompts. We do not focus on them for this paper.\n2.3 Our COT STEP Prompt for Thought Decomposition\nMany of our experiments require LLM-based self-verification of the correctness of the reasoning steps induced by COT-styled prompts. However, this requires some strategy to decompose the reasoning steps (or thoughts) to be evaluated separately. In case of few-shot COT prompts, this can be done by providing exemplars with a specific reasoning format that can be exploited to automatically parse reasoning steps. However, that is not possible with zero-shot COT prompts. Most of the existing zero-shot COT prompts discussed above, do not provide any specific formatting constraint that would allow us to systematically demarcate reasoning steps. 3 We can use new lines to decompose reasoning steps but that is a non-ideal heuristic that does not guarantee a semantically meaningful chunking of steps.\nTAB COT is an interesting exception compared to other existing prompts since it does induce the model to follow a specific tabular structure corresponding to the given columns. Thus, we can treat each generated row in the table (based on TAB COT) as a single reasoning step which can be decomposed based on new line markers (“\\n\"). Nevertheless, we generally find the performance of TAB COT to be lower compared to other existing prompts as we will show later. We also find just the basic COT prompt to be a good enough contender (lx@sectionsign3.1). As such, we design a simple variant of the standard zero-shot COT prompt that makes the model always generate thoughts automatically in a structured manner where each thought (reasoning step) is separated cleanly into different numbered steps. We call this prompt as COT STEP.\n(P5) COT STEP: COT STEP is a novel variant of zero-shot COT prompt. This can be expressed as: “User: Q: What is 2+2? \\n Assistant: A: Let’s think step by step.\\n\\nStep 1: \". This prompt primes the model to organize its reasoning steps into numbered steps (Step 1, Step 2, …). Given such structured outputs from COT-STEP, the reasoning steps (or “thoughts\") can easily be decomposed automatically by using ‘Step <number>:’ as a delimiter.\nUser: Here is a question: [QUESTION] For the given question, here is a (potentially partial) reasoning process: [THE REASONING CHAIN SO FAR] Double-check the last reasoning step (STEP [NUMBER]), let’s analyze its correctness to choose the correct option for the following question. Question: Is the last solution (in STEP [NUMBER]) correct? (A) Yes (B) No Assistant: Answer: (\nFigure 1: The R-prompt template used for LLMs to verify/evaluate the last (potentially partial) reasoning step in a given generated reasoning chain. The blue color represents placeholders for the template that is to be filled with the input data-specific information (the question, and generated reasoning step with the last step number).\n2.4 Datasets\nWe evaluate our research questions on five Qusetion Answering-based reasoning datasets - (1) GSM8K Cobbe et al. 2021 (2) GSM-HARD (GSMH) Gao et al. 2023 (3) AQuA Ling et al. 2017 (4) StrategyQA (StratQA) Geva et al. 2021 (5) CommonsenseQA (CSQA) Talmor et al. 2019, which are mathematical reasoning (first three) and commonsense reasoning datasets (last two).\n3 RQ1: COT Prompt Comparisons\nIn this section, we seek to compare the existing zero-shot prompts alongside our COT STE\n\n=== SETUP ===\n4.1 Self-Verification: Task Setup and Prompts\nTask Setup For self-verification, given an input question and its associated (potentially partial) reasoning chain, the task is to determine whether the last step in the chain is correct or not. 4 We can also evaluate other dimensions such as helpfulness and factual-grounded-ness but in this paper, we focus on correctness. Thus, the self-verification happen at a step-level granularity.\nR-prompt For this task, we design a zero-shot self-verification prompt as shown in Figure 1, which we call R-prompt. The prompt is adapted from the one-shot verification prompt used in Ling et al. 2023 for a simplified zero-shot context.\nCOTR-prompt Similar to Ling et al. 2023, we also explore a COT variant of the R-prompt which we call the COTR-prompt. After the “Assistant: \" in R-Prompt in Figure 1, the COTR-prompt variant replaces “Answer: (\" with the following line: “Answer: Let’s double-check step by step.\\n\".\n4.1.1 Verification Answer Extraction\nFrom Figure 1, “(A)\" represents “Yes\" to the correctness of the given reasoning step whereas “(B)\" represents “No\". Thus, as a heuristic, we then check if \"A)\" is present in the generated response or not. If present, we consider that the LLM predicts the last (potentially partial) reasoning step to be correct, otherwise we consider that it predicts the last step to be incorrect. Given that the R-prompt is primed to immediately generate “A\" or “B\" as an option in the next step, we restrict its maximum generation length to 2. For COTR-prompt, we set the maximum generation length to 512.\n4.1.2 Verification Score Generation\nAbove we discussed how we get the LLM-based self-verification prediction. Here, we discuss how we get a score for the correctness (the answer “(A)\") of the last reasoning step from the LLM. There are two components (C1 and C2) to generating an overall scalar score for a reasoning step.\nC1: Reasoning Step Generation The component C1 returns the average log-probability (token-wise) for the generation of the last reasoning step in the input reasoning chain (that is to be verified). Let us call the returned score (obtained during the generation with COT prompts (from §2.2 and §2.3), e.g., with COT STEP) as s_(C1). Note C1 has nothing to do with the self-verification prompt (R-prompt or COTR-prompt) or verification prediction.\nC2: Reasoning Step Verification The component C2 first calculates the average log-probability (token-wise) of the generation of the response to the verification prompt (R-prompt or COTR-prompt from §4.1). Let us call the returned score as s_(C2). The final value returned by C2 is then:\nvskip-2.84526pts_(c2)=begincasess_(C2)&prediction = (A) log(1-exps_(C2))&prediction = (B)endcases\nThis scoring is reliant on the prediction (answer extraction) from the verification prompt (R-prompt/COTR-prompt) as described in §4.1.1. s_(c2) is designed to correlate positively with the probability of correctness of the given reasoning step.\nUnification: The two scores s_(C1) and s_(C2) are then averaged and exponentiated to return the final unified scalar score (s_f):\ns_f=exp(fracs_(C1)+s_(C2)2)\nWe take inspiration from Xie et al. 2023 in incorporating both the generation probability of the reasoning step and the probability of verification prediction for the final score of the reasoning step. However, unlike Xie et al. 2023, our approach is simpler in that we take a simple average instead of introducing new tunable hyperparameters. In Appendix B, we also discuss some ablation experiments where we use only C2 for scoring. There, we show that C1 is required for the best performance.\n[Table 2]\n| Question Source: GSM8K | Question Source: GSM8K | Question Source: GSM8K | Question Source: GSM8K | Question Source: GSM8K | Question Source: CSQA | Question Source: CSQA | Question Source: CSQA | Question Source: CSQA | Question Source: CSQA\nVerifier Setup | Acc | TNR | TPR | Prec | F1 | Acc | TNR | TPR | Prec | F1\nReasoning Chain Generation Prompt: TAB COT | Reasoning Chain Generation Prompt: TAB COT | Reasoning Chain Generation Prompt: TAB COT | Reasoning Chain Generation Prompt: TAB COT | Reasoning Chain Generation Prompt: TAB COT | Reasoning Chain Generation Prompt: TAB COT | Reasoning Chain Generation Prompt: TAB COT | Reasoning Chain Generation Prompt: TAB COT | Reasoning Chain Generation Prompt: TAB COT | Reasoning Chain Generation Prompt: TAB COT | Reasoning Chain Generation Prompt: TAB COT\nSOLAR + R-prompt | 57.15 | 16.9 | 97.40 | 53.96 | 69.45 | 52.85 | 9.6 | 96.1 | 51.53 | 67.09\nSOLAR + COTR-prompt | 67.30 | 49.8 | 84.8 | 62.82 | 72.17 | 53.55 | 30.60 | 76.5 | 52.43 | 62.22\nPhi3 + R-prompt | 61.35 | 28.7 | 94.0 | 56.87 | 70.86 | 49.4 | 56.90 | 41.9 | 49.29 | 45.30\nPhi3 + COTR-prompt | 80.2 | 73.5 | 86.9 | 76.63 | 81.44 | 51.95 | 15.0 | 88.9 | 51.12 | 64.91\nReasoning Chain Generation Prompt: COT STEP | Reasoning Chain Generation Prompt: COT STEP | Reasoning Chain Generation Prompt: COT STEP | Reasoning Chain Generation Prompt: COT STEP | Reasoning Chain Generation Prompt: COT STEP | Reasoning Chain Generation Prompt: COT STEP | Reasoning Chain Generati\nAppendix A Search Hyperparameters\nFor step-wise greedy search (SG), at each turn, we generate k=5 reasoning steps. When combining SG with SC, at the first turn we generate 20 reasoning steps. We keep all the 20 reasoning steps and independently continue 20 reasoning chains. Each of the 20 chains use SG as before from the second turn (generating k=5 candidates and greedily selecting the maximum scoring candidate). In the end, we get 20 reasoning chains with 20 corresponding answers. We then apply majority voting.\nFor step-wise beam search (SB), we use a beam width of 16. That is, at every turn, we generate 16 reasoning steps per b (let us say) beam (initially 1). If at least 16 beams have reached terminal status (i.e. the end of sequence marker is reached by each of the chains in the beams) among the 16b beams, we stop the search and return the majori\n\n=== EXPERIMENTS ===\nAppendix B Additional Results\nIn this section, we share several",
+  "source_quality": {
+    "heading": "heading",
+    "parserStatus": "success",
+    "source": "ar5iv",
+    "sourceFormat": "html",
+    "coverage": "complete",
+    "coverageStatus": "complete",
+    "missingSections": [],
+    "codeStatus": "not_found",
+    "codeUrls": [],
+    "htmlStatus": "ok",
+    "htmlSource": "ar5iv",
+    "htmlAttempts": [
+      {
+        "source": "ar5iv",
+        "status": "ok"
+      }
+    ]
+  },
+  "tables": [
+    {
+      "caption": "Comparison of accuracy from different prompting strategies across different datasets. GSMH represents GSM-HARD, StratQA represents StrategyQA, and CSQA represents CommonsenseQA. SC@20 represents Self-consistency with majority voting of 20 sample generations. We bold the best result per block per dataset.",
+      "label": "Table 1",
+      "rows": [
+        [
+          "Prompt Style",
+          "GSM8K",
+          "GSMH",
+          "AQuA",
+          "StratQA",
+          "CSQA",
+          "GSM8K",
+          "GSMH",
+          "AQuA",
+          "StratQA",
+          "CSQA"
+        ],
+        [
+          "SOLAR 10.7B Instruct",
+          "SOLAR 10.7B Instruct",
+          "SOLAR 10.7B Instruct",
+          "SOLAR 10.7B Instruct",
+          "SOLAR 10.7B Instruct",
+          "SOLAR 10.7B Instruct",
+          "SOLAR 10.7B Instruct + SC@20",
+          "SOLAR 10.7B Instruct + SC@20",
+          "SOLAR 10.7B Instruct + SC@20",
+          "SOLAR 10.7B Instruct + SC@20",
+          "SOLAR 10.7B Instruct + SC@20"
+        ],
+        [
+          "Base",
+          "17.06",
+          "5.38",
+          "6.69",
+          "31.09",
+          "63.96",
+          "17.67",
+          "7.28",
+          "30.71",
+          "65.42",
+          "72.40"
+        ],
+        [
+          "COT",
+          "73.62",
+          "28.96",
+          "6.69",
+          "58.47",
+          "66.67",
+          "83.40",
+          "37.38",
+          "42.9",
+          "73.10",
+          "78.79"
+        ],
+        [
+          "PS+",
+          "68.39",
+          "26.61",
+          "10.63",
+          "30.87",
+          "51.27",
+          "84.9",
+          "39.20",
+          "47.24",
+          "69.78",
+          "80.43"
+        ],
+        [
+          "TAB COT",
+          "65.2",
+          "26.69",
+          "8.66",
+          "52.66",
+          "65.19",
+          "80.52",
+          "36.16",
+          "41.73",
+          "73.89",
+          "80.51"
+        ],
+        [
+          "COT STEP",
+          "73.54",
+          "30.63",
+          "11.02",
+          "58.95",
+          "67.32",
+          "84.91",
+          "37.45",
+          "38.58",
+          "73.76",
+          "79.85"
+        ],
+        [
+          "Phi3 Mini 128K Instruct",
+          "Phi3 Mini 128K Instruct",
+          "Phi3 Mini 128K Instruct",
+          "Phi3 Mini 128K Instruct",
+          "Phi3 Mini 128K Instruct",
+          "Phi3 Mini 128K Instruct",
+          "Phi3 Mini 128K Instruct + SC@20",
+          "Phi3 Mini 128K Instruct + SC@20",
+          "Phi3 Mini 128K Instruct + SC@20",
+          "Phi3 Mini 128K Instruct + SC@20",
+          "Phi3 Mini 128K Instruct + SC@20"
+        ],
+        [
+          "Base",
+          "51.40",
+          "24.19",
+          "19.29",
+          "9.2",
+          "69.53",
+          "77.64",
+          "38.29",
+          "45.67",
+          "40.13",
+          "73.55"
+        ],
+        [
+          "COT",
+          "84.84",
+          "37.6",
+          "18.89",
+          "44.63",
+          "69.37",
+          "91.28",
+          "45.03",
+          "64.57",
+          "61.75",
+          "76.33"
+        ],
+        [
+          "PS+",
+          "81.5",
+          "36.24",
+          "14.96",
+          "17.21",
+          "56.76",
+          "90.9",
+          "46.02",
+          "66.54",
+          "55.72",
+          "75.18"
+        ],
+        [
+          "TAB COT",
+          "73.77",
+          "32.98",
+          "12.6",
+          "45.98",
+          "67.90",
+          "86.81",
+          "44.05",
+          "57.87",
+          "63.67",
+          "74.86"
+        ],
+        [
+          "COT STEP",
+          "83.25",
+          "38.59",
+          "15.75",
+          "51.0",
+          "71.75",
+          "90.75",
+          "45.49",
+          "65.75",
+          "63.49",
+          "77.07"
+        ]
+      ],
+      "section": "2.1 Models"
+    },
+    {
+      "caption": "Performance of SOLAR and Phi3 on our four correctness classification datasets - 1. (COT STEP, GSM8K), 2. (COT STEP, CSQA), 3. (TAB COT, GSM8K), and 4. (TAB COT, CSQA). We bold the best result per dataset. Acc represents Accuracy, TNR represents True Negate Rate, TPR represents True Positive Rate (equivalent to recall), Prec represents Precision. SOLAR represents SOLAR 10.7B Instruct; Mistral represents Mistral 7B Instruct v0.2; LLama3 represents Llama 3.0 8B Instruct; Phi3 represents Phi3 Mini 128K Instruct.",
+      "label": "Table 2",
+      "rows": [
+        [
+          "",
+          "Question Source: GSM8K",
+          "Question Source: GSM8K",
+          "Question Source: GSM8K",
+          "Question Source: GSM8K",
+          "Question Source: GSM8K",
+          "Question Source: CSQA",
+          "Question Source: CSQA",
+          "Question Source: CSQA",
+          "Question Source: CSQA",
+          "Question Source: CSQA"
+        ],
+        [
+          "Verifier Setup",
+          "Acc",
+          "TNR",
+          "TPR",
+          "Prec",
+          "F1",
+          "Acc",
+          "TNR",
+          "TPR",
+          "Prec",
+          "F1"
+        ],
+        [
+          "Reasoning Chain Generation Prompt: TAB COT",
+          "Reasoning Chain Generation Prompt: TAB COT",
+          "Reasoning Chain Generation Prompt: TAB COT",
+          "Reasoning Chain Generation Prompt: TAB COT",
+          "Reasoning Chain Generation Prompt: TAB COT",
+          "Reasoning Chain Generation Prompt: TAB COT",
+          "Reasoning Chain Generation Prompt: TAB COT",
+          "Reasoning Chain Generation Prompt: TAB COT",
+          "Reasoning Chain Generation Prompt: TAB COT",
+          "Reasoning Chain Generation Prompt: TAB COT",
+          "Reasoning Chain Generation Prompt: TAB COT"
+        ],
+        [
+          "SOLAR + R-prompt",
+          "57.15",
+          "16.9",
+          "97.40",
+          "53.96",
+          "69.45",
+          "52.85",
+          "9.6",
+          "96.1",
+          "51.53",
+          "67.09"
+        ],
+        [
+          "SOLAR + COTR-prompt",
+          "67.30",
+          "49.8",
+          "84.8",
+          "62.82",
+          "72.17",
+          "53.55",
+          "30.60",
+          "76.5",
+          "52.43",
+          "62.22"
+        ],
+        [
+          "Phi3 + R-prompt",
+          "61.35",
+          "28.7",
+          "94.0",
+          "56.87",
+          "70.86",
+          "49.4",
+          "56.90",
+          "41.9",
+          "49.29",
+          "45.30"
+        ],
+        [
+          "Phi3 + COTR-prompt",
+          "80.2",
+          "73.5",
+          "86.9",
+          "76.63",
+          "81.44",
+          "51.95",
+          "15.0",
+          "88.9",
+          "51.12",
+          "64.91"
+        ],
+        [
+          "Reasoning Chain Generation Prompt: COT STEP",
+          "Reasoning Chain Generation Prompt: COT STEP",
+          "Reasoning Chain Generation Prompt: COT STEP",
+          "Reasoning Chain Generation Prompt: COT STEP",
+          "Reasoning Chain Generation Prompt: COT STEP",
+          "Reasoning Chain Generation Prompt: COT STEP",
+          "Reasoning Chain Generation Prompt: COT STEP",
+          "Reasoning Chain Generation Prompt: COT STEP",
+          "Reasoning Chain Generation Prompt: COT STEP",
+          "Reasoning Chain Generation Prompt: COT STEP",
+          "Reasoning Chain Generation Prompt: COT STEP"
+        ],
+        [
+          "SOLAR + R-prompt",
+          "55.75",
+          "12.7",
+          "98.8",
+          "53.09",
+          "69.07",
+          "50.2",
+          "1.7",
+          "98.7",
+          "50.10",
+          "66.47"
+        ],
+        [
+          "SOLAR + COTR-prompt",
+          "83.90",
+          "74.7",
+          "93.10",
+          "78.63",
+          "85.26",
+          "49.5",
+          "29.80",
+          "69.20",
+          "49.64",
+          "57.81"
+        ],
+        [
+          "Phi3 + R-prompt",
+          "59.8",
+          "22.7",
+          "96.90",
+          "55.63",
+          "70.68",
+          "45.4",
+          "57.50",
+          "33.30",
+          "43.93",
+          "37.88"
+        ],
+        [
+          "Phi3 + COTR-prompt",
+          "75.2",
+          "60.20",
+          "90.2",
+          "69.40",
+          "78.44",
+          "50.4",
+          "10.2",
+          "90.60",
+          "50.22",
+          "64.62"
+        ]
+      ],
+      "section": "4.1.2 Verification Score Generation"
+    },
+    {
+      "caption": "Comparison of accuracies on GSM8K and CSQA using different policies of utilizing verifier scores in Self-Consistency. SC represents self-consistency with majority voting. SC (Max) represents the use of Max policy on self-consistency. SC (Weighted) represents the use of Weighted policy on self-consistency. SC (Filter) represents the use of Filter policy on self-consistency. In all cases, 20 samples were generated.",
+      "label": "Table 3",
+      "rows": [
+        [
+          "Prompt Style",
+          "GSM8K",
+          "CSQA"
+        ],
+        [
+          "SOLAR 10.7B Instruct",
+          "SOLAR 10.7B Instruct",
+          "SOLAR 10.7B Instruct"
+        ],
+        [
+          "COT STEP + SC",
+          "84.91",
+          "79.85"
+        ],
+        [
+          "COT STEP + SC (Max)",
+          "79.91",
+          "76.82"
+        ],
+        [
+          "COT STEP + SC (Weighted)",
+          "84.76",
+          "79.94"
+        ],
+        [
+          "COT STEP + SC (Filter)",
+          "84.99",
+          "79.94"
+        ],
+        [
+          "Phi3 Mini 128K Instruct",
+          "Phi3 Mini 128K Instruct",
+          "Phi3 Mini 128K Instruct"
+        ],
+        [
+          "COT STEP + SC",
+          "90.75",
+          "77.07"
+        ],
+        [
+          "COT STEP + SC (Max)",
+          "87.34",
+          "73.96"
+        ],
+        [
+          "COT STEP + SC (Weighted)",
+          "90.68",
+          "76.66"
+        ],
+        [
+          "COT STEP + SC (Filter)",
+          "90.37",
+          "76.90"
+        ]
+      ],
+      "section": "5.1 Verifier Score-based Self-Consistency"
+    },
+    {
+      "caption": "Comparison of accuracy across different datasets. SQA represents StrategyQA. SG represents Step-wise Greedy Search. SC@20 represents Self-consistency with majority voting of 20 sample generations. We bold the best result per block per dataset.",
+      "label": "Table 4",
+      "rows": [
+        [
+          "Prompt Style",
+          "GSM8K",
+          "GSMH",
+          "AQuA",
+          "SQA",
+          "CSQA",
+          "GSM8K",
+          "GSMH",
+          "AQuA",
+          "SQA",
+          "CSQA"
+        ],
+        [
+          "SOLAR 10.7B Instruct",
+          "SOLAR 10.7B Instruct",
+          "SOLAR 10.7B Instruct",
+          "SOLAR 10.7B Instruct",
+          "SOLAR 10.7B Instruct",
+          "SOLAR 10.7B Instruct",
+          "SOLAR 10.7B Instruct + SC@20",
+          "SOLAR 10.7B Instruct + SC@20",
+          "SOLAR 10.7B Instruct + SC@20",
+          "SOLAR 10.7B Instruct + SC@20",
+          "SOLAR 10.7B Instruct + SC@20"
+        ],
+        [
+          "COT STEP",
+          "73.54",
+          "30.63",
+          "11.02",
+          "58.95",
+          "67.32",
+          "84.91",
+          "37.45",
+          "38.58",
+          "73.76",
+          "79.85"
+        ],
+        [
+          "COT STEP + SG",
+          "76.50",
+          "32.07",
+          "15.75",
+          "55.85",
+          "68.71",
+          "83.78",
+          "35.71",
+          "42.13",
+          "73.41",
+          "79.28"
+        ],
+        [
+          "Phi3 Mini 128K Instruct",
+          "Phi3 Mini 128K Instruct",
+          "Phi3 Mini 128K Instruct",
+          "Phi3 Mini 128K Instruct",
+          "Phi3 Mini 128K Instruct",
+          "Phi3 Mini 128K Instruct",
+          "Phi3 Mini 128K Instruct + SC@20",
+          "Phi3 Mini 128K Instruct + SC@20",
+          "Phi3 Mini 128K Instruct + SC@20",
+          "Phi3 Mini 128K Instruct + SC@20",
+          "Phi3 Mini 128K Instruct + SC@20"
+        ],
+        [
+          "COT STEP",
+          "83.25",
+          "38.59",
+          "15.75",
+          "51",
+          "71.75",
+          "90.75",
+          "45.49",
+          "65.75",
+          "63.49",
+          "77.07"
+        ],
+        [
+          "COT STEP + SG",
+          "85.37",
+          "39.65",
+          "23.23",
+          "52.97",
+          "73.2",
+          "90.30",
+          "45.64",
+          "67.32",
+          "64.54",
+          "77.56"
+        ]
+      ],
+      "section": "5.1 Verifier Score-based Self-Consistency"
+    },
+    {
+      "caption": "Comparison of accuracy from Step-wise Greedy (SG) search and Step-wise Beam (SB) search - both with Self-Consistency (SC) on GSM8K and CSQA (CommonsenseQA). SC represents Self-consistency with majority voting of 20 sample generations. We bold the best result per block per dataset.",
+      "label": "Table 5",
+      "rows": [
+        [
+          "Prompt Style",
+          "GSM8K",
+          "CSQA"
+        ],
+        [
+          "SOLAR 11B Instruct",
+          "SOLAR 11B Instruct",
+          "SOLAR 11B Instruct"
+        ],
+        [
+          "COT STEP + SG + SC",
+          "83.78",
+          "79.28"
+        ],
+        [
+          "COT STEP + SB + SC",
+          "78.92",
+          "80.75"
+        ],
+        [
+          "Phi3 Mini 128K Instruct",
+          "Phi3 Mini 128K Instruct",
+          "Phi3 Mini 128K Instruct"
+        ],
+        [
+          "COT STEP + SG + SC",
+          "90.30",
+          "77.56"
+        ],
+        [
+          "COT STEP + SB + SC",
+          "87.42",
+          "76.17"
+        ]
+      ],
+      "section": "5.1 Verifier Score-based Self-Consistency"
+    },
+    {
+      "caption": "Comparison of accuracy from different prompting strategies across GSM8K and CSQA (CommonsenseQA). SC@20 represents Self-consistency with majority voting of 20 sample generations. SG represents step-wise greedy search. We bold the best result per block per dataset.",
+      "label": "Table 6",
+      "rows": [
+        [
+          "Prompt Style",
+          "GSM8K",
+          "CSQA",
+          "GSM8K",
+          "CSQA"
+        ],
+        [
+          "Mistral 7B Instruct v0.2",
+          "Mistral 7B Instruct v0.2",
+          "Mistral 7B Instruct v0.2",
+          "Mistral 7B Instruct v0.2 + SC@20",
+          "Mistral 7B Instruct v0.2 + SC@20"
+        ],
+        [
+          "Base",
+          "19.86",
+          "57.74",
+          "28.73",
+          "64.37"
+        ],
+        [
+          "COT",
+          "49.05",
+          "61.26",
+          "68.31",
+          "71.50"
+        ],
+        [
+          "PS+",
+          "45.87",
+          "54.79",
+          "69.83",
+          "73.55"
+        ],
+        [
+          "TAB COT",
+          "40.11",
+          "59.05",
+          "60.8",
+          "72.07"
+        ],
+        [
+          "COT STEP",
+          "48.83",
+          "62.0",
+          "68.08",
+          "73.06"
+        ],
+        [
+          "COT STEP + SG",
+          "53.83",
+          "65.03",
+          "64.52",
+          "72.65"
+        ],
+        [
+          "LLama 3.0 8B Instruct",
+          "LLama 3.0 8B Instruct",
+          "LLama 3.0 8B Instruct",
+          "LLama 3.0 8B Instruct + SC@20",
+          "LLama 3.0 8B Instruct + SC@20"
+        ],
+        [
+          "Base",
+          "35.79",
+          "62.90",
+          "57.62",
+          "73.63"
+        ],
+        [
+          "COT",
+          "73.54",
+          "70.93",
+          "84.69",
+          "75.51"
+        ],
+        [
+          "PS+",
+          "60.2",
+          "39.31",
+          "86.51",
+          "74.53"
+        ],
+        [
+          "TAB COT",
+          "66.34",
+          "59.21",
+          "84.23",
+          "75.02"
+        ],
+        [
+          "COT STEP",
+          "76.57",
+          "68.71",
+          "87.95",
+          "75.68"
+        ],
+        [
+          "COT STEP + SG",
+          "78.54",
+          "71.01",
+          "87.79",
+          "74.69"
+        ]
+      ],
+      "section": "Appendix A Search Hyperparameters"
+    },
+    {
+      "caption": "Performance of different LLM models on eight correctness classification datasets created based on four COT-based zero shot prompts and two QA datasets - 1. (COT STEP, GSM8K), 2. (COT STEP, CSQA), 3. (TAB COT, GSM8K), 4. (TAB COT, CSQA) 5. (COT, GSM8K), 6. (COT, CSQA), 7. (PS+, GSM8K), and 8. (PS+, CSQA). We bold the best result per dataset. Acc represents Accuracy, TNR represents True Negate Rate, TPR represents True Positive Rate (equivalent to recall), Prec represents Precision. SOLAR represents SOLAR 10.7B Instruct; Mistral represents Mistral 7B Instruct v0.2; LLama3 represents Llama 3.0 8B",
+      "label": "Table 7",
+      "rows": [
+        [
+          "",
+          "Question Source: GSM8K",
+          "Question Source: GSM8K",
+          "Question Source: GSM8K",
+          "Question Source: GSM8K",
+          "Question Source: GSM8K",
+          "Question Source: CSQA",
+          "Question Source: CSQA",
+          "Question Source: CSQA",
+          "Question Source: CSQA",
+          "Question Source: CSQA"
+        ],
+        [
+          "Verifier Setup",
+          "Acc",
+          "TNR",
+          "TPR",
+          "Prec",
+          "F1",
+          "Acc",
+          "TNR",
+          "TPR",
+          "Prec",
+          "F1"
+        ],
+        [
+          "Reasoning Chain Generation Prompt: COT",
+          "Reasoning Chain Generation Prompt: COT",
+          "Reasoning Chain Generation Prompt: COT",
+          "Reasoning Chain Generation Prompt: COT",
+          "Reasoning Chain Generation Prompt: COT",
+          "Reasoning Chain Generation Prompt: COT",
+          "Reasoning Chain Generation Prompt: COT",
+          "Reasoning Chain Generation Prompt: COT",
+          "Reasoning Chain Generation Prompt: COT",
+          "Reasoning Chain Generation Prompt: COT",
+          "Reasoning Chain Generation Prompt: COT"
+        ],
+        [
+          "SOLAR + R-prompt",
+          "56.10",
+          "13.8",
+          "98.4",
+          "53.30",
+          "69.15",
+          "52.2",
+          "10.7",
+          "93.7",
+          "51.20",
+          "66.22"
+        ],
+        [
+          "SOLAR + COTR-prompt",
+          "78.55",
+          "76.9",
+          "80.2",
+          "77.64",
+          "78.90",
+          "52.30",
+          "25.5",
+          "79.10",
+          "51.50",
+          "62.40"
+        ],
+        [
+          "Mistral + R-prompt",
+          "61.45",
+          "84.0",
+          "38.9",
+          "70.86",
+          "50.23",
+          "54.90",
+          "61.4",
+          "48.4",
+          "55.63",
+          "51.77"
+        ],
+        [
+          "Mistral + COTR-prompt",
+          "62.55",
+          "84.8",
+          "40.30",
+          "72.61",
+          "51.8",
+          "51.5",
+          "59.1",
+          "43.9",
+          "51.77",
+          "47.51"
+        ],
+        [
+          "Llama3 + R-prompt",
+          "50.1",
+          "99.9",
+          "0.3",
+          "75.0",
+          "0.60",
+          "54.05",
+          "94.1",
+          "14.00",
+          "70.35",
+          "23.35"
+        ],
+        [
+          "LLama3 + COTR-prompt",
+          "54.75",
+          "99.3",
+          "10.2",
+          "93.60",
+          "18.40",
+          "54.45",
+          "88.2",
+          "20.7",
+          "63.70",
+          "31.30"
+        ],
+        [
+          "Phi3 + R-prompt",
+          "61.35",
+          "26.5",
+          "96.2",
+          "56.69",
+          "71.34",
+          "51.6",
+          "58.9",
+          "44.3",
+          "51.87",
+          "47.79"
+        ],
+        [
+          "Phi3 + COTR-prompt",
+          "76.35",
+          "68.0",
+          "84.7",
+          "72.58",
+          "78.17",
+          "51.45",
+          "9.8",
+          "93.10",
+          "50.79",
+          "65.73"
+        ],
+        [
+          "Reasoning Chain Generation Prompt: PS+",
+          "Reasoning Chain Generation Prompt: PS+",
+          "Reasoning Chain Generation Prompt: PS+",
+          "Reasoning Chain Generation Prompt: PS+",
+          "Reasoning Chain Generation Prompt: PS+",
+          "Reasoning Chain Generation Prompt: PS+",
+          "Reasoning Chain Generation Prompt: PS+",
+          "Reasoning Chain Generation Prompt: PS+",
+          "Reasoning Chain Generation Prompt: PS+",
+          "Reasoning Chain Generation Prompt: PS+",
+          "Reasoning Chain Generation Prompt: PS+"
+        ],
+        [
+          "SOLAR + R-prompt",
+          "63.25",
+          "69.90",
+          "56.60",
+          "65.28",
+          "60.63",
+          "51.80",
+          "28.9",
+          "74.7",
+          "51.24",
+          "60.78"
+        ],
+        [
+          "SOLAR + COTR-prompt",
+          "56.90",
+          "15.30",
+          "98.5",
+          "53.77",
+          "69.56",
+          "54.35",
+          "57.60",
+          "51.1",
+          "54.65",
+          "52.82"
+        ],
+        [
+          "Mistral + R-prompt",
+          "55.3",
+          "95.20",
+          "15.4",
+          "76.24",
+          "25.62",
+          "52.55",
+          "72.3",
+          "32.80",
+          "54.22",
+          "40.87"
+        ],
+        [
+          "Mistral + COTR-prompt",
+          "60.15",
+          "89.0",
+          "31.3",
+          "74",
+          "44",
+          "50.6",
+          "68.7",
+          "32.5",
+          "50.94",
+          "39.68"
+        ],
+        [
+          "LLama3 + R-prompt",
+          "50.0",
+          "100.0",
+          "0.0",
+          "0",
+          "0",
+          "50.15",
+          "99.3",
+          "1.0",
+          "58.82",
+          "1.97"
+        ],
+        [
+          "Llama3 + COTR-prompt",
+          "50.5",
+          "99.8",
+          "1.2",
+          "85.71",
+          "2.37",
+          "51.5",
+          "94.0",
+          "9.0",
+          "60.0",
+          "15.65"
+        ],
+        [
+          "Phi3 + R-prompt",
+          "62.25",
+          "32.4",
+          "92.10",
+          "57.67",
+          "70.93",
+          "50.8",
+          "73.1",
+          "28.5",
+          "51.44",
+          "36.68"
+        ],
+        [
+          "Phi3 + COTR -prompt",
+          "78.25",
+          "70.3",
+          "86.2",
+          "74.38",
+          "79.85",
+          "51.85",
+          "10.2",
+          "93.5",
+          "51.01",
+          "66.01"
+        ],
+        [
+          "Reasoning Chain Generation Prompt: TAB COT",
+          "Reasoning Chain Generation Prompt: TAB COT",
+          "Reasoning Chain Generation Prompt: TAB COT",
+          "Reasoning Chain Generation Prompt: TAB COT",
+          "Reasoning Chain Generation Prompt: TAB COT",
+          "Reasoning Chain Generation Prompt: TAB COT",
+          "Reasoning Chain Generation Prompt: TAB COT",
+          "Reasoning Chain Generation Prompt: TAB COT",
+          "Reasoning Chain Generation Prompt: TAB COT",
+          "Reasoning Chain Generation Prompt: TAB COT",
+          "Reasoning Chain Generation Prompt: TAB COT"
+        ],
+        [
+          "SOLAR + R-prompt",
+          "57.15",
+          "16.9",
+          "97.40",
+          "53.96",
+          "69.45",
+          "52.85",
+          "9.6",
+          "96.1",
+          "51.53",
+          "67.09"
+        ],
+        [
+          "SOLAR + COTR-prompt",
+          "67.30",
+          "49.8",
+          "84.8",
+          "62.82",
+          "72.17",
+          "53.55",
+          "30.60",
+          "76.5",
+          "52.43",
+          "62.22"
+        ],
+        [
+          "Mistral + R-prompt",
+          "65.3",
+          "72.2",
+          "58.4",
+          "67.75",
+          "62.73",
+          "54.35",
+          "44.2",
+          "64.5",
+          "53.62",
+          "58.56"
+        ],
+        [
+          "Mistral + COTR-prompt",
+          "64.15",
+          "88.8",
+          "39.5",
+          "77.91",
+          "52.42",
+          "51.1",
+          "60.8",
+          "41.4",
+          "51.37",
+          "45.85"
+        ],
+        [
+          "Llama3 + R-prompt",
+          "50.0",
+          "100.0",
+          "0.0",
+          "0",
+          "0",
+          "50.3",
+          "99.7",
+          "0.90",
+          "75.0",
+          "1.78"
+        ],
+        [
+          "Llama3 + COTR-prompt",
+          "54.9",
+          "99.2",
+          "10.6",
+          "92.98",
+          "19.03",
+          "52.95",
+          "91.60",
+          "14.30",
+          "63",
+          "23.31"
+        ],
+        [
+          "Phi3 + R-prompt",
+          "61.35",
+          "28.7",
+          "94.0",
+          "56.87",
+          "70.86",
+          "49.4",
+          "56.90",
+          "41.9",
+          "49.29",
+          "45.30"
+        ],
+        [
+          "Phi3 + COTR-prompt",
+          "80.2",
+          "73.5",
+          "86.9",
+          "76.63",
+          "81.44",
+          "51.95",
+          "15.0",
+          "88.9",
+          "51.12",
+          "64.91"
+        ],
+        [
+          "Reasoning Chain Generation Prompt: COT STEP",
+          "Reasoning Chain Generation Prompt: COT STEP",
+          "Reasoning Chain Generation Prompt: COT STEP",
+          "Reasoning Chain Generation Prompt: COT STEP",
+          "Reasoning Chain Generation Prompt: COT STEP",
+          "Reasoning Chain Generation Prompt: COT STEP",
+          "Reasoning Chain Generation Prompt: COT STEP",
+          "Reasoning Chain Generation Prompt: COT STEP",
+          "Reasoning Chain Generation Prompt: COT STEP",
+          "Reasoning Chain Generation Prompt: COT STEP",
+          "Reasoning Chain Generation Prompt: COT STEP"
+        ],
+        [
+          "SOLAR + R-prompt",
+          "55.75",
+          "12.7",
+          "98.8",
+          "53.09",
+          "69.07",
+          "50.2",
+          "1.7",
+          "98.7",
+          "50.10",
+          "66.47"
+        ],
+        [
+          "SOLAR + COTR-prompt",
+          "83.90",
+          "74.7",
+          "93.10",
+          "78.63",
+          "85.26",
+          "49.5",
+          "29.80",
+          "69.20",
+          "49.64",
+          "57.81"
+        ],
+        [
+          "Mistral + R-prompt",
+          "65.3",
+          "68.30",
+          "62.3",
+          "66.28",
+          "64.23",
+          "51.2",
+          "32.30",
+          "70.1",
+          "50.87",
+          "58.96"
+        ],
+        [
+          "Mistral + COTR-prompt",
+          "68.4",
+          "72.3",
+          "64.5",
+          "69.96",
+          "67.12",
+          "49.25",
+          "41.6",
+          "56.90",
+          "49.35",
+          "52.86"
+        ],
+        [
+          "Llama3 + R-prompt",
+          "50.35",
+          "99.9",
+          "0.8",
+          "88.89",
+          "1.60",
+          "52.55",
+          "93.10",
+          "12.0",
+          "63.50",
+          "20.19"
+        ],
+        [
+          "Llama3 + COTR-prompt",
+          "60.70",
+          "97.0",
+          "24.4",
+          "89.05",
+          "38.31",
+          "53.05",
+          "82.1",
+          "24.0",
+          "57.28",
+          "33.83"
+        ],
+        [
+          "Phi3 + R-prompt",
+          "59.8",
+          "22.7",
+          "96.90",
+          "55.63",
+          "70.68",
+          "45.4",
+          "57.50",
+          "33.30",
+          "43.93",
+          "37.88"
+        ],
+        [
+          "Phi3 + COTR-prompt",
+          "75.2",
+          "60.20",
+          "90.2",
+          "69.40",
+          "78.44",
+          "50.4",
+          "10.2",
+          "90.60",
+          "50.22",
+          "64.62"
+        ]
+      ],
+      "section": "Appendix C Generation Examples"
+    },
+    {
+      "caption": "Comparison of accuracies on GSM8K and CSQA using different policies of utilizing verifier scores in Self-Consistency. SC represents self-consistency with majority voting. SC (Max) represents the use of Max policy on self-consistency. SC (Weighted) represents the use of Weighted policy on self-consistency. SC (Filter) represents the use of Filter policy on self-consistency. In all cases, 20 samples were generated.",
+      "label": "Table 8",
+      "rows": [
+        [
+          "Prompt Style",
+          "GSM8K",
+          "CSQA"
+        ],
+        [
+          "SOLAR 10.7B Instruct",
+          "SOLAR 10.7B Instruct",
+          "SOLAR 10.7B Instruct"
+        ],
+        [
+          "TAB COT + SC",
+          "80.52",
+          "80.51"
+        ],
+        [
+          "TAB COT + SC (Max)",
+          "72.56",
+          "75.52"
+        ],
+        [
+          "TAB COT + SC (Weighted)",
+          "80.82",
+          "80.84"
+        ],
+        [
+          "TAB COT + SC (Filter)",
+          "80.21",
+          "80.34"
+        ],
+        [
+          "COT STEP + SC",
+          "84.91",
+          "79.85"
+        ],
+        [
+          "COT STEP + SC (Max)",
+          "79.91",
+          "76.82"
+        ],
+        [
+          "COT STEP + SC (Weighted)",
+          "84.76",
+          "79.94"
+        ],
+        [
+          "COT STEP + SC (Filter)",
+          "84.99",
+          "79.94"
+        ],
+        [
+          "Phi3 Mini 128K Instruct",
+          "Phi3 Mini 128K Instruct",
+          "Phi3 Mini 128K Instruct"
+        ],
+        [
+          "TAB COT + SC",
+          "86.81",
+          "74.86"
+        ],
+        [
+          "TAB COT + SC (Max)",
+          "83.85",
+          "71.83"
+        ],
+        [
+          "TAB COT + SC (Weighted)",
+          "87.26",
+          "74.94"
+        ],
+        [
+          "TAB COT + SC (Filter)",
+          "86.51",
+          "74.86"
+        ],
+        [
+          "COT STEP + SC",
+          "90.75",
+          "77.07"
+        ],
+        [
+          "COT STEP + SC (Max)",
+          "87.34",
+          "73.96"
+        ],
+        [
+          "COT STEP + SC (Weighted)",
+          "90.68",
+          "76.66"
+        ],
+        [
+          "COT STEP + SC (Filter)",
+          "90.37",
+          "76.90"
+        ]
+      ],
+      "section": "Appendix C Generation Examples"
+    },
+    {
+      "caption": "Comparison of accuracy from Step-wise Greedy (SG) with and without Self-Consistency (SC) on GSM8K and CSQA (CommonsenseQA). SC represents Self-consistency with majority voting of 20 sample generations. We bold the best result per block per dataset.",
+      "label": "Table 9",
+      "rows": [
+        [
+          "Prompt Style",
+          "GSM8K",
+          "CSQA"
+        ],
+        [
+          "SOLAR 10.7B Instruct",
+          "SOLAR 10.7B Instruct",
+          "SOLAR 10.7B Instruct"
+        ],
+        [
+          "TAB COT + SG",
+          "70.13",
+          "67.90"
+        ],
+        [
+          "TAB COT + SG + SC",
+          "75.51",
+          "77.72"
+        ],
+        [
+          "COT STEP + SG",
+          "76.50",
+          "68.71"
+        ],
+        [
+          "COT STEP + SG + SC",
+          "83.78",
+          "79.28"
+        ],
+        [
+          "Phi3 Mini 128K Instruct",
+          "Phi3 Mini 128K Instruct",
+          "Phi3 Mini 128K Instruct"
+        ],
+        [
+          "TAB COT + SG",
+          "79.30",
+          "70.19"
+        ],
+        [
+          "TAB COT + SG + SC",
+          "79.30",
+          "72.81"
+        ],
+        [
+          "COT STEP + SG",
+          "85.37",
+          "73.22"
+        ],
+        [
+          "COT STEP + SG + SC",
+          "90.30",
+          "77.56"
+        ]
+      ],
+      "section": "Appendix C Generation Examples"
+    },
+    {
+      "caption": "Comparison of accuracy from Step-wise Greedy (SG) search and Step-wise Beam (SB) search - both with Self-Consistency (SC) on GSM8K and CSQA (CommonsenseQA). SC represents Self-consistency with majority voting of 20 sample generations. We bold the best result per block per dataset.",
+      "label": "Table 10",
+      "rows": [
+        [
+          "Prompt Style",
+          "GSM8K",
+          "CSQA"
+        ],
+        [
+          "SOLAR 11B Instruct",
+          "SOLAR 11B Instruct",
+          "SOLAR 11B Instruct"
+        ],
+        [
+          "TAB COT + SG + SC",
+          "80.52",
+          "80.51"
+        ],
+        [
+          "TAB COT + SB + SC",
+          "70.08",
+          "77.40"
+        ],
+        [
+          "COT STEP + SG + SC",
+          "83.78",
+          "79.28"
+        ],
+        [
+          "COT STEP + SB + SC",
+          "78.92",
+          "80.75"
+        ],
+        [
+          "Phi3 Mini 128K Instruct",
+          "Phi3 Mini 128K Instruct",
+          "Phi3 Mini 128K Instruct"
+        ],
+        [
+          "TAB COT + SG + SC",
+          "79.30",
+          "72.81"
+        ],
+        [
+          "TAB COT + SB + SC",
+          "81.20",
+          "71.75"
+        ],
+        [
+          "COT STEP + SG + SC",
+          "90.30",
+          "77.56"
+        ],
+        [
+          "COT STEP + SB + SC",
+          "87.42",
+          "76.17"
+        ]
+      ],
+      "section": "Appendix C Generation Examples"
+    },
+    {
+      "caption": "Accuracy comparison under step-wise greedy search with and without C1 component in verifier score computation. -C1 represents that the component C1 for verifier score calculation is not used. SG represents step-wise greedy search. SC represents self-consistency with 20 samples. We bold the best results per block.",
+      "label": "Table 11",
+      "rows": [
+        [
+          "Prompt Style",
+          "GSM8K",
+          "CSQA"
+        ],
+        [
+          "SOLAR 11B Instruct",
+          "SOLAR 11B Instruct",
+          "SOLAR 11B Instruct"
+        ],
+        [
+          "COT STEP + SG",
+          "76.5",
+          "68.71"
+        ],
+        [
+          "COT STEP + SG - C1",
+          "74.91",
+          "66.18"
+        ],
+        [
+          "COT STEP + SG + SC",
+          "83.78",
+          "79.28"
+        ],
+        [
+          "COT STEP + SG + SC - C1",
+          "82.11",
+          "80.10"
+        ],
+        [
+          "Phi3 Mini 128K Instruct",
+          "Phi3 Mini 128K Instruct",
+          "Phi3 Mini 128K Instruct"
+        ],
+        [
+          "COT STEP + SG",
+          "85.37",
+          "73.22"
+        ],
+        [
+          "COT STEP + SG - C1",
+          "84.38",
+          "72.56"
+        ],
+        [
+          "COT STEP + SG + SC",
+          "90.30",
+          "77.56"
+        ],
+        [
+          "COT STEP + SG + SC - C1",
+          "90.07",
+          "75.92"
+        ]
+      ],
+      "section": "Appendix C Generation Examples"
+    }
+  ],
+  "references": [
+    {
+      "index": 1,
+      "text": "Marah Abdin, Jyoti Aneja, Hany Awadalla, Ahmed Awadallah, Ammar Ahmad Awan, Nguyen Bach, Amit Bahree, Arash Bakhtiari, Jianmin Bao, Harkirat Behl, et al. 2024. Phi-3 technical report: A highly capable language model locally on your phone. arXiv preprint arXiv:2404.14219.",
+      "title": "Phi-3 technical report: A highly capable language model locally on your phone",
+      "arxiv_id": "2404.14219",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 2,
+      "text": "Maciej Besta, Florim Memedi, Zhenyu Zhang, Robert Gerstenberger, Nils Blach, Piotr Nyczyk, Marcin Copik, Grzegorz Kwaśniewski, Jürgen Müller, Lukas Gianinazzi, et al. 2024. Topologies of reasoning: Demystifying chains, trees, and graphs of thoughts. arXiv preprint arXiv:2401.14295.",
+      "title": "Topologies of reasoning: Demystifying chains, trees, and graphs of thoughts",
+      "arxiv_id": "2401.14295",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 3,
+      "text": "Tom Brown, Benjamin Mann, Nick Ryder, Melanie Subbiah, Jared D Kaplan, Prafulla Dhariwal, Arvind Neelakantan, Pranav Shyam, Girish Sastry, Amanda Askell, Sandhini Agarwal, Ariel Herbert-Voss, Gretchen Krueger, Tom Henighan, Rewon Child, Aditya Ramesh, Daniel Ziegler, Jeffrey Wu, Clemens Winter, Chris Hesse, Mark Chen, Eric Sigler, Mateusz Litwin, Scott Gray, Benjamin Chess, Jack Clark, Christopher Berner, Sam McCandlish, Alec Radford, Ilya Sutskever, and Dario Amodei. 2020. Language models are few-shot learners. In Advances in Neural Information Processing Systems, volume 33, pages 1877–1901. Curran Associates, Inc.",
+      "title": "Language models are few-shot learners",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://proceedings.neurips.cc/paper_files/paper/2020/file/1457c0d6bfcb4967418bfb8ac142f64a-Paper.pdf"
+      ]
+    },
+    {
+      "index": 4,
+      "text": "Sébastien Bubeck, Varun Chandrasekaran, Ronen Eldan, Johannes Gehrke, Eric Horvitz, Ece Kamar, Peter Lee, Yin Tat Lee, Yuanzhi Li, Scott Lundberg, et al. 2023. Sparks of artificial general intelligence: Early experiments with gpt-4. arXiv preprint arXiv:2303.12712.",
+      "title": "Sparks of artificial general intelligence: Early experiments with gpt-4",
+      "arxiv_id": "2303.12712",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 5,
+      "text": "Wei-Lin Chen, Cheng-Kuang Wu, Yun-Nung Chen, and Hsin-Hsi Chen. 2023. Self-ICL: Zero-shot in-context learning with self-generated demonstrations. In Proceedings of the 2023 Conference on Empirical Methods in Natural Language Processing, pages 15651–15662, Singapore. Association for Computational Linguistics.",
+      "title": "Self-ICL: Zero-shot in-context learning with self-generated demonstrations",
+      "arxiv_id": null,
+      "doi": "10.18653/v1/2023.emnlp-main.968",
+      "urls": [
+        "https://doi.org/10.18653/v1/2023.emnlp-main.968"
+      ]
+    },
+    {
+      "index": 6,
+      "text": "Karl Cobbe, Vineet Kosaraju, Mohammad Bavarian, Mark Chen, Heewoo Jun, Lukasz Kaiser, Matthias Plappert, Jerry Tworek, Jacob Hilton, Reiichiro Nakano, et al. 2021. Training verifiers to solve math word problems. arXiv preprint arXiv:2110.14168.",
+      "title": "Training verifiers to solve math word problems",
+      "arxiv_id": "2110.14168",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 7,
+      "text": "Abhimanyu Dubey, Abhinav Jauhri, Abhinav Pandey, Abhishek Kadian, Ahmad Al-Dahle, Aiesha Letman, Akhil Mathur, Alan Schelten, Amy Yang, Angela Fan, et al. 2024. The llama 3 herd of models. arXiv preprint arXiv:2407.21783.",
+      "title": "The llama 3 herd of models",
+      "arxiv_id": "2407.21783",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 8,
+      "text": "Kanishk Gandhi, Dorsa Sadigh, and Noah D Goodman. 2023. Strategic reasoning with language models. arXiv preprint arXiv:2305.19165.",
+      "title": "Strategic reasoning with language models",
+      "arxiv_id": "2305.19165",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 9,
+      "text": "Luyu Gao, Aman Madaan, Shuyan Zhou, Uri Alon, Pengfei Liu, Yiming Yang, Jamie Callan, and Graham Neubig. 2023. Pal: program-aided language models. In Proceedings of the 40th International Conference on Machine Learning, ICML’23. JMLR.org.",
+      "title": "Pal: program-aided language models",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 10,
+      "text": "Zitian Gao, Boye Niu, Xuzheng He, Haotian Xu, Hongzhang Liu, Aiwei Liu, Xuming Hu, and Lijie Wen. 2024. Interpretable contrastive monte carlo tree search reasoning. arXiv preprint arXiv:2410.01707.",
+      "title": "Interpretable contrastive monte carlo tree search reasoning",
+      "arxiv_id": "2410.01707",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 11,
+      "text": "Mor Geva, Daniel Khashabi, Elad Segal, Tushar Khot, Dan Roth, and Jonathan Berant. 2021. Did aristotle use a laptop? a question answering benchmark with implicit reasoning strategies. Transactions of the Association for Computational Linguistics, 9:346–361.",
+      "title": "Did aristotle use a laptop? a question answering benchmark with implicit reasoning strategies",
+      "arxiv_id": null,
+      "doi": "10.1162/tacl_a_00370",
+      "urls": [
+        "https://doi.org/10.1162/tacl_a_00370"
+      ]
+    },
+    {
+      "index": 12,
+      "text": "Shibo Hao, Yi Gu, Haotian Luo, Tianyang Liu, Xiyan Shao, Xinyuan Wang, Shuhua Xie, Haodi Ma, Adithya Samavedhi, Qiyue Gao, Zhen Wang, and Zhiting Hu. 2024. LLM reasoners: New evaluation, library, and analysis of step-by-step reasoning with large language models. In First Conference on Language Modeling.",
+      "title": "LLM reasoners: New evaluation, library, and analysis of step-by-step reasoning with large language models",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://openreview.net/forum?id=b0y6fbSUG0"
+      ]
+    },
+    {
+      "index": 13,
+      "text": "Shibo Hao, Yi Gu, Haodi Ma, Joshua Hong, Zhen Wang, Daisy Wang, and Zhiting Hu. 2023. Reasoning with language model is planning with world model. In Proceedings of the 2023 Conference on Empirical Methods in Natural Language Processing, pages 8154–8173, Singapore. Association for Computational Linguistics.",
+      "title": "Reasoning with language model is planning with world model",
+      "arxiv_id": null,
+      "doi": "10.18653/v1/2023.emnlp-main.507",
+      "urls": [
+        "https://doi.org/10.18653/v1/2023.emnlp-main.507"
+      ]
+    },
+    {
+      "index": 14,
+      "text": "Ruixin Hong, Hongming Zhang, Xinyu Pang, Dong Yu, and Changshui Zhang. 2024. A closer look at the self-verification abilities of large language models in logical reasoning. In Proceedings of the 2024 Conference of the North American Chapter of the Association for Computational Linguistics: Human Language Technologies (Volume 1: Long Papers), pages 900–925, Mexico City, Mexico. Association for Computational Linguistics.",
+      "title": "A closer look at the self-verification abilities of large language models in logical reasoning",
+      "arxiv_id": null,
+      "doi": "10.18653/v1/2024.naacl-long.52",
+      "urls": [
+        "https://doi.org/10.18653/v1/2024.naacl-long.52"
+      ]
+    },
+    {
+      "index": 15,
+      "text": "Albert Q Jiang, Alexandre Sablayrolles, Arthur Mensch, Chris Bamford, Devendra Singh Chaplot, Diego de las Casas, Florian Bressand, Gianna Lengyel, Guillaume Lample, Lucile Saulnier, et al. 2023. Mistral 7b. arXiv preprint arXiv:2310.06825.",
+      "title": "Mistral 7b",
+      "arxiv_id": "2310.06825",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 16,
+      "text": "Feihu Jin, Yifan Liu, and Ying Tan. 2024. Zero-shot chain-of-thought reasoning guided by evolutionary algorithms in large language models. arXiv preprint arXiv:2402.05376.",
+      "title": "Zero-shot chain-of-thought reasoning guided by evolutionary algorithms in large language models",
+      "arxiv_id": "2402.05376",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 17,
+      "text": "Saurav Kadavath, Tom Conerly, Amanda Askell, Tom Henighan, Dawn Drain, Ethan Perez, Nicholas Schiefer, Zac Hatfield-Dodds, Nova DasSarma, Eli Tran-Johnson, et al. 2022. Language models (mostly) know what they know. arXiv preprint arXiv:2207.05221.",
+      "title": "Language models (mostly) know what they know",
+      "arxiv_id": "2207.05221",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 18,
+      "text": "Muhammad Khalifa, Lajanugen Logeswaran, Moontae Lee, Honglak Lee, and Lu Wang. 2023. GRACE: Discriminator-guided chain-of-thought reasoning. In Findings of the Association for Computational Linguistics: EMNLP 2023, pages 15299–15328, Singapore. Association for Computational Linguistics.",
+      "title": "GRACE: Discriminator-guided chain-of-thought reasoning",
+      "arxiv_id": null,
+      "doi": "10.18653/v1/2023.findings-emnlp.1022",
+      "urls": [
+        "https://doi.org/10.18653/v1/2023.findings-emnlp.1022"
+      ]
+    },
+    {
+      "index": 19,
+      "text": "Sanghoon Kim, Dahyun Kim, Chanjun Park, Wonsung Lee, Wonho Song, Yunsu Kim, Hyeonwoo Kim, Yungi Kim, Hyeonju Lee, Jihoo Kim, Changbae Ahn, Seonghoon Yang, Sukyung Lee, Hyunbyung Park, Gyoungjin Gim, Mikyoung Cha, Hwalsuk Lee, and Sunghun Kim. 2024. SOLAR 10.7B: Scaling large language models with simple yet effective depth up-scaling. In Proceedings of the 2024 Conference of the North American Chapter of the Association for Computational Linguistics: Human Language Technologies (Volume 6: Industry Track), pages 23–35, Mexico City, Mexico. Association for Computational Linguistics.",
+      "title": "SOLAR 10.7B: Scaling large language models with simple yet effective depth up-scaling",
+      "arxiv_id": null,
+      "doi": "10.18653/v1/2024.naacl-industry.3",
+      "urls": [
+        "https://doi.org/10.18653/v1/2024.naacl-industry.3"
+      ]
+    },
+    {
+      "index": 20,
+      "text": "Takeshi Kojima, Shixiang (Shane) Gu, Machel Reid, Yutaka Matsuo, and Yusuke Iwasawa. 2022. Large language models are zero-shot reasoners. In Advances in Neural Information Processing Systems, volume 35, pages 22199–22213. Curran Associates, Inc.",
+      "title": "Large language models are zero-shot reasoners",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://proceedings.neurips.cc/paper_files/paper/2022/file/8bb0d291acd4acf06ef112099c16f326-Paper-Conference.pdf"
+      ]
+    },
+    {
+      "index": 21,
+      "text": "Aobo Kong, Shiwan Zhao, Hao Chen, Qicheng Li, Yong Qin, Ruiqi Sun, Xin Zhou, Enzhi Wang, and Xiaohang Dong. 2024. Better zero-shot reasoning with role-play prompting. In Proceedings of the 2024 Conference of the North American Chapter of the Association for Computational Linguistics: Human Language Technologies (Volume 1: Long Papers), pages 4099–4113, Mexico City, Mexico. Association for Computational Linguistics.",
+      "title": "Better zero-shot reasoning with role-play prompting",
+      "arxiv_id": null,
+      "doi": "10.18653/v1/2024.naacl-long.228",
+      "urls": [
+        "https://doi.org/10.18653/v1/2024.naacl-long.228"
+      ]
+    },
+    {
+      "index": 22,
+      "text": "Tamera Lanham, Anna Chen, Ansh Radhakrishnan, Benoit Steiner, Carson Denison, Danny Hernandez, Dustin Li, Esin Durmus, Evan Hubinger, Jackson Kernion, et al. 2023. Measuring faithfulness in chain-of-thought reasoning. arXiv preprint arXiv:2307.13702.",
+      "title": "Measuring faithfulness in chain-of-thought reasoning",
+      "arxiv_id": "2307.13702",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 23,
+      "text": "Jiwei Li, Will Monroe, and Dan Jurafsky. 2016. A simple, fast diverse decoding algorithm for neural generation. arXiv preprint arXiv:1611.08562.",
+      "title": "A simple, fast diverse decoding algorithm for neural generation",
+      "arxiv_id": "1611.08562",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 24,
+      "text": "Yifei Li, Zeqi Lin, Shizhuo Zhang, Qiang Fu, Bei Chen, Jian-Guang Lou, and Weizhu Chen. 2023. Making language models better reasoners with step-aware verifier. In Proceedings of the 61st Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers), pages 5315–5333, Toronto, Canada. Association for Computational Linguistics.",
+      "title": "Making language models better reasoners with step-aware verifier",
+      "arxiv_id": null,
+      "doi": "10.18653/v1/2023.acl-long.291",
+      "urls": [
+        "https://doi.org/10.18653/v1/2023.acl-long.291"
+      ]
+    },
+    {
+      "index": 25,
+      "text": "Zhenwen Liang, Ye Liu, Tong Niu, Xiangliang Zhang, Yingbo Zhou, and Semih Yavuz. 2024. Improving llm reasoning through scaling inference computation with collaborative verification. arXiv preprint arXiv:2410.05318.",
+      "title": "Improving llm reasoning through scaling inference computation with collaborative verification",
+      "arxiv_id": "2410.05318",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 26,
+      "text": "Hunter Lightman, Vineet Kosaraju, Yuri Burda, Harrison Edwards, Bowen Baker, Teddy Lee, Jan Leike, John Schulman, Ilya Sutskever, and Karl Cobbe. 2024. Let’s verify step by step. In The Twelfth International Conference on Learning Representations.",
+      "title": "Let’s verify step by step",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://openreview.net/forum?id=v8L0pN6EOi"
+      ]
+    },
+    {
+      "index": 27,
+      "text": "Wang Ling, Dani Yogatama, Chris Dyer, and Phil Blunsom. 2017. Program induction by rationale generation: Learning to solve and explain algebraic word problems. In Proceedings of the 55th Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers), pages 158–167, Vancouver, Canada. Association for Computational Linguistics.",
+      "title": "Program induction by rationale generation: Learning to solve and explain algebraic word problems",
+      "arxiv_id": null,
+      "doi": "10.18653/v1/P17-1015",
+      "urls": [
+        "https://doi.org/10.18653/v1/P17-1015"
+      ]
+    },
+    {
+      "index": 28,
+      "text": "Zhan Ling, Yunhao Fang, Xuanlin Li, Zhiao Huang, Mingu Lee, Roland Memisevic, and Hao Su. 2023. Deductive verification of chain-of-thought reasoning. In Advances in Neural Information Processing Systems, volume 36, pages 36407–36433. Curran Associates, Inc.",
+      "title": "Deductive verification of chain-of-thought reasoning",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://proceedings.neurips.cc/paper_files/paper/2023/file/72393bd47a35f5b3bee4c609e7bba733-Paper-Conference.pdf"
+      ]
+    },
+    {
+      "index": 29,
+      "text": "Aman Madaan, Niket Tandon, Prakhar Gupta, Skyler Hallinan, Luyu Gao, Sarah Wiegreffe, Uri Alon, Nouha Dziri, Shrimai Prabhumoye, Yiming Yang, Shashank Gupta, Bodhisattwa Prasad Majumder, Katherine Hermann, Sean Welleck, Amir Yazdanbakhsh, and Peter Clark. 2023. Self-refine: Iterative refinement with self-feedback. In Advances in Neural Information Processing Systems, volume 36, pages 46534–46594. Curran Associates, Inc.",
+      "title": "Self-refine: Iterative refinement with self-feedback",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://proceedings.neurips.cc/paper_files/paper/2023/file/91edff07232fb1b55a505a9e9f6c0ff3-Paper-Conference.pdf"
+      ]
+    },
+    {
+      "index": 30,
+      "text": "Ning Miao, Yee Whye Teh, and Tom Rainforth. 2024. Selfcheck: Using LLMs to zero-shot check their own step-by-step reasoning. In The Twelfth International Conference on Learning Representations.",
+      "title": "Selfcheck: Using LLMs to zero-shot check their own step-by-step reasoning",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://openreview.net/forum?id=pTHfApDakA"
+      ]
+    },
+    {
+      "index": 31,
+      "text": "Maxwell Nye, Anders Johan Andreassen, Guy Gur-Ari, Henryk Michalewski, Jacob Austin, David Bieber, David Dohan, Aitor Lewkowycz, Maarten Bosma, David Luan, Charles Sutton, and Augustus Odena. 2022. Show your work: Scratchpads for intermediate computation with language models. In Deep Learning for Code Workshop.",
+      "title": "Show your work: Scratchpads for intermediate computation with language models",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://openreview.net/forum?id=HBlx2idbkbq"
+      ]
+    },
+    {
+      "index": 32,
+      "text": "Debjit Paul, Mete Ismayilzada, Maxime Peyrard, Beatriz Borges, Antoine Bosselut, Robert West, and Boi Faltings. 2024. REFINER: Reasoning feedback on intermediate representations. In Proceedings of the 18th Conference of the European Chapter of the Association for Computational Linguistics (Volume 1: Long Papers), pages 1100–1126, St. Julian’s, Malta. Association for Computational Linguistics.",
+      "title": "REFINER: Reasoning feedback on intermediate representations",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://aclanthology.org/2024.eacl-long.67"
+      ]
+    },
+    {
+      "index": 33,
+      "text": "Jiahao Qiu, Yifu Lu, Yifan Zeng, Jiacheng Guo, Jiayi Geng, Huazheng Wang, Kaixuan Huang, Yue Wu, and Mengdi Wang. 2024. Treebon: Enhancing inference-time alignment with speculative tree-search and best-of-n sampling. arXiv preprint arXiv:2410.16033.",
+      "title": "Treebon: Enhancing inference-time alignment with speculative tree-search and best-of-n sampling",
+      "arxiv_id": "2410.16033",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 34,
+      "text": "Noah Shinn, Federico Cassano, Ashwin Gopinath, Karthik Narasimhan, and Shunyu Yao. 2023. Reflexion: language agents with verbal reinforcement learning. In Advances in Neural Information Processing Systems, volume 36, pages 8634–8652. Curran Associates, Inc.",
+      "title": "Reflexion: language agents with verbal reinforcement learning",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://proceedings.neurips.cc/paper_files/paper/2023/file/1b44b878bb782e6954cd888628510e90-Paper-Conference.pdf"
+      ]
+    },
+    {
+      "index": 35,
+      "text": "Kaya Stechly, Karthik Valmeekam, and Subbarao Kambhampati. 2024. On the self-verification limitations of large language models on reasoning and planning tasks. arXiv preprint arXiv:2402.08115.",
+      "title": "On the self-verification limitations of large language models on reasoning and planning tasks",
+      "arxiv_id": "2402.08115",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 36,
+      "text": "Linzhuang Sun, Hao Liang, and Wentao Zhang. 2024. Beats: Optimizing llm mathematical capabilities with backverify and adaptive disambiguate based efficient tree search. arXiv preprint arXiv:2409.17972.",
+      "title": "Beats: Optimizing llm mathematical capabilities with backverify and adaptive disambiguate based efficient tree search",
+      "arxiv_id": "2409.17972",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 37,
+      "text": "Alon Talmor, Jonathan Herzig, Nicholas Lourie, and Jonathan Berant. 2019. CommonsenseQA: A question answering challenge targeting commonsense knowledge. In Proceedings of the 2019 Conference of the North American Chapter of the Association for Computational Linguistics: Human Language Technologies, Volume 1 (Long and Short Papers), pages 4149–4158, Minneapolis, Minnesota. Association for Computational Linguistics.",
+      "title": "CommonsenseQA: A question answering challenge targeting commonsense knowledge",
+      "arxiv_id": null,
+      "doi": "10.18653/v1/N19-1421",
+      "urls": [
+        "https://doi.org/10.18653/v1/N19-1421"
+      ]
+    },
+    {
+      "index": 38,
+      "text": "Xingchen Wan, Ruoxi Sun, Hanjun Dai, Sercan Arik, and Tomas Pfister. 2023a. Better zero-shot reasoning with self-adaptive prompting. In Findings of the Association for Computational Linguistics: ACL 2023, pages 3493–3514, Toronto, Canada. Association for Computational Linguistics.",
+      "title": "Better zero-shot reasoning with self-adaptive prompting",
+      "arxiv_id": null,
+      "doi": "10.18653/v1/2023.findings-acl.216",
+      "urls": [
+        "https://doi.org/10.18653/v1/2023.findings-acl.216"
+      ]
+    },
+    {
+      "index": 39,
+      "text": "Xingchen Wan, Ruoxi Sun, Hootan Nakhost, Hanjun Dai, Julian Eisenschlos, Sercan Arik, and Tomas Pfister. 2023b. Universal self-adaptive prompting. In Proceedings of the 2023 Conference on Empirical Methods in Natural Language Processing, pages 7437–7462, Singapore. Association for Computational Linguistics.",
+      "title": "Universal self-adaptive prompting",
+      "arxiv_id": null,
+      "doi": "10.18653/v1/2023.emnlp-main.461",
+      "urls": [
+        "https://doi.org/10.18653/v1/2023.emnlp-main.461"
+      ]
+    },
+    {
+      "index": 40,
+      "text": "Ziyu Wan, Xidong Feng, Muning Wen, Stephen Marcus McAleer, Ying Wen, Weinan Zhang, and Jun Wang. 2024. Alphazero-like tree-search can guide large language model decoding and training. In Forty-first International Conference on Machine Learning.",
+      "title": "Alphazero-like tree-search can guide large language model decoding and training",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://openreview.net/forum?id=C4OpREezgj"
+      ]
+    },
+    {
+      "index": 41,
+      "text": "Chaojie Wang, Yanchen Deng, Zhiyi Lv, Shuicheng Yan, and An Bo. 2024a. Q*: Improving multi-step reasoning for llms with deliberative planning. arXiv preprint arXiv:2406.14283.",
+      "title": "Q*: Improving multi-step reasoning for llms with deliberative planning",
+      "arxiv_id": "2406.14283",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 42,
+      "text": "Lei Wang, Wanyu Xu, Yihuai Lan, Zhiqiang Hu, Yunshi Lan, Roy Ka-Wei Lee, and Ee-Peng Lim. 2023a. Plan-and-solve prompting: Improving zero-shot chain-of-thought reasoning by large language models. In Proceedings of the 61st Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers), pages 2609–2634, Toronto, Canada. Association for Computational Linguistics.",
+      "title": "Plan-and-solve prompting: Improving zero-shot chain-of-thought reasoning by large language models",
+      "arxiv_id": null,
+      "doi": "10.18653/v1/2023.acl-long.147",
+      "urls": [
+        "https://doi.org/10.18653/v1/2023.acl-long.147"
+      ]
+    },
+    {
+      "index": 43,
+      "text": "Xiyao Wang, Linfeng Song, Ye Tian, Dian Yu, Baolin Peng, Haitao Mi, Furong Huang, and Dong Yu. 2024b. Towards self-improvement of llms via mcts: Leveraging stepwise knowledge with curriculum preference learning. arXiv preprint arXiv:2410.06508.",
+      "title": "Towards self-improvement of llms via mcts: Leveraging stepwise knowledge with curriculum preference learning",
+      "arxiv_id": "2410.06508",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 44,
+      "text": "Xuezhi Wang, Jason Wei, Dale Schuurmans, Quoc V Le, Ed H. Chi, Sharan Narang, Aakanksha Chowdhery, and Denny Zhou. 2023b. Self-consistency improves chain of thought reasoning in language models. In The Eleventh International Conference on Learning Representations.",
+      "title": "Self-consistency improves chain of thought reasoning in language models",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://openreview.net/forum?id=1PL1NIMMrw"
+      ]
+    },
+    {
+      "index": 45,
+      "text": "Jason Wei, Yi Tay, Rishi Bommasani, Colin Raffel, Barret Zoph, Sebastian Borgeaud, Dani Yogatama, Maarten Bosma, Denny Zhou, Donald Metzler, Ed H. Chi, Tatsunori Hashimoto, Oriol Vinyals, Percy Liang, Jeff Dean, and William Fedus. 2022a. Emergent abilities of large language models. Transactions on Machine Learning Research. Survey Certification.",
+      "title": "Emergent abilities of large language models",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://openreview.net/forum?id=yzkSU5zdwD"
+      ]
+    },
+    {
+      "index": 46,
+      "text": "Jason Wei, Xuezhi Wang, Dale Schuurmans, Maarten Bosma, brian ichter, Fei Xia, Ed Chi, Quoc V Le, and Denny Zhou. 2022b. Chain-of-thought prompting elicits reasoning in large language models. In Advances in Neural Information Processing Systems, volume 35, pages 24824–24837. Curran Associates, Inc.",
+      "title": "Chain-of-thought prompting elicits reasoning in large language models",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://proceedings.neurips.cc/paper_files/paper/2022/file/9d5609613524ecf4f15af0f7b31abca4-Paper-Conference.pdf"
+      ]
+    },
+    {
+      "index": 47,
+      "text": "Yixuan Weng, Minjun Zhu, Fei Xia, Bin Li, Shizhu He, Shengping Liu, Bin Sun, Kang Liu, and Jun Zhao. 2023. Large language models are better reasoners with self-verification. In Findings of the Association for Computational Linguistics: EMNLP 2023, pages 2550–2575, Singapore. Association for Computational Linguistics.",
+      "title": "Large language models are better reasoners with self-verification",
+      "arxiv_id": null,
+      "doi": "10.18653/v1/2023.findings-emnlp.167",
+      "urls": [
+        "https://doi.org/10.18653/v1/2023.findings-emnlp.167"
+      ]
+    },
+    {
+      "index": 48,
+      "text": "Thomas Wolf, Lysandre Debut, Victor Sanh, Julien Chaumond, Clement Delangue, Anthony Moi, Pierric Cistac, Tim Rault, Remi Louf, Morgan Funtowicz, Joe Davison, Sam Shleifer, Patrick von Platen, Clara Ma, Yacine Jernite, Julien Plu, Canwen Xu, Teven Le Scao, Sylvain Gugger, Mariama Drame, Quentin Lhoest, and Alexander Rush. 2020. Transformers: State-of-the-art natural language processing. In Proceedings of the 2020 Conference on Empirical Methods in Natural Language Processing: System Demonstrations, pages 38–45, Online. Association for Computational Linguistics.",
+      "title": "Transformers: State-of-the-art natural language processing",
+      "arxiv_id": null,
+      "doi": "10.18653/v1/2020.emnlp-demos.6",
+      "urls": [
+        "https://doi.org/10.18653/v1/2020.emnlp-demos.6"
+      ]
+    },
+    {
+      "index": 49,
+      "text": "Yuxi Xie, Kenji Kawaguchi, Yiran Zhao, James Xu Zhao, Min-Yen Kan, Junxian He, and Michael Xie. 2023. Self-evaluation guided beam search for reasoning. In Advances in Neural Information Processing Systems, volume 36, pages 41618–41650. Curran Associates, Inc.",
+      "title": "Self-evaluation guided beam search for reasoning",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://proceedings.neurips.cc/paper_files/paper/2023/file/81fde95c4dc79188a69ce5b24d63010b-Paper-Conference.pdf"
+      ]
+    },
+    {
+      "index": 50,
+      "text": "Xiaohan Xu, Chongyang Tao, Tao Shen, Can Xu, Hongbo Xu, Guodong Long, Jian-Guang Lou, and Shuai Ma. 2024. Re-reading improves reasoning in large language models. In Proceedings of the 2024 Conference on Empirical Methods in Natural Language Processing, pages 15549–15575, Miami, Florida, USA. Association for Computational Linguistics.",
+      "title": "Re-reading improves reasoning in large language models",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://aclanthology.org/2024.emnlp-main.871"
+      ]
+    },
+    {
+      "index": 51,
+      "text": "Shunyu Yao, Dian Yu, Jeffrey Zhao, Izhak Shafran, Tom Griffiths, Yuan Cao, and Karthik Narasimhan. 2023. Tree of thoughts: Deliberate problem solving with large language models. In Advances in Neural Information Processing Systems, volume 36, pages 11809–11822. Curran Associates, Inc.",
+      "title": "Tree of thoughts: Deliberate problem solving with large language models",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://proceedings.neurips.cc/paper_files/paper/2023/file/271db9922b8d1f4dd7aaef84ed5ac703-Paper-Conference.pdf"
+      ]
+    },
+    {
+      "index": 52,
+      "text": "Xiaosong Yuan, Chen Shen, Shaotian Yan, Xiao Feng Zhang, Liang Xie, Wenxiao Wang, Renchu Guan, Ying Wang, and Jieping Ye. 2024. Instance-adaptive zero-shot chain-of-thought prompting. In The Thirty-eighth Annual Conference on Neural Information Processing Systems.",
+      "title": "Instance-adaptive zero-shot chain-of-thought prompting",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://openreview.net/forum?id=31xWlIdxTm"
+      ]
+    },
+    {
+      "index": 53,
+      "text": "Chuanyang Zheng, Zhengying Liu, Enze Xie, Zhenguo Li, and Yu Li. 2024. Progressive-hint prompting improves reasoning in large language models. In AI for Math Workshop @ ICML 2024.",
+      "title": "Progressive-hint prompting improves reasoning in large language models",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://openreview.net/forum?id=UkFEs3ciz8"
+      ]
+    },
+    {
+      "index": 54,
+      "text": "Aojun Zhou, Ke Wang, Zimu Lu, Weikang Shi, Sichun Luo, Zipeng Qin, Shaoqing Lu, Anya Jia, Linqi Song, Mingjie Zhan, et al. 2023a. Solving challenging math word problems using gpt-4 code interpreter with code-based self-verification. arXiv preprint arXiv:2308.07921.",
+      "title": "Solving challenging math word problems using gpt-4 code interpreter with code-based self-verification",
+      "arxiv_id": "2308.07921",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 55,
+      "text": "Jin Peng Zhou, Charles E Staats, Wenda Li, Christian Szegedy, Kilian Q Weinberger, and Yuhuai Wu. 2023b. Don’t trust: Verify–grounding llm quantitative reasoning with autoformalization. In The Twelfth International Conference on Learning Representations.",
+      "title": "Don’t trust: Verify–grounding llm quantitative reasoning with autoformalization",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 56,
+      "text": "Pei Zhou, Jay Pujara, Xiang Ren, Xinyun Chen, Heng-Tze Cheng, Quoc V Le, Ed H Chi, Denny Zhou, Swaroop Mishra, and Huaixiu Steven Zheng. 2024. Self-discover: Large language models self-compose reasoning structures. arXiv preprint arXiv:2402.03620.",
+      "title": "Self-discover: Large language models self-compose reasoning structures",
+      "arxiv_id": "2402.03620",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 57,
+      "text": "Jin Ziqi and Wei Lu. 2023. Tab-CoT: Zero-shot tabular chain of thought. In Findings of the Association for Computational Linguistics: ACL 2023, pages 10259–10277, Toronto, Canada. Association for Computational Linguistics.",
+      "title": "Tab-CoT: Zero-shot tabular chain of thought",
+      "arxiv_id": null,
+      "doi": "10.18653/v1/2023.findings-acl.651",
+      "urls": [
+        "https://doi.org/10.18653/v1/2023.findings-acl.651"
+      ]
+    }
+  ],
+  "repo_links": []
+}

@@ -15,7 +15,7 @@ import re
 import threading
 import time
 import uuid
-from contextlib import asynccontextmanager
+from contextlib import ExitStack, asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -292,6 +292,8 @@ class RunResult(APIModel):
 
 
 class RunSnapshot(APIModel):
+    schema_version: int = Field(default=1,alias="schemaVersion")
+    execution: dict[str,Any] | None = None
     run_id: str = Field(alias="runId")
     input: RunInput
     provider: str
@@ -1405,9 +1407,9 @@ def _public_answer_summary(value: Any, *, depth: int = 0) -> Any:
         return {
             _safe_text(key, 60): _public_answer_summary(item, depth=depth + 1)
             for key, item in list(value.items())[:48]
-        } if depth < 7 else None
+        } if depth < 12 else None
     if isinstance(value, (list, tuple)):
-        return [_public_answer_summary(item, depth=depth + 1) for item in list(value)[:64]] if depth < 7 else None
+        return [_public_answer_summary(item, depth=depth + 1) for item in list(value)[:64]] if depth < 12 else None
     if isinstance(value, str):
         return _safe_text(value, 2000)
     if isinstance(value, (bool, int, float)) or value is None:
@@ -2314,7 +2316,7 @@ class RunRegistry:
     ) -> _RunRecord:
         with self.lock:
             active = next((item for item in self.runs.values() if item.status == "running"), None)
-            if active is not None:
+            if active is not None and sum(item.status=="running" for item in self.runs.values())>=getattr(self,"max_active",1):
                 raise ActiveRunError(active.run_id)
             if thread_id is not None and thread_id not in self.threads:
                 raise KeyError(thread_id)
@@ -3268,7 +3270,7 @@ def _execute_run(
     registry_instance: RunRegistry,
 ) -> None:
     record = registry_instance.get(run_id)
-    if record is None:
+    if record is None or record.status!="running":
         return
     current_state = dict(initial_state)
     graph_config = {"configurable": {"thread_id": run_id}}
@@ -3289,6 +3291,7 @@ def _execute_run(
 
         graph = graph_factory() if callable(graph_factory) else graph_factory
         for payload in _graph_stream(graph, current_state, graph_config):
+            if record.status!="running":return
             part_type, data = _stream_part(payload)
 
             if part_type == "messages":
@@ -3427,6 +3430,7 @@ def _execute_run(
                         )
 
         current_state = _final_graph_state(graph, graph_config, current_state)
+        if record.status!="running":return
         # Checkpointer values are authoritative for the final DTO, but never
         # expose their raw task input/result payloads.
         answer_node = "answer_followup" if current_state.get("intent") == "followup" else "final_report"
@@ -3492,6 +3496,7 @@ def _execute_run(
             )
             registry_instance.set_terminal(run_id, terminal_status)
     except Exception:
+        if record.status!="running":return
         node = _public_node(record.current_node or "workflow")
         logger.exception("Research workflow failed", extra={"run_id": run_id, "node": node})
         message = _public_failure_message(node)
@@ -3672,6 +3677,9 @@ async def _collect_multipart(request: Request) -> tuple[str, list[str], list[str
 
 
 def _default_graph_factory() -> Any:
+    if config.RESEARCH_ENGINE=="hybrid":
+        from agents.hybrid import HybridGraph,make_engine
+        return HybridGraph(make_engine())
     return build_research_graph()
 
 
@@ -3748,17 +3756,50 @@ def create_app(
 ) -> FastAPI:
     """Create an API application, allowing tests to inject a fake graph."""
 
-    chosen_registry = RunRegistry(persist_dir=config.THREADS_DIR) if registry_instance is None else registry_instance
+    if registry_instance is None and config.RESEARCH_ENGINE=="hybrid":
+        from services.durable_registry import DurableRunRegistry
+        from storage.sqlite import SQLiteStore
+        from storage.blobs import FileBlobStore
+        chosen_registry=DurableRunRegistry(SQLiteStore(config.HYBRID_DIR/"research.sqlite",FileBlobStore(config.HYBRID_DIR/"blobs")),
+            persist_dir=config.THREADS_DIR,max_active=config.HYBRID_MAX_ACTIVE)
+    else:
+        chosen_registry = RunRegistry(persist_dir=config.THREADS_DIR) if registry_instance is None else registry_instance
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         # Reload persisted conversations when the server starts.
-        chosen_registry.load_threads()
-        yield
+        with ExitStack() as resources:
+            if hasattr(chosen_registry,"store"):
+                from services.process_lock import ProcessLock
+                resources.enter_context(ProcessLock(chosen_registry.store.path.with_suffix(".lock")))
+            chosen_registry.load_threads()
+            if hasattr(chosen_registry,"store"):
+                chosen_registry.store.recover_orphaned()
+                for record in list(chosen_registry.runs.values()):
+                    if record.status=="running":
+                        initial=chosen_registry.store.binding("api-input:"+record.run_id)
+                        if initial:
+                            threading.Thread(target=_execute_run,args=(record.run_id,_app.state.graph_factory,initial,chosen_registry),daemon=True).start()
+            yield
 
     application = FastAPI(title="Research Scout API", version="1.0", lifespan=lifespan)
     application.state.graph_factory = _default_graph_factory if graph_factory is None else graph_factory
     application.state.run_registry = chosen_registry
+
+    if hasattr(chosen_registry,"store"):
+        @application.middleware("http")
+        async def local_only(request,call_next):
+            import ipaddress
+            host=request.client.host if request.client else ""
+            try:allowed=ipaddress.ip_address(host).is_loopback
+            except ValueError:allowed=host=="testclient"
+            if not allowed:
+                from fastapi.responses import JSONResponse
+                return JSONResponse({"detail":"Hybrid v1 supports local single-user access only"},status_code=403)
+            return await call_next(request)
+
+        from services.hybrid_api import install_routes
+        install_routes(application,chosen_registry)
 
     application.add_middleware(
         CORSMiddleware,
@@ -3866,7 +3907,7 @@ def create_app(
         # under one lock so a concurrent request cannot leave an orphan thread.
         with registry_instance.lock:
             active = next((item for item in registry_instance.runs.values() if item.status == "running"), None)
-            if active is not None:
+            if active is not None and sum(item.status=="running" for item in registry_instance.runs.values())>=getattr(registry_instance,"max_active",1):
                 raise HTTPException(
                     status_code=409,
                     detail={"message": "A research workflow is already running", "activeRunId": active.run_id},
@@ -3932,11 +3973,28 @@ def create_app(
 
     @application.get("/api/reports", response_model=list[ReportSummary])
     async def get_reports() -> list[ReportSummary]:
-        return [_report_summary(path) for path in list_report_files()]
+        return [_report_summary(path) for path in list_report_files() if published_report(path.name)]
+
+    def published_report(report_id: str) -> bool:
+        if not report_id.startswith("hybrid_"):return True
+        store=getattr(chosen_registry,"store",None)
+        if store is None:
+            database=config.HYBRID_DIR/"research.sqlite"
+            if not database.exists():return False
+            from storage.sqlite import SQLiteStore
+            from storage.blobs import FileBlobStore
+            store=SQLiteStore(database,FileBlobStore(config.HYBRID_DIR/"blobs"))
+        manifest=store.binding("published:"+report_id)
+        if not manifest:return False
+        try:
+            artifact=store.get_artifact(manifest["artifact_ref"])
+            return artifact.kind=="PublishedReport" and artifact.quality=="accepted"
+        except ValueError:return False
 
     @application.get("/api/reports/{report_id:path}/download")
     async def download_report(report_id: str) -> Response:
         path = _safe_report_path(report_id)
+        if not published_report(path.name):raise HTTPException(404,"Report has not passed the publish gate")
         if not path.exists() or not path.is_file():
             raise HTTPException(status_code=404, detail="Report not found")
         try:
@@ -3952,6 +4010,7 @@ def create_app(
     @application.get("/api/reports/{report_id:path}", response_model=ReportDetail)
     async def get_report(report_id: str) -> ReportDetail:
         path = _safe_report_path(report_id)
+        if not published_report(path.name):raise HTTPException(404,"Report has not passed the publish gate")
         if not path.exists() or not path.is_file():
             raise HTTPException(status_code=404, detail="Report not found")
         try:
@@ -3984,7 +4043,7 @@ def create_app(
     return application
 
 
-app = create_app(registry_instance=run_registry)
+app = create_app(registry_instance=run_registry if config.RESEARCH_ENGINE=="legacy" else None)
 
 
 __all__ = [

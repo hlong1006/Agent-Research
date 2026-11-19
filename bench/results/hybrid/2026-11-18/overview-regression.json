@@ -1,0 +1,16 @@
+{
+  "scope": "Fix topic overview presentation and candidate selection after local user feedback",
+  "backend": {"passed": 334, "warnings": 1, "seconds": 22.24},
+  "frontend_build_passed": true,
+  "browser": {"passed": 2, "seconds": 12.1, "channel": "msedge", "source": "synthetic fixture"},
+  "regressions": [
+    "Multi-paper lead uses accepted synthesis rather than first paper claim",
+    "Expanded per-paper overview sections survive bounded public API projection",
+    "Only accepted categorized claims enter PMRL, UI and Markdown",
+    "29 candidates are scored in two bounded batches before selection",
+    "Primary topic diversity avoids duplicate application surveys when relevant alternatives exist",
+    "Explicit Vietnamese literature requests start new search rather than reusing old report context"
+  ],
+  "new_live_model_requests": 0,
+  "release_quality_gate": "NOT_ESTABLISHED: real-paper gold-set validation remains required"
+}

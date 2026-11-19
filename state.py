@@ -165,6 +165,10 @@ class RepoLink(BaseModel):
 
 class PaperItem(BaseModel):
     """Data model representing an academic paper across the lifecycle."""
+    doi: Optional[str] = None
+    openalex_id: Optional[str] = None
+    source_url: Optional[str] = None
+    metadata_provenance: Dict[str,str] = Field(default_factory=dict)
     paper_id: str                          # Canonical key (e.g. arxiv_2312.00752 or local_hash)
     title: str
     summary: str = ""

@@ -87,10 +87,10 @@ def from_legacy(paper) -> tuple[PaperMetadata, PaperAnalysis | None]:
     metadata = PaperMetadata(
         paper_id=paper.paper_id, title=paper.title, authors=tuple(paper.authors),
         abstract=paper.summary or None, published=paper.published or None,
-        external_ids={"arxiv": paper.arxiv_id} if paper.arxiv_id else {},
+        external_ids={k:v for k,v in {"arxiv":paper.arxiv_id,"doi":paper.doi,"openalex":paper.openalex_id}.items() if v},
         urls={k: v for k, v in {"abstract": paper.arxiv_abs_url, "html": paper.arxiv_html_url,
-                               "pdf": paper.pdf_url}.items() if v},
-        provenance={"legacy_metadata_status": paper.metadata_status},
+                               "pdf": paper.pdf_url,"source":paper.source_url}.items() if v},
+        provenance={"legacy_metadata_status": paper.metadata_status,**paper.metadata_provenance},
     )
     analysis = None
     if paper.notes:

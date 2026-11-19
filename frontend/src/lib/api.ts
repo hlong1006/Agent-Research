@@ -1,4 +1,4 @@
-import type { RunSnapshot, TraceEvent } from '../types'
+import type { RunSnapshot, TraceEvent, StoredThread, ExecutionView, ClaimView, EvidenceView } from '../types'
 
 const API_BASE = (import.meta.env.VITE_API_BASE ?? '/api').replace(/\/$/, '')
 
@@ -19,6 +19,12 @@ export type RunFrame = { type: 'snapshot'; data: RunSnapshot } | { type: string;
 
 /** Everything the UI needs from the backend. The mock mode implements the same interface. */
 export interface Transport {
+  loadThread?(threadId: string): Promise<StoredThread>
+  getExecution?(runId: string): Promise<ExecutionView>
+  cancelRun?(runId: string): Promise<RunSnapshot>
+  resumeRun?(runId: string): Promise<RunSnapshot>
+  getClaims?(runId: string): Promise<ClaimView[]>
+  getEvidence?(runId: string, ref: string): Promise<EvidenceView>
   createThread(): Promise<string>
   sendMessage(threadId: string, text: string, file?: File | null, arxivId?: string): Promise<RunSnapshot>
   getRun(runId: string): Promise<RunSnapshot>
@@ -60,6 +66,8 @@ export function normalizeSnapshot(raw: unknown): RunSnapshot {
   const r = isRecord(raw) ? raw : {}
   return {
     runId: String(r.runId ?? ''),
+    schemaVersion: typeof r.schemaVersion === 'number' ? r.schemaVersion : 1,
+    execution: isRecord(r.execution) ? r.execution as unknown as ExecutionView : null,
     threadId: typeof r.threadId === 'string' ? r.threadId : null,
     status: (typeof r.status === 'string' ? r.status : 'running') as RunSnapshot['status'],
     answer: typeof r.answer === 'string' ? r.answer : null,
@@ -85,6 +93,12 @@ const SSE_TYPES = [
 ]
 
 export const httpTransport: Transport = {
+  loadThread: (id) => request<StoredThread>(`/threads/${encodeURIComponent(id)}`),
+  getExecution: (id) => request<ExecutionView>(`/runs/${encodeURIComponent(id)}/tasks`),
+  cancelRun: async (id) => normalizeSnapshot(await request(`/runs/${encodeURIComponent(id)}/cancel`, { method: 'POST' })),
+  resumeRun: async (id) => normalizeSnapshot(await request(`/runs/${encodeURIComponent(id)}/resume`, { method: 'POST' })),
+  getClaims: (id) => request<ClaimView[]>(`/runs/${encodeURIComponent(id)}/claims`),
+  getEvidence: (id, ref) => request<EvidenceView>(`/runs/${encodeURIComponent(id)}/evidence/${encodeURIComponent(ref)}`),
   async createThread() {
     const body = await request<{ threadId: string }>('/threads', { method: 'POST' })
     return body.threadId

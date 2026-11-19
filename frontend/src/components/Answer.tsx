@@ -138,7 +138,7 @@ function Results({ rows, grounded, source, methodLabel }: { rows: ResultRow[]; g
 }
 
 function Cards({ items, ctx }: { items: PaperCard[]; ctx: Ctx }) {
-  const [openIds, setOpen] = useState<Set<number>>(new Set())
+  const [openIds, setOpen] = useState<Set<number>>(() => new Set(items.flatMap((item, index) => item.expanded ? [index] : [])))
   if (!items.length) return null
   const toggle = (k: number) =>
     setOpen((prev) => {
@@ -164,6 +164,7 @@ function Cards({ items, ctx }: { items: PaperCard[]; ctx: Ctx }) {
             </button>
             {open && (
               <div className="more">
+                {inner.length > 0 && url && <p className="paper-ref"><a href={url} target="_blank" rel="noreferrer">{arxivId ? `arXiv ${arxivId}` : 'Mở bài'}</a></p>}
                 {inner.length > 0 ? (
                   <Blocks blocks={inner} ctx={ctx} />
                 ) : (
@@ -301,10 +302,23 @@ function Blocks({ blocks, ctx }: { blocks: SummaryBlock[]; ctx: Ctx }) {
         body = <Cards items={items} ctx={ctx} />
         break
       }
+      case 'paperComparison': {
+        const rows = asArray<Record<string, string>>(b.rows)
+        if (!rows.length) break
+        const columns = [['problem', 'Bài toán'], ['method', 'Phương pháp'], ['application', 'Ứng dụng'], ['result', 'Kết quả'], ['limitation', 'Hạn chế']]
+        body = <>
+          <div className="paper-comparison"><table><thead><tr><th>Paper</th>{columns.map(([key, label]) => <th key={key}>{label}</th>)}</tr></thead>
+            <tbody>{rows.map((row, i) => <tr key={row.paperId || i}><th>{row.url ? <a href={row.url} target="_blank" rel="noreferrer">{row.title}</a> : row.title}</th>
+              {columns.map(([key]) => <td key={key}>{row[key] || 'Chưa đủ bằng chứng'}</td>)}</tr>)}</tbody></table></div>
+          {asText(b.note) && <p className="prov">{b.note}</p>}
+        </>
+        break
+      }
       default:
         return // unknown block type: ignore
     }
     if (!body) return
+    heading = asText(b.heading) || heading
     const showHeading = heading && heading !== lastHeading
     lastHeading = heading
     out.push(

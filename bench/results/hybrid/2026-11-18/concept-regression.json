@@ -1,0 +1,38 @@
+{
+  "scope": "Concept architecture explanation before related papers; structural and semantic acceptance",
+  "backend": {
+    "passed": 356,
+    "warnings": 1,
+    "seconds": 41.92
+  },
+  "targeted_final_concept_cache_checks": {
+    "passed": 9,
+    "seconds": 4.01
+  },
+  "frontend_build_passed": true,
+  "browser": {
+    "passed": 3,
+    "seconds": 22.7,
+    "channel": "msedge",
+    "source": "synthetic fixtures"
+  },
+  "verified_behaviors": [
+    "Definition before bibliography",
+    "Named components with roles",
+    "At least two input/operation/output steps",
+    "No variant-only architecture promoted to general definition",
+    "No empty facet labels counted as complete",
+    "Foundational source reserved within paper budget",
+    "Structural source window beyond importance preamble",
+    "Same-thread new topic, true followup and reload preserved"
+  ],
+  "live_check": {
+    "quality_check_passed": false,
+    "source": "real cached Transformer survey",
+    "known_tokens": 5275,
+    "unknown_reserved_tokens": 30000,
+    "reason": "review request timeout",
+    "additional_live_calls_after_timeout": 0
+  },
+  "release_gate": "NOT_ESTABLISHED: real-paper semantic quality remains unverified"
+}

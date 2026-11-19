@@ -1,10 +1,11 @@
 # Research Scout: bộ tài liệu triển khai multi-agent
 
-Ngày cập nhật: 2026-11-16. Trạng thái: thiết kế mục tiêu; M1/M2 có implementation offline.
+Ngày cập nhật: 2026-11-18. Trạng thái: M1–M6 có implementation tích hợp local;
+M7 có tooling và kiểm tra sơ bộ, chưa đạt release gate trên paper thật.
 
-> Cập nhật triển khai 2026-11-16: foundation M1 và runtime độc lập M2 đã có mã và
-> test offline. Xem [09 - Hướng dẫn M1/M2](09-m1-m2-implementation.md). Các agent
-> nghiên cứu, tích hợp API và release gates còn lại vẫn là thiết kế mục tiêu.
+> Bắt đầu ở [10 - Hybrid local đã triển khai](10-hybrid-local-v1.md) để chạy app;
+> xem [11 - Kết quả và gate còn mở](11-validation-results.md) để phân biệt test
+> đạt với mục tiêu release. Tài liệu 01–08 mô tả kiến trúc mục tiêu; 09 ghi mốc M1/M2.
 
 Mục tiêu là hoàn thiện **Hierarchical Multi-Agent Research System**: Research Manager
 điều phối chuyên môn; runtime thực thi task, chọn execution mode, kiểm soát budget,
@@ -24,6 +25,10 @@ agent loop chỉ được mở khi cần lựa chọn hành động dựa trên 
 | [07 - Kiểm chứng và vận hành](07-validation-operations.md) | Đo hiệu quả, kiểm chất lượng, rollout và rollback như thế nào? |
 | [08 - Quyết định kiến trúc](08-architecture-decisions.md) | Quyết định nào đã chốt và điều kiện nào cho phép thay đổi? |
 | [09 - M1/M2 đã triển khai](09-m1-m2-implementation.md) | Chạy offline, inject provider và kiểm nghiệm thu phần đã có? |
+| [10 - Hybrid local as-built](10-hybrid-local-v1.md) | Setup Gemini, kiến trúc thực tế, API v2, backup/restore/rollback? |
+| [11 - Kết quả kiểm chứng](11-validation-results.md) | Test nào đạt, benchmark đo gì và gate nào còn mở? |
+| [12 - Giải thích kiến trúc](12-concept-explanation.md) | Làm sao giải thích khái niệm, thành phần và luồng trước khi liệt kê paper? |
+| [13 - Nguồn nền tảng/Gemini](13-foundation-resolution.md) | Vì sao paper gốc từng không được đọc và cách kiểm chứng đường sửa thật? |
 
 Các quy tắc chi tiết có một nơi quản lý: execution mode ở 02, schema ở 03,
 trách nhiệm vai trò ở 04, lifecycle ở 05, release gate ở 07. Khi sửa một quy tắc,
@@ -43,9 +48,10 @@ Chưa đưa vào v1: tự sinh code để chạy tùy ý, tự động thực ng
 giới hạn truy cập, OCR toàn diện, distributed worker cluster và long-term memory
 tự học. Những phần này không bắt buộc để đạt kiến trúc đích.
 
-## Hiện trạng và khoảng cách
+## Hiện trạng trước M3 (lịch sử)
 
-Đối chiếu mã tại thời điểm viết; đây không phải kết quả chạy test mới.
+Phần sau ghi mốc thiết kế 2026-11-16, không phản ánh bản tích hợp 2026-11-18.
+Hiện trạng mới và kết quả chạy lại nằm ở 10–11.
 
 | Hiện có | Cần bổ sung hoặc sửa |
 | --- | --- |
@@ -79,5 +85,5 @@ không phải cam kết tiết kiệm token, giá dịch vụ hoặc SLA.
   bounded loop, dedup và provenance; chưa phải thiết kế multi-agent toàn văn.
 - Các thiết kế agent/state/memory người dùng cung cấp được tích hợp vào 03-05.
 
-Bộ tài liệu này là thiết kế đích được cập nhật theo yêu cầu execution policy; không
-khẳng định các module hoặc endpoint được đề xuất đã tồn tại.
+Bộ tài liệu 01–08 là thiết kế đích. Dùng 10–11 làm mô tả module/endpoint và phạm vi
+đã kiểm tra của bản hiện tại; không suy ra mọi release gate đã đạt từ checklist mã.

@@ -27,6 +27,9 @@ class LeaseLost(StoreError):
     pass
 
 
+WORKER_ID = new_id()
+
+
 class SQLiteStore:
     """Short BEGIN IMMEDIATE transactions; independent connections are safe across threads.
 
@@ -50,7 +53,7 @@ class SQLiteStore:
             raise ValueError("Provider concurrency must be positive")
         with self.transaction() as db:
             version = db.execute("PRAGMA user_version").fetchone()[0]
-            if version > 1:
+            if version > 3:
                 raise StoreError("Database schema is newer than this runtime")
             if version == 0:
                 script = (Path(__file__).parent / "migrations" / "001_initial.sql").read_text(encoding="utf-8")
@@ -58,6 +61,68 @@ class SQLiteStore:
                     if statement.strip():
                         db.execute(statement)
                 db.execute("PRAGMA user_version=1")
+            if version < 2:
+                script = (Path(__file__).parent / "migrations" / "002_bindings.sql").read_text(encoding="utf-8")
+                for statement in script.split(";"):
+                    if statement.strip():
+                        db.execute(statement)
+                db.execute("PRAGMA user_version=2")
+            if version < 3:
+                db.execute("ALTER TABLE attempts ADD COLUMN worker_id TEXT")
+                db.execute("PRAGMA user_version=3")
+
+    def recover_orphaned(self):
+        """Only call after acquiring the exclusive application process lock."""
+        with self.transaction() as db:
+            db.execute("UPDATE attempts SET lease_until=0 WHERE status='running' AND (worker_id IS NULL OR worker_id<>?)",(WORKER_ID,))
+        return self.recover_expired()
+
+    def bind(self, key: str, payload: dict):
+        with self.transaction() as db:
+            db.execute("INSERT INTO bindings VALUES(?,?) ON CONFLICT(key) DO UPDATE SET payload=excluded.payload",
+                       (key,canonical_json(payload)))
+
+    def binding(self, key: str) -> dict | None:
+        with self.transaction() as db:
+            row = db.execute("SELECT payload FROM bindings WHERE key=?",(key,)).fetchone()
+            return json.loads(row[0]) if row else None
+
+    def bindings(self, prefix: str):
+        with self.transaction() as db:
+            return {r["key"]:json.loads(r["payload"]) for r in db.execute("SELECT * FROM bindings WHERE substr(key,1,?)=?",(len(prefix),prefix))}
+
+    def find_cached(self, task: TaskSpec) -> str | None:
+        with self.transaction() as db:
+            run = self._run(db,task.run_id)
+            for row in db.execute("SELECT ref,payload FROM objects WHERE kind='artifact' AND owner=? AND stale=0 ORDER BY rowid DESC",(run.owner_scope,)):
+                artifact = Artifact.model_validate_json(row["payload"])
+                if artifact.cache_key==task.cache_key and artifact.quality=="accepted" and artifact.input_refs==task.input_refs:
+                    return row["ref"]
+        return None
+
+    def accept_artifact(self, ref: str) -> str:
+        """Trusted acceptance service only; not exposed as an agent tool."""
+        artifact = self.get_artifact(ref)
+        accepted = artifact.model_copy(update={"artifact_id":new_id(),"quality":"accepted"})
+        self.put_artifact(accepted)
+        return accepted.ref
+
+    def append_event(self, run_id, event_type, task_id=None, data=None):
+        with self.transaction() as db:
+            return self._event(db,run_id,event_type,task_id,data)
+
+    def publish(self, artifact: Artifact, report_id: str, state: dict, *, partial=False):
+        with self.transaction() as db:
+            run = self._run(db,artifact.run_id)
+            row = db.execute("SELECT status FROM runs WHERE id=?",(run.run_id,)).fetchone()
+            if row[0]!="running" or (run.deadline and self.clock()>=run.deadline.timestamp()):
+                raise StoreError("Run cannot publish after cancellation/deadline")
+            self._put_artifact(db,artifact)
+            manifest={"artifact_ref":artifact.ref,"run_id":run.run_id,"report_id":report_id,"state":state}
+            db.execute("INSERT INTO bindings VALUES(?,?) ON CONFLICT(key) DO UPDATE SET payload=excluded.payload",
+                       ("published:"+report_id,canonical_json(manifest)))
+            db.execute("UPDATE runs SET status=? WHERE id=?",("partial" if partial else "completed",run.run_id))
+            self._event(db,run.run_id,"run.published",data={"report_id":report_id,"partial":partial})
 
     @contextmanager
     def transaction(self):
@@ -130,12 +195,17 @@ class SQLiteStore:
             return json.loads(self._object(db, ref, owner_scope, fresh=require_fresh)["payload"])
 
     def add_source(self, data: bytes, *, paper_id: str, source_type="pdf", source_id: str | None = None,
-                   version=1, owner_scope="local", external_version: str | None = None) -> SourceDocument:
+                   version=1, owner_scope="local", external_version: str | None = None,source_url=None) -> SourceDocument:
         blob = self.blobs.put(data)
         source = SourceDocument(source_id=source_id or new_id(), paper_id=paper_id, version=version,
                                 source_type=source_type, content_hash=blob, blob_ref=blob,
-                                external_version=external_version)
+                                external_version=external_version,source_url=source_url)
         with self.transaction() as db:
+            prior=db.execute("SELECT payload FROM objects WHERE ref=? AND owner=?",(source.ref,owner_scope)).fetchone()
+            if prior:
+                previous=SourceDocument.model_validate_json(prior[0])
+                if previous.content_hash==source.content_hash and previous.paper_id==source.paper_id:
+                    return previous
             self._put_object(db, source.ref, "source", source, owner_scope)
         return source
 
@@ -386,9 +456,9 @@ class SQLiteStore:
             if not spent.plus(self._reserved(db, task.run_id)).plus(task.attempt_budget).fits(run.budget):
                 raise BudgetExceeded("BUDGET_EXHAUSTED")
             attempt = new_id()
-            db.execute("INSERT INTO attempts(id,task_id,number,mode,decision,lease_until,status,reserved) VALUES(?,?,?,?,?,?,?,?)",
+            db.execute("INSERT INTO attempts(id,task_id,number,mode,decision,lease_until,status,reserved,worker_id) VALUES(?,?,?,?,?,?,?,?,?)",
                        (attempt, task_id, count + 1, decision.mode.value, canonical_json(decision), self.clock()+lease_seconds,
-                        "running", canonical_json(task.attempt_budget)))
+                        "running", canonical_json(task.attempt_budget),WORKER_ID))
             db.execute("UPDATE tasks SET status='running' WHERE id=?", (task_id,))
             self._event(db, task.run_id, "policy.selected", task_id, decision.model_dump(mode="json"))
             self._event(db, task.run_id, "task.started", task_id, {"attempt_id": attempt})

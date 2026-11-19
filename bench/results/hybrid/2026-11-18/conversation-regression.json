@@ -1,0 +1,14 @@
+{
+  "scope": "Fix standalone/new-topic routing and lead-only rendering for structured hybrid followups",
+  "backend": {"passed": 348, "warnings": 1, "seconds": 39.07},
+  "frontend_build_passed": true,
+  "browser": {"passed": 3, "seconds": 19.7, "channel": "msedge", "source": "synthetic fixtures"},
+  "same_thread_sequence": [
+    {"query": "cho tôi các paper transformer", "path": "new research"},
+    {"query": "cho tôi tổng quát lý thuyết về transformer và các paper ứng dụng transformer", "path": "new research with theory section and paper comparison"},
+    {"query": "multi-agent là gì?", "path": "new research; different paper titles; Manager invocation > 0"},
+    {"query": "So sánh các bài trên", "path": "report followup; Manager invocation = 0; full cards/comparison retained after reload"}
+  ],
+  "new_live_model_requests": 0,
+  "limitations": ["Conservative deterministic routing defaults ambiguous standalone questions to fresh research", "Semantic quality on live paper corpus remains unverified"]
+}

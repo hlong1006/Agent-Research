@@ -4,6 +4,7 @@ import { Composer } from './components/Composer'
 import { GraphPanel } from './components/GraphPanel'
 import { MapIcon } from './components/icons'
 import { ProgressLine } from './components/ProgressLine'
+import { ExecutionPanel } from './components/ExecutionPanel'
 import { shortTitle } from './lib/format'
 import { isQuick } from './lib/run'
 import { transport } from './lib/transport'
@@ -24,7 +25,10 @@ function followUps(run: RunView | undefined, graph: SimilarityGraph | undefined)
   const blocks = summary.blocks ?? []
   const insights = blocks.find((b) => b.type === 'insights') as { items?: Array<{ finding?: string }> } | undefined
   const finding = insights?.items?.[0]?.finding
-  if (finding) chips.push({ text: `Giải thích: ${clip(finding.replace(/\.$/, ''), 64)}` })
+  if (finding) chips.push({
+    text: `Giải thích kỹ hơn kết quả trên: ${finding}`,
+    display: `Giải thích: ${clip(finding.replace(/\.$/, ''), 64)}`,
+  })
   else if (blocks.some((b) => b.type === 'intuition')) chips.push({ text: 'Giải thích kỹ hơn ý tưởng cốt lõi' })
   const results = blocks.find((b) => b.type === 'results') as { source?: string[] } | undefined
   const table = results?.source?.[0]
@@ -36,9 +40,9 @@ function followUps(run: RunView | undefined, graph: SimilarityGraph | undefined)
   return chips.slice(0, 3)
 }
 
-function TurnView({ turn, graphNodes, actions }: { turn: Turn; graphNodes: number; actions: AnswerActions }) {
+function TurnView({ turn, graphNodes, actions, onResume }: { turn: Turn; graphNodes: number; actions: AnswerActions; onResume: (id: string) => Promise<void> }) {
   const run = turn.run
-  const quick = !!run && run.status !== 'error' && isQuick(run)
+  const quick = !!run && run.status !== 'error' && isQuick(run) && !run.summary?.blocks?.length
   return (
     <>
       <div className="msg-user">
@@ -58,10 +62,14 @@ function TurnView({ turn, graphNodes, actions }: { turn: Turn; graphNodes: numbe
             </button>
           </div>
         ) : quick ? (
-          <QuickAnswer run={run} />
+          <>
+            <ExecutionPanel run={run} onResume={onResume} />
+            <QuickAnswer run={run} />
+          </>
         ) : (
           <>
             <ProgressLine run={run} />
+            <ExecutionPanel run={run} onResume={onResume} />
             {run.status === 'error' && <div className="banner err">{run.error ?? 'Run thất bại.'}</div>}
             {/* The answer appears as soon as the quick summary arrives; the progress line keeps running for the report. */}
             {(run.summary || (run.status !== 'running' && run.status !== 'error' && run.result)) && <AnswerView run={run} graphNodes={graphNodes} actions={actions} />}
@@ -73,7 +81,7 @@ function TurnView({ turn, graphNodes, actions }: { turn: Turn; graphNodes: numbe
 }
 
 export function App() {
-  const { turns, busy, send, reset } = useChat()
+  const { turns, busy, send, reset, resume } = useChat()
   const [input, setInput] = useState('')
   const [file, setFile] = useState<File | null>(null)
   const [panelOpen, setPanelOpen] = useState(false)
@@ -247,7 +255,7 @@ export function App() {
             >
               <div className="col">
                 {turns.map((t) => (
-                  <TurnView key={t.id} turn={t} graphNodes={t.run?.graph ? t.run.graph.nodes.filter((n) => n.role !== 'origin').length : 0} actions={{ ...actions, onMap: () => { setGraphTurnId(t.id); setPanelOpen(true) } }} />
+                  <TurnView key={t.id} turn={t} onResume={resume} graphNodes={t.run?.graph ? t.run.graph.nodes.filter((n) => n.role !== 'origin').length : 0} actions={{ ...actions, onMap: () => { setGraphTurnId(t.id); setPanelOpen(true) } }} />
                 ))}
               </div>
             </div>

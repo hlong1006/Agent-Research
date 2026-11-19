@@ -2,6 +2,9 @@
 
 [Mục lục](README.md) | [Milestones](06-implementation-roadmap.md)
 
+> Kết quả thực tế 2026-11-18: [11 - validation](11-validation-results.md).
+> Phần dưới là tiêu chí mục tiêu, không phải chứng nhận toàn bộ gate đã đạt.
+
 ## 1. Ba cấp kiểm chứng
 
 1. **Offline correctness:** fake provider/tools/clock, fixture nguồn cố định; test
@@ -112,13 +115,12 @@ python bench/run_scenario.py --help
 python bench/verify.py --help
 ```
 
-`npm.cmd` tránh ExecutionPolicy chặn `npm.ps1` trên Windows. Build đã chạy `tsc -b`;
-script `typecheck` hiện dùng `tsc --noEmit` ở solution config có references nên M0
-phải xác nhận nó kiểm đủ project hoặc sửa script. `ci` cần registry access.
+`npm.cmd` tránh ExecutionPolicy chặn `npm.ps1` trên Windows. Build và script
+`typecheck` hiện đều dùng `tsc -b`, kiểm đủ project references. `ci` cần registry access.
 
-Live bench là bước opt-in có resolved budget. Lệnh/scenario hybrid cụ thể được bổ
-sung khi CLI thực sự hỗ trợ; không chạy lệnh cho module chưa tồn tại. Các lệnh trên
-là hướng dẫn kiểm tra, không phải bằng chứng đã chạy trong lần viết bộ tài liệu.
+Live bench là bước opt-in có resolved budget. `bench.live_hybrid` và
+`bench.hybrid_compare` đã có, xem lệnh và giới hạn trong [10](10-hybrid-local-v1.md).
+Không xem smoke synthetic fixture là phép đo retrieval hoặc gold-set quality.
 
 ## 7. CI và release
 

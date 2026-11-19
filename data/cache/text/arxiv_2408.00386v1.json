@@ -1,0 +1,1129 @@
+{
+  "extraction_version": 2,
+  "paper_id": "arxiv_2408.00386_v1",
+  "title": "What comes after transformers? -- A selective survey connecting ideas in deep learning",
+  "local_pdf_path": "D:\\Agent-Research\\data\\cache\\pdfs\\arxiv_2408.00386v1.pdf",
+  "sections": {
+    "abstract": "Transformers have become the de-facto standard model in artificial intelligence since 2017 despite numerous shortcomings ranging from energy inefficiency to hallucinations. Research has made a lot of progress in improving elements of transformers, and, more generally, deep learning manifesting in many proposals for architectures, layers, optimization objectives, and optimization techniques. For researchers it is difficult to keep track of such developments on a broader level. We provide a comprehensive overview of the many important, recent works in these areas to those who already have a basic understanding of deep learning. Our focus differs from other works, as we target specifically novel, alternative potentially disruptive approaches to transformers as well as successful ideas of recent deep learning. We hope that such a holistic and unified treatment of influential, recent works and novel ideas helps researchers to form new connections between diverse areas of deep learning. We identify and discuss multiple patterns that summarize the key strategies for successful innovations over the last decade as well as works that can be seen as rising stars. Especially, we discuss attempts on how to improve on transformers covering (partially) proven methods such as state space models but also including far-out ideas in deep learning that seem promising despite not achieving state-of-the-art results. We also cover a discussion on recent state-of-the-art models such as OpenAI’s GPT series and Meta’s LLama models and, Google’s Gemini model family.",
+    "methodology": "2 Overview\nFigure 1 outlines the topics addressed in this survey. In Part 1, We start our discussion with the key topic of this survey, i.e., transformers. We refer readers with lack of knowledge of basic architectural components of transformers such as attention to Part 2 of this work or text books[11, 29]. However, Part 2, is also recommended for more experienced readers to reflect on recent ideas in deep learning. In Part 1, we elaborate on current architectures including commercial and open-source models but also go beyond by discussing more far-out ideas in deep learning. The implementations of these ideas have often not yet shown state-of-the-art results or even near state-of-the-art results, but nevertheless provide interesting ideas that might just need further thoughts.\nIn Part 2, our exploration focuses on deep learning design, encompassing both objectives and training methods. Particular emphasis has been placed on work validated by usage metrics from the well-known platform \"Paperswithcode.com.\" Our inclusion criteria feature impactful research published since 2016 and emerging contributions from 2020 onward that have quickly risen to prominence.\nThe coverage of each subject area is influenced by the volume of recent research and its fundamental importance. We omit discussions on data or computational strategies, such as data augmentation, model compression, and distributed machine learning, due to space constraints. This necessitated a discerning selection of model types, excluding significant categories like multi-modal models and autoencoders.\n3 Transformers\nTransformers have emerged as the leading architecture in deep learning. When paired with self-supervised training on extensive datasets, they have achieved top performance across numerous benchmarks in NLP (refer to [67] for a detailed survey) and computer vision (as outlined in [39, 57]). Introduced in 2017 [123], numerous adaptations have been developed to address challenges such as computational demands and data efficiency in the original transformer model. We discuss classical and current models in Section 3.1, emerging alternatives to transformers and trends in Section 3.2 and more far-out ideas going beyond transformers in Section 3.3.\nIt is often stated that transformers possess lower inductive bias (e.g., compared to CNNs and RNNs), making them more adaptable. Consequently, they need a larger volume of training data to offset the reduced inductive bias. Transformers are commonly pre-trained using self-supervised learning, and oftentimes fine-tuned towards specific tasks on labeled data. Classical deep learning sequence models such as recurrent neural networks (RNNs) often exhibit a time-dependency upon inference and training, e.g., after processing of one token a hidden state must be updated before the next token can be processed. This limits parallelization and leads to other issues such as vanishing gradients for long sequences. Transformers, in contrast, allow to process the entire sequence at once using self-attention to predict the next token, i.e., they are much more parallelizable than sequential models such as RNNs. Unfortunately, naive implementation of self-attention require quadratic run-time, which makes them difficult to use for long sequences. Ideas like mixture of experts (MoE) transformer-based model have been employed to reduce computational burdens (especially during inference). MoE uses a learned routing function to select only a subset of the model for processing, which saves on computation. The idea of MoE dates back well before the year 2000 [134]. It has gained traction more recently as a means to reduce computational effort, in particular, during inference.\n3.1 Classical and state-of-the-art transformer architectures\nThe original transformer[123], designed for NLP, utilizes an encoder and decoder similar to earlier recurrent neural networks. The architecture features multiple layers of transformer blocks, as depicted in Figure 2. Essential components include multi-head attention, layer normalization, and skip connections. For enhanced efficiency, several commercial and open-source models adopt the mixture of experts technique, which selectively computes outputs from a subset of models within an ensemble. Additionally, positional encodings and input embeddings are crucial. The absolute positional encodings PE for position pos in [123] are calculated using sinusoidal functions with varying frequencies:\nPE(pos,2i)=sin(pos/10000^(2i/d))\nPE(pos,2i+1)=cos(pos/10000^((2i)/d))\nwhere i represents the encoding dimension and d the total number of dimensions. This method was chosen because it allows relative positions, potentially as significant as absolute positions, to be a linear function of the absolute position encodings.\nFigure 2: Transformer with the four basic blocks on top and the encoder and decoder at the bottom Figure from [103]\nBidirectional Encoder Representations from Transformers(BERT) [18]:The encoder of the transformer architecture generates contextual word embeddings through a masked language model pre-training objective and self-supervised learning. In this approach, the model is tasked with predicting randomly selected, masked input tokens based on their surrounding context, thus providing it with bidirectional information—that is, access to tokens both before and after the masked words. Unlike traditional next-word prediction methods, where no tokens following the predicted word are presented. Additionally, the model is required to determine whether a pair of sentences (A,B) are consecutive sentences from the same document or two unrelated sentences. Once pre-trained via self-supervised methods, the model can be fine-tuned for specific tasks using labeled data.\nThe original BERT model has undergone various improvements, for instance, [98] minimized BERT’s computational demands, and [69] extended training durations, utilized longer sequences, larger batches, and more data. These enhancements have led to more robust and generalizable representations.\nText-to-Text Transfer Transformer (T5)[92] considers all text-based language models as systems that produce output text from an input text. This differs from BERT[18] through the use of causal masking in training, which blocks the network from seeing \"future\" tokens of the target. Additionally, T5 diverges in its pre-training tasks.\nBART[63] is a denoising autoencoder used for pretraining sequence-to-sequence models with a conventional transformer-based machine translation architecture. It has proven effective in tasks such as language generation, translation, and comprehension. The training involves corrupting text using a variety of noising functions, including token deletion, masking, sentence permutation, and document rotation. The learning process involves reconstructing the original text from its corrupted form. The variety of noising techniques utilized can be attributed to BART’s adaptation and generalization of concepts from previous models like BERT and GPT[89], combining a bi-directional encoder (similar to BERT) with an autoregressive decoder (similar to GPT).\nXLNet [132] This approach merges the benefits of autoregressive modeling, as seen in GPT, where it predicts the next token, with the denoising auto-encoding capabilities of BERT[18], which involves reconstructing x from a noisy input x created by masking words in x. It achieves this by using a permutation language model that samples a permutation of Z=z_0,z_1,...,z_(T-1) of the sequence (0,1,2,...,T-1) aiming for the objective:\nmax p(u_(z_T)|u_(z_0),...,u_(z_(T-1)))\nImportantly, the inputs themselves are not actually permuted, which would be impractical and inconsistent with later fine-tuning tasks. Instead, the permutation influences the attention mask to ensure that the factorization order determined by Z is preserved.\nThe Vision Transformer [21] splits an images into small patches, each of which is flattened and embedded li",
+    "setup": "",
+    "experiments": "ctful research published since 2016 and emerging contributions from\n2020 onward that have quickly risen to prominence.\nThe coverage of each subject area is influenced by the volume of recent research and\nits fundamental importance. We omit discussions on data or computational strategies,\nsuch as data augmentation, model compression, and distributed machine learning, due\nto space constraints. This necessitated a discerning selection of model types, excluding\nsignificant categories like multi-modal models and autoencoders.\n\n3\nTransformers\n\nTransformers have emerged as the leading architecture in deep learning. When paired\nwith self-supervised training on extensive datasets, they have achieved top performance\nacross numerous benchmarks in NLP (refer to [67] for a detailed survey) and computer\nvision (as outlined in [39,57]). Introduced in 2017 [123], numerous adaptations have\nbeen developed to address challenges such as computational demands and data effi-\nciency in the original transformer model. We discuss classical and current models in\nSection 3.1, emerging alternatives to transformers and trends in Section 3.2 and more\nfar-out ideas going beyond transformers in Section 3.3.\n\n--- PAGE BREAK ---\n\n4\nJ. Schneider\n\nIt is often stated that transformers possess lower inductive bias (e.g., compared to\nCNNs and RNNs), making them more adaptable. Consequently, they need a larger vol-\nume of training data to offset the reduced inductive bias. Transformers are commonly\npre-trained using self-supervised learning, and oftentimes fine-tuned towards specific\ntasks on labeled data. Classical deep learning sequence models such as recurrent neural\nnetworks (RNNs) often exhibit a time-dependency upon inference and training, e.g.,\nafter processing of one token a hidden state must be updated before the next token can\nbe processed. This limits parallelization and leads to other issues such as vanishing\ngradients for long sequences. Transformers, in contrast, allow to process the entire se-\nquence at once using self-attention to predict the next token, i.e., they are much more\nparallelizable than sequential models such as RNNs. Unfortunately, naive implemen-\ntation of self-attention require quadratic run-time, which makes them difficult to use\nfor long sequences. Ideas like mixture of experts (MoE) transformer-based model have\nbeen employed to reduce computational burdens (especially during inference). MoE\nuses a learned routing function to select only a subset of the model for processing,\nwhich saves on computation. The idea of MoE dates back well before the year 2000\n[134]. It has gained traction more recently as a means to reduce computational effort,\nin particular, during inference.\n\n3.1\nClassical and state-of-the-art transformer architectures\n\nThe original transformer[123], designed for NLP, utilizes an encoder and decoder sim-\nilar to earlier recurrent neural networks. The architecture features multiple layers of\ntransformer blocks, as depicted in Figure 2. Essential components include multi-head\nattention, layer normalization, and skip connections. For enhanced efficiency, several\ncommercial and open-source models adopt the mixture of experts technique, which se-\nlectively computes outputs from a subset of models within an ensemble. Additionally,\npositional encodings and input embeddings are crucial. The absolute positional encod-\nings PE for position pos in [123] are calculated using sinusoidal functions with varying\nfrequencies:\n\nPE(pos,2i) = sin(pos/100002i/d)\n(1)\n\nPE(pos,2i+1) = cos(pos/10000(2i)/d)\n(2)\n\nwhere i represents the encoding dimension and d the total number of dimensions. This\nmethod was chosen because it allows relative positions, potentially as significant as\nabsolute positions, to be a linear function of the absolute position encodings.\n\nBidirectional Encoder Representations from Transformers(BERT) [18]:The en-\ncoder of the transformer architecture generates contextual word embeddings through\na masked language model pre-training objective and self-supervised learning. In this\napproach, the model is tasked with predicting randomly selected, masked input to-\nkens based on their surrounding context, thus providing it with bidirectional informa-\ntion—that is, access to tokens both before and after the masked words. Unlike tradi-\ntional next-word prediction methods, where no tokens following the predicted word are\n\n--- PAGE BREAK ---\n\nWhat comes after transformers? – A selective survey connecting ideas in deep learning\n5\n\nFig. 2: Transformer with the four basic blocks on top and the encoder and decoder at\nthe bottom Figure from [103]\n\npresented. Additionally, the model is required to determine whether a pair of sentences\n(A,B) are consecutive sentences from the same document or two unrelated sentences.\nOnce pre-trained via self-supervised methods, the model can be fine-tuned for specific\ntasks using labeled data.\n\nThe original BERT model has undergone various improvements, for instance, [98]\nminimized BERT’s ",
+    "limitations": "7 Discussion\nOur findings suggest that despite many small and creative innovations since the original transformer architecture, there have not been any significant \"breakthrough\" discoveries that have led to much better leaderboard results. The improvements on models such as large language models within the last few years have been characterized by the enlargement of existing networks such as GPT, the increase of data volume (and quality), focus on computational efficiency, and a shift towards self-supervised learning. This could indicate a need for more daring approaches to research rather than incremental improvements of existing works and it raises the question: Are transformers all we can do?\nCombining different elements or pursuing more radical ideas as outlined in this work could be one way to go beyond transformers. But advancing novel ideas such as state-space models and ideas that have existed for a while such as capsule networks, but have not lived up to their hopes, is not an easy task. We have identified a few general patterns that have been proven effective in many areas and might help in accomplishing this task:\n• Multi-X refers to the strategy of deploying the same component repeatedly in parallel configurations, such as employing several residual blocks (ResNeXt) or utilizing multi-head attention mechanisms or multiple models as for mixture of experts. This concept is closely aligned with the principles of \"ensemble learning.\"\n• Higher order layers involve more complex operations than the linear layers and simple ReLU functions typically used in classical CNNs and MLPs. Examples of these more advanced layers include Mish or attention layers, which facilitate deeper and more nuanced processing.\n• Data controlled gating is an instance of a higher order layer. The idea of data controlled gating, e.g., depending on some (possibly transformed) input X, another input X^′ is deemed relevant or ignored, seems powerful. This idea can be found in attention but also in LSTM layers and GELU, where we have “self-gating”. On a larger scale also mixture of experts perform data controlled gating and, more generally, in transistors. Data controlled gating can also often be interpreted as Weighing functions, which involves the use of parameterized functions to weigh inputs. Instead of simply aggregating inputs, these functions assign weights to them, often derived from learned parameters. These functions act as \"gates,\" allowing the flow of information only within a specific range of input parameters.\n• Moving average refers to the technique of averaging weights, as seen in methods like SGD and BYOL.\n• Decompose refers to breaking down matrices into simpler components, as exemplified by methods like TuckER and large kernel attention.\nFurthermore, the transformer seems to violate the “no free lunch theorem” by Wolpert saying that no model can be best for all (generative) tasks. While fine-tuning models on specific data can yield better (transformer)"
+  },
+  "extracted_text": "=== ABSTRACT ===\nTransformers have become the de-facto standard model in artificial intelligence since 2017 despite numerous shortcomings ranging from energy inefficiency to hallucinations. Research has made a lot of progress in improving elements of transformers, and, more generally, deep learning manifesting in many proposals for architectures, layers, optimization objectives, and optimization techniques. For researchers it is difficult to keep track of such developments on a broader level. We provide a comprehensive overview of the many important, recent works in these areas to those who already have a basic understanding of deep learning. Our focus differs from other works, as we target specifically novel, alternative potentially disruptive approaches to transformers as well as successful ideas of recent deep learning. We hope that such a holistic and unified treatment of influential, recent works and novel ideas helps researchers to form new connections between diverse areas of deep learning. We identify and discuss multiple patterns that summarize the key strategies for successful innovations over the last decade as well as works that can be seen as rising stars. Especially, we discuss attempts on how to improve on transformers covering (partially) proven methods such as state space models but also including far-out ideas in deep learning that seem promising despite not achieving state-of-the-art results. We also cover a discussion on recent state-of-the-art models such as OpenAI’s GPT series and Meta’s LLama models and, Google’s Gemini model family.\n\n=== METHODOLOGY ===\n2 Overview\nFigure 1 outlines the topics addressed in this survey. In Part 1, We start our discussion with the key topic of this survey, i.e., transformers. We refer readers with lack of knowledge of basic architectural components of transformers such as attention to Part 2 of this work or text books[11, 29]. However, Part 2, is also recommended for more experienced readers to reflect on recent ideas in deep learning. In Part 1, we elaborate on current architectures including commercial and open-source models but also go beyond by discussing more far-out ideas in deep learning. The implementations of these ideas have often not yet shown state-of-the-art results or even near state-of-the-art results, but nevertheless provide interesting ideas that might just need further thoughts.\nIn Part 2, our exploration focuses on deep learning design, encompassing both objectives and training methods. Particular emphasis has been placed on work validated by usage metrics from the well-known platform \"Paperswithcode.com.\" Our inclusion criteria feature impactful research published since 2016 and emerging contributions from 2020 onward that have quickly risen to prominence.\nThe coverage of each subject area is influenced by the volume of recent research and its fundamental importance. We omit discussions on data or computational strategies, such as data augmentation, model compression, and distributed machine learning, due to space constraints. This necessitated a discerning selection of model types, excluding significant categories like multi-modal models and autoencoders.\n3 Transformers\nTransformers have emerged as the leading architecture in deep learning. When paired with self-supervised training on extensive datasets, they have achieved top performance across numerous benchmarks in NLP (refer to [67] for a detailed survey) and computer vision (as outlined in [39, 57]). Introduced in 2017 [123], numerous adaptations have been developed to address challenges such as computational demands and data efficiency in the original transformer model. We discuss classical and current models in Section 3.1, emerging alternatives to transformers and trends in Section 3.2 and more far-out ideas going beyond transformers in Section 3.3.\nIt is often stated that transformers possess lower inductive bias (e.g., compared to CNNs and RNNs), making them more adaptable. Consequently, they need a larger volume of training data to offset the reduced inductive bias. Transformers are commonly pre-trained using self-supervised learning, and oftentimes fine-tuned towards specific tasks on labeled data. Classical deep learning sequence models such as recurrent neural networks (RNNs) often exhibit a time-dependency upon inference and training, e.g., after processing of one token a hidden state must be updated before the next token can be processed. This limits parallelization and leads to other issues such as vanishing gradients for long sequences. Transformers, in contrast, allow to process the entire sequence at once using self-attention to predict the next token, i.e., they are much more parallelizable than sequential models such as RNNs. Unfortunately, naive implementation of self-attention require quadratic run-time, which makes them difficult to use for long sequences. Ideas like mixture of experts (MoE) transformer-based model have been employed to reduce computational burdens (especially during inference). MoE uses a learned routing function to select only a subset of the model for processing, which saves on computation. The idea of MoE dates back well before the year 2000 [134]. It has gained traction more recently as a means to reduce computational effort, in particular, during inference.\n3.1 Classical and state-of-the-art transformer architectures\nThe original transformer[123], designed for NLP, utilizes an encoder and decoder similar to earlier recurrent neural networks. The architecture features multiple layers of transformer blocks, as depicted in Figure 2. Essential components include multi-head attention, layer normalization, and skip connections. For enhanced efficiency, several commercial and open-source models adopt the mixture of experts technique, which selectively computes outputs from a subset of models within an ensemble. Additionally, positional encodings and input embeddings are crucial. The absolute positional encodings PE for position pos in [123] are calculated using sinusoidal functions with varying frequencies:\nPE(pos,2i)=sin(pos/10000^(2i/d))\nPE(pos,2i+1)=cos(pos/10000^((2i)/d))\nwhere i represents the encoding dimension and d the total number of dimensions. This method was chosen because it allows relative positions, potentially as significant as absolute positions, to be a linear function of the absolute position encodings.\nFigure 2: Transformer with the four basic blocks on top and the encoder and decoder at the bottom Figure from [103]\nBidirectional Encoder Representations from Transformers(BERT) [18]:The encoder of the transformer architecture generates contextual word embeddings through a masked language model pre-training objective and self-supervised learning. In this approach, the model is tasked with predicting randomly selected, masked input tokens based on their surrounding context, thus providing it with bidirectional information—that is, access to tokens both before and after the masked words. Unlike traditional next-word prediction methods, where no tokens following the predicted word are presented. Additionally, the model is required to determine whether a pair of sentences (A,B) are consecutive sentences from the same document or two unrelated sentences. Once pre-trained via self-supervised methods, the model can be fine-tuned for specific tasks using labeled data.\nThe original BERT model has undergone various improvements, for instance, [98] minimized BERT’s computational demands, and [69] extended training durations, utilized longer sequences, larger batches, and more data. These enhancements have led to more robust and generalizable representations.\nText-to-Text Transfer Transformer (T5)[92] considers all text-based language models as systems that produce output text from an input text. This differs from BERT[18] through the use of causal masking in training, which blocks the network from seeing \"future\" tokens of the target. Additionally, T5 diverges in its pre-training tasks.\nBART[63] is a denoising autoencoder used for pretraining sequence-to-sequence models with a conventional transformer-based machine translation architecture. It has proven effective in tasks such as language generation, translation, and comprehension. The training involves corrupting text using a variety of noising functions, including token deletion, masking, sentence permutation, and document rotation. The learning process involves reconstructing the original text from its corrupted form. The variety of noising techniques utilized can be attributed to BART’s adaptation and generalization of concepts from previous models like BERT and GPT[89], combining a bi-directional encoder (similar to BERT) with an autoregressive decoder (similar to GPT).\nXLNet [132] This approach merges the benefits of autoregressive modeling, as seen in GPT, where it predicts the next token, with the denoising auto-encoding capabilities of BERT[18], which involves reconstructing x from a noisy input x created by masking words in x. It achieves this by using a permutation language model that samples a permutation of Z=z_0,z_1,...,z_(T-1) of the sequence (0,1,2,...,T-1) aiming for the objective:\nmax p(u_(z_T)|u_(z_0),...,u_(z_(T-1)))\nImportantly, the inputs themselves are not actually permuted, which would be impractical and inconsistent with later fine-tuning tasks. Instead, the permutation influences the attention mask to ensure that the factorization order determined by Z is preserved.\nThe Vision Transformer [21] splits an images into small patches, each of which is flattened and embedded li\n\n=== EXPERIMENTS ===\nctful research published since 2016 and emerging contributions from\n2020 onward that have quickly risen to prominence.\nThe coverage of each subject area is influenced by the volume of recent research and\nits fundamental importance. We omit discussions on data or computational strategies,\nsuch as data augmentation, model compression, and distributed machine learning, due\nto space constraints. This necessitated a discerning selection of model types, excluding\nsignificant categories like multi-modal models and autoencoders.\n\n3\nTransformers\n\nTransformers have emerged as the leading architecture in deep learning. When paired\nwith self-supervised training on extensive datasets, they have achieved top performance\nacross numerous benchmarks in NLP (refer to [67] for a detailed survey) and computer\nvision (as outlined in [39,57]). Introduced in 2017 [123], numerous adaptations have\nbeen developed to address challenges such as computational demands and data effi-\nciency in the original transformer model. We discuss classical and current models in\nSection 3.1, emerging alternatives to transformers and trends in Section 3.2 and more\nfar-out ideas going beyond transformers in Section 3.3.\n\n--- PAGE BREAK ---\n\n4\nJ. Schneider\n\nIt is often stated that transformers possess lower inductive bias (e.g., compared to\nCNNs and RNNs), making them more adaptable. Consequently, they need a larger vol-\nume of training data to offset the reduced inductive bias. Transformers are commonly\npre-trained using self-supervised learning, and oftentimes fine-tuned towards specific\ntasks on labeled data. Classical deep learning sequence models such as recurrent neural\nnetworks (RNNs) often exhibit a time-dependency upon inference and training, e.g.,\nafter processing of one token a hidden state must be updated before the next token can\nbe processed. This limits parallelization and leads to other issues such as vanishing\ngradients for long sequences. Transformers, in contrast, allow to process the entire se-\nquence at once using self-attention to predict the next token, i.e., they are much more\nparallelizable than sequential models such as RNNs. Unfortunately, naive implemen-\ntation of self-attention require quadratic run-time, which makes them difficult to use\nfor long sequences. Ideas like mixture of experts (MoE) transformer-based model have\nbeen employed to reduce computational burdens (especially during inference). MoE\nuses a learned routing function to select only a subset of the model for processing,\nwhich saves on computation. The idea of MoE dates back well before the year 2000\n[134]. It has gained traction more recently as a means to reduce computational effort,\nin particular, during inference.\n\n3.1\nClassical and state-of-the-art transformer architectures\n\nThe original transformer[123], designed for NLP, utilizes an encoder and decoder sim-\nilar to earlier recurrent neural networks. The architecture features multiple layers of\ntransformer blocks, as depicted in Figure 2. Essential components include multi-head\nattention, layer normalization, and skip connections. For enhanced efficiency, several\ncommercial and open-source models adopt the mixture of experts technique, which se-\nlectively computes outputs from a subset of models within an ensemble. Additionally,\npositional encodings and input embeddings are crucial. The absolute positional encod-\nings PE for position pos in [123] are calculated using sinusoidal functions with varying\nfrequencies:\n\nPE(pos,2i) = sin(pos/100002i/d)\n(1)\n\nPE(pos,2i+1) = cos(pos/10000(2i)/d)\n(2)\n\nwhere i represents the encoding dimension and d the total number of dimensions. This\nmethod was chosen because it allows relative positions, potentially as significant as\nabsolute positions, to be a linear function of the absolute position encodings.\n\nBidirectional Encoder Representations from Transformers(BERT) [18]:The en-\ncoder of the transformer architecture generates contextual word embeddings through\na masked language model pre-training objective and self-supervised learning. In this\napproach, the model is tasked with predicting randomly selected, masked input to-\nkens based on their surrounding context, thus providing it with bidirectional informa-\ntion—that is, access to tokens both before and after the masked words. Unlike tradi-\ntional next-word prediction methods, where no tokens following the predicted word are\n\n--- PAGE BREAK ---\n\nWhat comes after transformers? – A selective survey connecting ideas in deep learning\n5\n\nFig. 2: Transformer with the four basic blocks on top and the encoder and decoder at\nthe bottom Figure from [103]\n\npresented. Additionally, the model is required to determine whether a pair of sentences\n(A,B) are consecutive sentences from the same document or two unrelated sentences.\nOnce pre-trained via self-supervised methods, the model can be fine-tuned for specific\ntasks using labeled data.\n\nThe original BERT model has undergone various improvements, for instance, [98]\nminimized BERT’s \n\n=== LIMITATIONS ===\n7 Discussion\nOur findings suggest that despite many small and creative innovations since the original transformer architecture, there have not been any significant \"breakthrough\" discoveries that have led to much better leaderboard results. The improvements on models such as large language models within the last few years have been characterized by t",
+  "source_quality": {
+    "heading": "heading",
+    "parserStatus": "degraded",
+    "source": "mixed",
+    "sourceFormat": "mixed",
+    "coverage": "incomplete",
+    "coverageStatus": "incomplete",
+    "missingSections": [],
+    "codeStatus": "not_found",
+    "codeUrls": [],
+    "htmlStatus": "ok",
+    "htmlSource": "ar5iv",
+    "htmlAttempts": [
+      {
+        "source": "ar5iv",
+        "status": "ok"
+      }
+    ],
+    "pdfFilledSections": [
+      "experiments"
+    ],
+    "warning": "Extraction incomplete: the HTML and the PDF did not expose all key sections. Missing sections may be outside the readable source window; this is not evidence that the paper lacks results."
+  },
+  "tables": [],
+  "references": [
+    {
+      "index": 1,
+      "text": "Ainslie, J., Lee-Thorp, J., de Jong, M., Zemlyanskiy, Y., Lebrón, F., Sanghai, S.: Gqa: Training generalized multi-query transformer models from multi-head checkpoints. arXiv preprint arXiv:2305.13245 (2023)",
+      "title": "",
+      "arxiv_id": "2305.13245",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 2,
+      "text": "Alom, M.Z., Taha, T.M., Yakopcic, C., Westberg, S., Sidike, P., Nasrin, M.S., Hasan, M., Van Essen, B.C., Awwal, A.A., Asari, V.K.: A state-of-the-art survey on deep learning theory and architectures. electronics (2019)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 3,
+      "text": "Alzubaidi, L., Zhang, J., Humaidi, A.J., Al-Dujaili, A., Duan, Y., Al-Shamma, O., Santamaría, J., Fadhel, M.A., Al-Amidie, M., Farhan, L.: Review of deep learning: Concepts, CNN architectures, challenges, applications, future directions. Journal of big Data (2021)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 4,
+      "text": "Anthropic: The claude 3 model family: Opus, sonnet, haiku. Online (2023), https://www-cdn.anthropic.com/de8ba9b01c9ab7cbabf5c33b80b7bbc618857627/Model_Card_Claude_3.pdf, accessed: 2024-07-20",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 5,
+      "text": "Apicella, A., Donnarumma, F., Isgrò, F., Prevete, R.: A survey on modern trainable activation functions. Neural Networks (2021)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 6,
+      "text": "Ba, J.L., Kiros, J.R., Hinton, G.E.: Layer normalization. arXiv:1607.06450 (2016)",
+      "title": "",
+      "arxiv_id": "1607.06450",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 7,
+      "text": "Balažević, I., Allen, C., Hospedales, T.M.: Tucker: Tensor factorization for knowledge graph completion. arXiv:1901.09590 (2019)",
+      "title": "",
+      "arxiv_id": "1901.09590",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 8,
+      "text": "Beck, M., Pöppel, K., Spanring, M., Auer, A., Prudnikova, O., Kopp, M., Klambauer, G., Brandstetter, J., Hochreiter, S.: xlstm: Extended long short-term memory. arXiv preprint arXiv:2405.04517 (2024)",
+      "title": "",
+      "arxiv_id": "2405.04517",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 9,
+      "text": "Beltagy, I., Peters, M.E., Cohan, A.: Longformer: The long-document transformer. arXiv:2004.05150 (2020)",
+      "title": "",
+      "arxiv_id": "2004.05150",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 10,
+      "text": "Bengio, Y., Louradour, J., Collobert, R., Weston, J.: Curriculum learning. In: Proceedings of the 26th annual international conference on machine learning. pp. 41–48 (2009)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 11,
+      "text": "Bishop, C.M., Bishop, H.: Deep learning: Foundations and concepts. Springer Nature (2023)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 12,
+      "text": "Brauwers, G., Frasincar, F.: A general survey on attention mechanisms in deep learning. Transactions on Knowledge and Data Engineering (2021)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 13,
+      "text": "Brown, T., Mann, B., Ryder, N., Subbiah, M., Kaplan, J.D., Dhariwal, P., Neelakantan, A., Shyam, P., Sastry, G., Askell, A., et al.: Language models are few-shot learners. Advances in neural information processing systems (2020)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 14,
+      "text": "Chen, R.T., Rubanova, Y., Bettencourt, J., Duvenaud, D.K.: Neural ordinary differential equations. Advances in neural information processing systems 31 (2018)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 15,
+      "text": "Chen, T., Kornblith, S., Norouzi, M., Hinton, G.: A simple framework for contrastive learning of visual representations. In: Int. Conf. on machine learning (2020)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 16,
+      "text": "Child, R., Gray, S., Radford, A., Sutskever, I.: Generating long sequences with sparse transformers. arXiv:1904.10509 (2019)",
+      "title": "",
+      "arxiv_id": "1904.10509",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 17,
+      "text": "Chowdhery, A., Narang, S., Devlin, J., Bosma, M., Mishra, G., Roberts, A., Barham, P., Chung, H.W., Sutton, C., Gehrmann, S., et al.: Palm: Scaling language modeling with pathways. arXiv preprint arXiv:2204.02311 (2022)",
+      "title": "",
+      "arxiv_id": "2204.02311",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 18,
+      "text": "Devlin, J., Chang, M.W., Lee, K., Toutanova, K.: Bert: Pre-training of deep bidirectional transformers for language understanding. arXiv:1810.04805 (2018)",
+      "title": "",
+      "arxiv_id": "1810.04805",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 19,
+      "text": "Dong, S., Wang, P., Abbas, K.: A survey on deep learning and its applications. Computer Science Review (2021)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 20,
+      "text": "Dong, X., Shen, J.: Triplet loss in siamese network for object tracking. In: European Conf. on computer vision (ECCV) (2018)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 21,
+      "text": "Dosovitskiy, A., Beyer, L., Kolesnikov, A., Weissenborn, D., Zhai, X., Unterthiner, T., Dehghani, M., Minderer, M., Heigold, G., Gelly, S., et al.: An image is worth 16x16 words: Transformers for image recognition at scale. arXiv:2010.11929 (2020)",
+      "title": "",
+      "arxiv_id": "2010.11929",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 22,
+      "text": "Dubey, S.R., Singh, S.K., Chaudhuri, B.B.: Activation functions in deep learning: A comprehensive survey and benchmark. Neurocomputing 503, 92–108 (2022)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 23,
+      "text": "Dwivedi, V.P., Bresson, X.: A generalization of transformer networks to graphs. arXiv:2012.09699 (2020)",
+      "title": "",
+      "arxiv_id": "2012.09699",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 24,
+      "text": "Ericsson, L., Gouk, H., Loy, C.C., Hospedales, T.M.: Self-supervised representation learning: Introduction, advances, and challenges. Signal Processing Magazine (2022)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 25,
+      "text": "Foret, P., Kleiner, A., Mobahi, H., Neyshabur, B.: Sharpness-aware minimization for efficiently improving generalization. arXiv:2010.01412 (2020)",
+      "title": "",
+      "arxiv_id": "2010.01412",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 26,
+      "text": "Fu, D., Arora, S., Grogan, J., Johnson, I., Eyuboglu, E.S., Thomas, A., Spector, B., Poli, M., Rudra, A., Ré, C.: Monarch mixer: A simple sub-quadratic gemm-based architecture. Advances in Neural Information Processing Systems 36 (2024)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 27,
+      "text": "Fu, D.Y., Dao, T., Saab, K.K., Thomas, A.W., Rudra, A., Ré, C.: Hungry hungry hippos: Towards language modeling with state space models. arXiv preprint arXiv:2212.14052 (2022)",
+      "title": "",
+      "arxiv_id": "2212.14052",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 28,
+      "text": "Ghiasi, G., Lin, T.Y., Le, Q.V.: Dropblock: A regularization method for convolutional networks. Advances in neural information processing systems (2018)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 29,
+      "text": "Goodfellow, I., Bengio, Y., Courville, A.: Deep learning (2016)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 30,
+      "text": "Google: Palm 2 technical report. https://ai.google/static/documents/palm2techreport.pdf (2023)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 31,
+      "text": "Grill, J.B., Strub, F., Altché, F., Tallec, C., Richemond, P., Buchatskaya, E., Doersch, C., Avila Pires, B., Guo, Z., Gheshlaghi Azar, M., et al.: Bootstrap your own latent-a new approach to self-supervised learning. Adv. in neural information processing systems (2020)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 32,
+      "text": "Grover, A., Leskovec, J.: node2vec: Scalable feature learning for networks. In: ACM SIGKDD Int. Conf. on Knowledge discovery and data mining (2016)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 33,
+      "text": "Gu, A., Dao, T.: Mamba: Linear-time sequence modeling with selective state spaces. arXiv preprint arXiv:2312.00752 (2023)",
+      "title": "",
+      "arxiv_id": "2312.00752",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 34,
+      "text": "Gu, A., Goel, K., Ré, C.: Efficiently modeling long sequences with structured state spaces. arXiv preprint arXiv:2111.00396 (2021)",
+      "title": "",
+      "arxiv_id": "2111.00396",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 35,
+      "text": "Gu, A., Johnson, I., Goel, K., Saab, K., Dao, T., Rudra, A., Ré, C.: Combining recurrent, convolutional, and continuous-time models with linear state space layers. Advances in neural information processing systems 34, 572–585 (2021)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 36,
+      "text": "Guo, M.H., Lu, C.Z., Liu, Z.N., Cheng, M.M., Hu, S.M.: Visual attention network. arXiv:2202.09741 (2022)",
+      "title": "",
+      "arxiv_id": "2202.09741",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 37,
+      "text": "Guo, M.H., Xu, T.X., Liu, J.J., Liu, Z.N., Jiang, P.T., Mu, T.J., Zhang, S.H., Martin, R.R., Cheng, M.M., Hu, S.M.: Attention mechanisms in computer vision: A survey. Computational Visual Media (2022)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 38,
+      "text": "Hamilton, K., Nayak, A., Božić, B., Longo, L.: Is neuro-symbolic ai meeting its promises in natural language processing? a structured review. Semantic Web (Preprint), 1–42 (2022)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 39,
+      "text": "Han, K., Wang, Y., Chen, H., Chen, X., Guo, J., Liu, Z., Tang, Y., Xiao, A., Xu, C., Xu, Y., et al.: A survey on vision transformer. transactions on pattern analysis and machine intelligence (2022)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 40,
+      "text": "Hasani, R., Lechner, M., Amini, A., Rus, D., Grosu, R.: Liquid time-constant networks. In: Proceedings of the AAAI Conference on Artificial Intelligence. vol. 35, pp. 7657–7666 (2021)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 41,
+      "text": "He, K., Fan, H., Wu, Y., Xie, S., Girshick, R.: Momentum contrast for unsupervised visual representation learning. In: Conf. on computer vision and pattern recognition (2020)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 42,
+      "text": "He, K., Zhang, X., Ren, S., Sun, J.: Deep residual learning for image recognition. In: Conf. on computer vision and pattern recognition (2016)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 43,
+      "text": "Hendrycks, D., Gimpel, K.: Gaussian error linear units (gelus). arXiv:1606.08415 (2016)",
+      "title": "",
+      "arxiv_id": "1606.08415",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 44,
+      "text": "Heusel, M., Ramsauer, H., Unterthiner, T., Nessler, B., Hochreiter, S.: Gans trained by a two time-scale update rule converge to a local nash equilibrium. Advances in neural information processing systems (2017)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 45,
+      "text": "Hinton, G.E., Krizhevsky, A., Wang, S.D.: Transforming auto-encoders. In: Artificial Neural Networks and Machine Learning–ICANN 2011: 21st International Conference on Artificial Neural Networks, Espoo, Finland, June 14-17, 2011, Proceedings, Part I 21. pp. 44–51 (2011)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 46,
+      "text": "Hinton, G.E., Sabour, S., Frosst, N.: Matrix capsules with em routing. In: International conference on learning representations (2018)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 47,
+      "text": "Huang, G., Liu, Z., Van Der Maaten, L., Weinberger, K.Q.: Densely connected convolutional networks. In: Conf. on computer vision and pattern recognition (2017)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 48,
+      "text": "Ioffe, S., Szegedy, C.: Batch normalization: Accelerating deep network training by reducing internal covariate shift. In: Int. Conf. on machine learning (2015)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 49,
+      "text": "Izmailov, P., Podoprikhin, D., Garipov, T., Vetrov, D., Wilson, A.G.: Averaging weights leads to wider optima and better generalization. arXiv:1803.05407 (2018)",
+      "title": "",
+      "arxiv_id": "1803.05407",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 50,
+      "text": "Jiang, A.Q., Sablayrolles, A., Roux, A., Mensch, A., Savary, B., Bamford, C., Chaplot, D.S., Casas, D.d.l., Hanna, E.B., Bressand, F., et al.: Mixtral of experts. arXiv preprint arXiv:2401.04088 (2024)",
+      "title": "",
+      "arxiv_id": "2401.04088",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 51,
+      "text": "Kalman, R.E.: A new approach to linear filtering and prediction problems (1960)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 52,
+      "text": "Kambhampati, S., Valmeekam, K., Guan, L., Stechly, K., Verma, M., Bhambri, S., Saldyt, L., Murthy, A.: Llms can’t plan, but can help planning in llm-modulo frameworks. arXiv preprint arXiv:2402.01817 (2024)",
+      "title": "",
+      "arxiv_id": "2402.01817",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 53,
+      "text": "Kar, K., Kubilius, J., Schmidt, K., Issa, E.B., DiCarlo, J.J.: Evidence that recurrent circuits are critical to the ventral stream’s execution of core object recognition behavior. Nature neuroscience 22(6), 974–983 (2019)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 54,
+      "text": "Karras, T., Laine, S., Aittala, M., Hellsten, J., Lehtinen, J., Aila, T.: Analyzing and improving the image quality of stylegan. In: Conf. on computer vision and pattern recognition (2020)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 55,
+      "text": "Karras, T., Laine, S., Aittala, M., Hellsten, J., Lehtinen, J., Aila, T.: Analyzing and improving the image quality of stylegan. In: Conf. on computer vision and pattern recognition (2020)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 56,
+      "text": "Khan, A., Sohail, A., Zahoora, U., Qureshi, A.S.: A survey of the recent architectures of deep convolutional neural networks. Artificial intelligence review (2020)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 57,
+      "text": "Khan, S., Naseer, M., Hayat, M., Zamir, S.W., Khan, F.S., Shah, M.: Transformers in vision: A survey. ACM computing surveys (CSUR) (2022)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 58,
+      "text": "Khoshraftar, S., An, A.: A survey on graph representation learning methods. ACM Transactions on Intelligent Systems and Technology 15(1), 1–55 (2024)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 59,
+      "text": "Khosla, P., Teterwak, P., Wang, C., Sarna, A., Tian, Y., Isola, P., Maschinot, A., Liu, C., Krishnan, D.: Supervised contrastive learning. Advances in neural information processing systems (2020)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 60,
+      "text": "Kiefer, J., Wolfowitz, J.: Stochastic estimation of the maximum of a regression function. The Annals of Mathematical Statistics (1952)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 61,
+      "text": "Kingma, D.P., Ba, J.: Adam: A method for stochastic optimization. arXiv:1412.6980 (2014)",
+      "title": "",
+      "arxiv_id": "1412.6980",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 62,
+      "text": "Kipf, T.N., Welling, M.: Semi-supervised classification with graph convolutional networks. arXiv:1609.02907 (2016)",
+      "title": "",
+      "arxiv_id": "1609.02907",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 63,
+      "text": "Lewis, M., Liu, Y., Goyal, N., Ghazvininejad, M., Mohamed, A., Levy, O., Stoyanov, V., Zettlemoyer, L.: BART: Denoising Sequence-to-Sequence Pre-training for Natural Language Generation, Translation, and Comprehension. In: Proceedings of the 58th Annual Meeting of the Association for Computational Linguistics. pp. 7871–7880 (2020)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 64,
+      "text": "Lewis, P., Perez, E., Piktus, A., Petroni, F., Karpukhin, V., Goyal, N., Küttler, H., Lewis, M., Yih, W.t., Rocktäschel, T., et al.: Retrieval-augmented generation for knowledge-intensive nlp tasks. Advances in Neural Information Processing Systems 33, 9459–9474 (2020)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 65,
+      "text": "Lin, T.Y., Goyal, P., Girshick, R., He, K., Dollár, P.: Focal loss for dense object detection. In: Int. Conf. on computer vision (2017)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 66,
+      "text": "Liu, L., Jiang, H., He, P., Chen, W., Liu, X., Gao, J., Han, J.: On the variance of the adaptive learning rate and beyond. arXiv:1908.03265 (2019)",
+      "title": "",
+      "arxiv_id": "1908.03265",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 67,
+      "text": "Liu, P., Yuan, W., Fu, J., Jiang, Z., Hayashi, H., Neubig, G.: Pre-train, prompt, and predict: A systematic survey of prompting methods in natural language processing. ACM Computing Surveys (2023)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 68,
+      "text": "Liu, P.J., Saleh, M., Pot, E., Goodrich, B., Sepassi, R., Kaiser, L., Shazeer, N.: Generating wikipedia by summarizing long sequences. arXiv:1801.10198 (2018)",
+      "title": "",
+      "arxiv_id": "1801.10198",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 69,
+      "text": "Liu, Y., Ott, M., Goyal, N., Du, J., Joshi, M., Chen, D., Levy, O., Lewis, M., Zettlemoyer, L., Stoyanov, V.: Roberta: A robustly optimized bert pretraining approach. arXiv:1907.11692 (2019)",
+      "title": "",
+      "arxiv_id": "1907.11692",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 70,
+      "text": "Liu, Z., Lin, Y., Cao, Y., Hu, H., Wei, Y., Zhang, Z., Lin, S., Guo, B.: Swin transformer: Hierarchical vision transformer using shifted windows. In: Int. Conf. on computer vision (2021)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 71,
+      "text": "Loshchilov, I., Hutter, F.: Decoupled weight decay regularization. arXiv:1711.05101 (2017)",
+      "title": "",
+      "arxiv_id": "1711.05101",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 72,
+      "text": "Maass, W.: Networks of spiking neurons: the third generation of neural network models. Neural networks 10(9), 1659–1671 (1997)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 73,
+      "text": "Mandar Kahade: Gpt-4: 8 models in one. https://www.kdnuggets.com/2023/08/gpt4-8-models-one-secret.html (2023), accessed: 2024-07-20",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 74,
+      "text": "Mao, J., Gan, C., Kohli, P., Tenenbaum, J.B., Wu, J.: The neuro-symbolic concept learner: Interpreting scenes, words, and sentences from natural supervision. arXiv preprint arXiv:1904.12584 (2019)",
+      "title": "",
+      "arxiv_id": "1904.12584",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 75,
+      "text": "Mescheder, L., Geiger, A., Nowozin, S.: Which training methods for GANs do actually converge? In: Int. Conf. on machine learning (2018)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 76,
+      "text": "Meta: The llama 3 herd of models. Online (2024), https://ai.meta.com/research/publications/the-llama-3-herd-of-models/, accessed: 2024-07-19",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 77,
+      "text": "Min, B., Ross, H., Sulem, E., Veyseh, A.P.B., Nguyen, T.H., Sainz, O., Agirre, E., Heinz, I., Roth, D.: Recent advances in natural language processing via large pre-trained language models: A survey. arXiv preprint arXiv:2111.01243 (2021)",
+      "title": "",
+      "arxiv_id": "2111.01243",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 78,
+      "text": "Misra, D.: Mish: A self regularized non-monotonic activation function. arXiv:1908.08681 (2019)",
+      "title": "",
+      "arxiv_id": "1908.08681",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 79,
+      "text": "Mnih, V., Badia, A.P., Mirza, M., Graves, A., Lillicrap, T., Harley, T., Silver, D., Kavukcuoglu, K.: Asynchronous methods for deep reinforcement learning. In: Int. Conf. on machine learning (2016)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 80,
+      "text": "Moradi, R., Berangi, R., Minaei, B.: A survey of regularization strategies for deep models. Artificial Intelligence Review (2020)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 81,
+      "text": "Nair, V., Hinton, G.E.: Rectified linear units improve restricted boltzmann machines. In: Int. Conf. on machine learning (ICML-) (2010)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 82,
+      "text": "OpenAI: Chatgpt: Optimizing language models for dialogue. https://openai.com/blog/chatgpt/ (2022)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 83,
+      "text": "OpenAI: Gpt-4 technical report (2023)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 84,
+      "text": "OpenAI: Hello gpt-4o! https://openai.com/index/hello-gpt-4o/ (2024), accessed: 2024-07-19",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 85,
+      "text": "Ouyang, L., Wu, J., Jiang, X., Almeida, D., Wainwright, C.L., Mishkin, P., Zhang, C., Agarwal, S., Slama, K., Ray, A., et al.: Training language models to follow instructions with human feedback. arXiv:2203.02155 (2022)",
+      "title": "",
+      "arxiv_id": "2203.02155",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 86,
+      "text": "Parisotto, E., Mohamed, A.r., Singh, R., Li, L., Zhou, D., Kohli, P.: Neuro-symbolic program synthesis. arXiv preprint arXiv:1611.01855 (2016)",
+      "title": "",
+      "arxiv_id": "1611.01855",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 87,
+      "text": "Peng, B., Alcaide, E., Anthony, Q., Albalak, A., Arcadinho, S., Biderman, S., Cao, H., Cheng, X., Chung, M., Grella, M., et al.: Rwkv: Reinventing rnns for the transformer era. arXiv preprint arXiv:2305.13048 (2023)",
+      "title": "",
+      "arxiv_id": "2305.13048",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 88,
+      "text": "Poli, M., Massaroli, S., Nguyen, E., Fu, D.Y., Dao, T., Baccus, S., Bengio, Y., Ermon, S., Ré, C.: Hyena hierarchy: Towards larger convolutional language models. In: International Conference on Machine Learning. pp. 28043–28078 (2023)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 89,
+      "text": "Radford, A., Narasimhan, K., Salimans, T., Sutskever, I., et al.: Improving language understanding by generative pre-training (2018)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 90,
+      "text": "Radford, A., Wu, J., Child, R., Luan, D., Amodei, D., Sutskever, I., et al.: Language models are unsupervised multitask learners. OpenAI blog (2019)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 91,
+      "text": "Rafailov, R., Sharma, A., Mitchell, E., Manning, C.D., Ermon, S., Finn, C.: Direct preference optimization: Your language model is secretly a reward model. Advances in Neural Information Processing Systems 36 (2024)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 92,
+      "text": "Raffel, C., Shazeer, N., Roberts, A., Lee, K., Narang, S., Matena, M., Zhou, Y., Li, W., Liu, P.J.: Exploring the limits of transfer learning with a unified text-to-text transformer. The Journal of Machine Learning Research (2020)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 93,
+      "text": "Ramachandran, P., Zoph, B., Le, Q.V.: Searching for activation functions. arXiv preprint arXiv:1710.05941 (2017)",
+      "title": "",
+      "arxiv_id": "1710.05941",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 94,
+      "text": "Reddi, S.J., Kale, S., Kumar, S.: On the convergence of adam and beyond. arXiv:1904.09237 (2019)",
+      "title": "",
+      "arxiv_id": "1904.09237",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 95,
+      "text": "Reid, M., Savinov, N., Teplyashin, D., Lepikhin, D., Lillicrap, T., Alayrac, J.b., Soricut, R., Lazaridou, A., Firat, O., Schrittwieser, J., et al.: Gemini 1.5: Unlocking multimodal understanding across millions of tokens of context. arXiv preprint arXiv:2403.05530 (2024)",
+      "title": "",
+      "arxiv_id": "2403.05530",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 96,
+      "text": "Sabour, S., Frosst, N., Hinton, G.E.: Dynamic routing between capsules. Advances in neural information processing systems 30 (2017)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 97,
+      "text": "Sandler, M., Howard, A., Zhu, M., Zhmoginov, A., Chen, L.C.: Mobilenetv2: Inverted residuals and linear bottlenecks. In: Conf. on computer vision and pattern recognition (2018)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 98,
+      "text": "Sanh, V., Debut, L., Chaumond, J., Wolf, T.: DistilBERT, a distilled version of BERT: smaller, faster, cheaper and lighter. arXiv:1910.01108 (2019)",
+      "title": "",
+      "arxiv_id": "1910.01108",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 99,
+      "text": "de Santana Correia, A., Colombini, E.L.: Attention, please! a survey of neural attention models in deep learning. Artificial Intelligence Review 55(8), 6037–6124 (2022)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 100,
+      "text": "Schick, T., Dwivedi-Yu, J., Dessì, R., Raileanu, R., Lomeli, M., Hambro, E., Zettlemoyer, L., Cancedda, N., Scialom, T.: Toolformer: Language models can teach themselves to use tools. Advances in Neural Information Processing Systems 36 (2024)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 101,
+      "text": "Schneider, J., Meske, C., Kuss, P.: Foundation models: a new paradigm for artificial intelligence. Business & Information Systems Engineering pp. 1–11 (2024)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 102,
+      "text": "Schneider, J., Vlachos, M.: Reflective-net: Learning from explanations. Data Mining and Knowledge Discovery pp. 1–22 (2023)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 103,
+      "text": "Schneider, J., Vlachos, M.: A survey of deep learning: From activations to transformers. In: Proceedings of the International Conference on Agents and Artificial Intelligence (ICAART) (2024)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 104,
+      "text": "Schneider, J., Wattenhofer, R.: Trading bit, message, and time complexity of distributed algorithms. In: International Symposium on Distributed Computing. pp. 51–65. Springer (2011)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 105,
+      "text": "Schultz, M., Joachims, T.: Learning a distance metric from relative comparisons. Advances in neural information processing systems 16 (2003)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 106,
+      "text": "Shao, J., Hu, K., Wang, C., Xue, X., Raj, B.: Is normalization indispensable for training deep neural network? Advances in Neural Information Processing Systems (2020)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 107,
+      "text": "Shazeer, N.: Fast transformer decoding: One write-head is all you need. arXiv preprint arXiv:1911.02150 (2019)",
+      "title": "",
+      "arxiv_id": "1911.02150",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 108,
+      "text": "Shazeer, N., Stern, M.: Adafactor: Adaptive learning rates with sublinear memory cost. In: Int. Conf. on Machine Learning (2018)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 109,
+      "text": "Shrestha, A., Mahmood, A.: Review of deep learning algorithms and architectures. IEEE access (2019)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 110,
+      "text": "Sieber, J., Alonso, C.A., Didier, A., Zeilinger, M.N., Orvieto, A.: Understanding the differences in foundation models: Attention, state space models, and recurrent neural networks. arXiv preprint arXiv:2405.15731 (2024)",
+      "title": "",
+      "arxiv_id": "2405.15731",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 111,
+      "text": "Skinner, B.F.: Reinforcement today. American Psychologist 13(3), 94 (1958)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 112,
+      "text": "Sohn, K., Berthelot, D., Carlini, N., Zhang, Z., Zhang, H., Raffel, C.A., Cubuk, E.D., Kurakin, A., Li, C.L.: Fixmatch: Simplifying semi-supervised learning with consistency and confidence. Advances in neural information processing systems (2020)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 113,
+      "text": "Srivastava, N., Hinton, G., Krizhevsky, A., Sutskever, I., Salakhutdinov, R.: Dropout: a simple way to prevent neural networks from overfitting. The journal of machine learning research (2014)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 114,
+      "text": "Sun, R.Y.: Optimization for deep learning: An overview. Operations Research Society of China (2020)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 115,
+      "text": "Sun, Y., Dong, L., Huang, S., Ma, S., Xia, Y., Xue, J., Wang, J., Wei, F.: Retentive network: A successor to transformer for large language models. arXiv preprint arXiv:2307.08621 (2023)",
+      "title": "",
+      "arxiv_id": "2307.08621",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 116,
+      "text": "Sun, Z., Deng, Z.H., Nie, J.Y., Tang, J.: Rotate: Knowledge graph embedding by relational rotation in complex space. arXiv:1902.10197 (2019)",
+      "title": "",
+      "arxiv_id": "1902.10197",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 117,
+      "text": "Team, G., Anil, R., Borgeaud, S., Wu, Y., Alayrac, J.B., Yu, J., Soricut, R., Schalkwyk, J., Dai, A.M., Hauth, A., et al.: Gemini: a family of highly capable multimodal models. arXiv preprint arXiv:2312.11805 (2023)",
+      "title": "",
+      "arxiv_id": "2312.11805",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 118,
+      "text": "Tolstikhin, I.O., Houlsby, N., Kolesnikov, A., Beyer, L., Zhai, X., Unterthiner, T., Yung, J., Steiner, A., Keysers, D., Uszkoreit, J., et al.: Mlp-mixer: An all-mlp architecture for vision. Advances in neural information processing systems 34, 24261–24272 (2021)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 119,
+      "text": "Touvron, H., Cord, M., Sablayrolles, A., Synnaeve, G., Jégou, H.: Going deeper with image transformers. In: Int. Conf. on Computer Vision (2021)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 120,
+      "text": "Touvron, H., Lavril, T., Izacard, G., Martinet, X., Lachaux, M.A., Lacroix, T., Rozière, B., Goyal, N., Hambro, E., Azhar, F., et al.: Llama: Open and efficient foundation language models. arXiv preprint arXiv:2302.13971 (2023)",
+      "title": "",
+      "arxiv_id": "2302.13971",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 121,
+      "text": "Touvron, H., Martin, L., Stone, K., Albert, P., Almahairi, A., Babaei, Y., Bashlykov, N., Batra, S., Bhargava, P., Bhosale, S., et al.: Llama 2: Open foundation and fine-tuned chat models. arXiv preprint arXiv:2307.09288 (2023)",
+      "title": "",
+      "arxiv_id": "2307.09288",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 122,
+      "text": "Ulyanov, D., Vedaldi, A., Lempitsky, V.: Instance normalization: The missing ingredient for fast stylization. arXiv:1607.08022 (2016)",
+      "title": "",
+      "arxiv_id": "1607.08022",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 123,
+      "text": "Vaswani, A., Shazeer, N., Parmar, N., Uszkoreit, J., Jones, L., Gomez, A.N., Kaiser, Ł., Polosukhin, I.: Attention is all you need. Advances in neural information processing systems (2017)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 124,
+      "text": "Veličković, P., Cucurull, G., Casanova, A., Romero, A., Lio, P., Bengio, Y.: Graph attention networks. arXiv:1710.10903 (2017)",
+      "title": "",
+      "arxiv_id": "1710.10903",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 125,
+      "text": "Wang, F., Jiang, M., Qian, C., Yang, S., Li, C., Zhang, H., Wang, X., Tang, X.: Residual attention network for image classification. In: Conf. on computer vision and pattern recognition (2017)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 126,
+      "text": "Wang, Q., Ma, Y., Zhao, K., Tian, Y.: A comprehensive survey of loss functions in machine learning. Annals of Data Science (2020)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 127,
+      "text": "Williams, R.J., Peng, J.: Function optimization using connectionist reinforcement learning algorithms. Connection Science (1991)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 128,
+      "text": "Wu, Z., Pan, S., Chen, F., Long, G., Zhang, C., Philip, S.Y.: A comprehensive survey on graph neural networks. Transactions on neural networks and learning systems (2020)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 129,
+      "text": "Xie, Q., Luong, M.T., Hovy, E., Le, Q.V.: Self-training with noisy student improves imagenet classification. In: Conf. on computer vision and pattern recognition (2020)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 130,
+      "text": "Xie, S., Girshick, R., Dollár, P., Tu, Z., He, K.: Aggregated residual transformations for deep neural networks. In: Conf. on computer vision and pattern recognition (2017)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 131,
+      "text": "Yang, X., Song, Z., King, I., Xu, Z.: A survey on deep semi-supervised learning. Transactions on Knowledge and Data Engineering (2022)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 132,
+      "text": "Yang, Z., Dai, Z., Yang, Y., Carbonell, J., Salakhutdinov, R.R., Le, Q.V.: Xlnet: Generalized autoregressive pretraining for language understanding. Advances in neural information processing systems (2019)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 133,
+      "text": "You, Y., Li, J., Reddi, S., Hseu, J., Kumar, S., Bhojanapalli, S., Song, X., Demmel, J., Keutzer, K., Hsieh, C.J.: Large batch optimization for deep learning: Training bert in 76 minutes. arXiv:1904.00962 (2019)",
+      "title": "",
+      "arxiv_id": "1904.00962",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 134,
+      "text": "Yuksel, S.E., Wilson, J.N., Gader, P.D.: Twenty years of mixture of experts. IEEE transactions on neural networks and learning systems 23(8), 1177–1193 (2012)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 135,
+      "text": "Zbontar, J., Jing, L., Misra, I., LeCun, Y., Deny, S.: Barlow twins: Self-supervised learning via redundancy reduction. In: Int. Conf. on Machine Learning (2021)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 136,
+      "text": "Zhu, J.Y., Park, T., Isola, P., Efros, A.A.: Unpaired image-to-image translation using cycle-consistent adversarial networks. In: Int. Conf. on computer vision (2017)",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    }
+  ],
+  "repo_links": []
+}

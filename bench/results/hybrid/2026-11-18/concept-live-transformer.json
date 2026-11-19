@@ -1,0 +1,80 @@
+{
+  "source_scope": "real cached extraction; no new retrieval/acquisition",
+  "source_paper_id": "arxiv_2408.00386_v1",
+  "source_title": "What comes after transformers? -- A selective survey connecting ideas in deep learning",
+  "source_hash": "03a9b179f84e08ba0b58d01fd498cdd3c43d00c5a7197ddc65ac59a51cf661fe",
+  "query": "Giải thích kiến trúc tổng quát của Transformer: là gì, thành phần và luồng dữ liệu, trước khi bàn về ứng dụng.",
+  "model": "gemini-3.1-flash-lite",
+  "status": "degraded",
+  "seconds": 97.81752180000149,
+  "error_type": null,
+  "budget": {
+    "limit": {
+      "tokens": 60000,
+      "llm_calls": 40,
+      "tool_calls": 60,
+      "cost_microunits": 0
+    },
+    "spent": {
+      "tokens": 5275,
+      "llm_calls": 2,
+      "tool_calls": 2,
+      "cost_microunits": 0
+    },
+    "reserved": {
+      "tokens": 30000,
+      "llm_calls": 0,
+      "tool_calls": 0,
+      "cost_microunits": 0
+    }
+  },
+  "currency_cost": null,
+  "concept_missing": [
+    "definition",
+    "components",
+    "data_flow"
+  ],
+  "concept_facets": {
+    "definition": [],
+    "components": [],
+    "data_flow": [],
+    "mechanism": [],
+    "variants": []
+  },
+  "report_id": "hybrid_concept_1794975804851906700.md",
+  "new_retrieval_calls": 0,
+  "provenance": {
+    "base_commit": "f8679cbab3199e245f67e46e22138035b4f23389",
+    "working_tree_source_hashes": {
+      "agents/hybrid.py": "f09efd871f3388e657a6c8298357e392c20bd062448f069e828eedb4e73e17a6",
+      "agents/contracts.py": "e797063823837338a023bc753ca6293dae3e991f8f99dd1afc74fb3b07d2d74d",
+      "runtime/policy.py": "7be594f2cc7ec643df23a915ae0d274cb0591927ac87f96d1d7473ea109473a0",
+      "runtime/executors.py": "1316c4b409f47b0c6d5e6cd37ce5b354bcf84987326a29a688a00f1736a31f2e",
+      "runtime/scheduler.py": "789ba51d013dab261992ac601d0e4882e2c183d18b45cc3ae841e0f99cf4c8a2",
+      "services/reading.py": "8e561271c31f2bb26c3b49a95aa1b4b73af70c6146ec170f780e24e0bba4c4bf",
+      "services/discovery.py": "e3d5e667a6927c2d95af8eb03867bc7b7a6f2c3eb79d70fe6918e54341a2bd07",
+      "services/gemini_gateway.py": "4094d8e9a1d3816b318b8674ec4bc9304e42fe685bc02d4a3089d80cf8cf2f18",
+      "services/conversation_routing.py": "e3772241b985fdf39108faba321ff8a04a9bdd969cd8b0867267b5a8f5592b64",
+      "services/research_presentation.py": "5b8c7170426d89f16813a526eb9ddbb5065fb9a08069323af158f7fe208fed98",
+      "prompts/pmrl_notes_prompt.py": "9370bb6525791b84a379ea3fb24cd910763ae2b74f8c96cf6bcc14cb192c3ec7",
+      "bench/research_fixtures.py": "33925768fc5bd25230b2752461b3d753eb781f04816591f49b56d4fbef5dbb00",
+      "bench/hybrid_compare.py": "a641fa077ad6d3104fbc8c287bc42b1a4d9fcdf989919ca336dc6f2a2b1cdc06"
+    },
+    "python": "3.14.6",
+    "platform": "Windows",
+    "packages": {
+      "pydantic": "2.13.4",
+      "langgraph": "1.2.11",
+      "langgraph-checkpoint": "4.2.0",
+      "google-genai": "2.21.0",
+      "fastapi": "0.143.0"
+    },
+    "policy_version": "policy-v1",
+    "storage_schema": 3,
+    "extractor_version": "hybrid-reader-v1",
+    "cache_state": "cold isolated store per strategy/run"
+  },
+  "revision_scope": "Exploratory intermediate concept contract before final parts/steps structure and schema-key cache changes; review did not complete.",
+  "task_errors": [],
+  "quality_check_passed": false
+}

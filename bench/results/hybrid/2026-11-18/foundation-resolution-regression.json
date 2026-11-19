@@ -1,0 +1,42 @@
+{
+  "scope": "Named foundational source resolution, Gemini transport and independently reviewed canonical architecture",
+  "backend": {
+    "passed": 374,
+    "warnings": 1,
+    "seconds": 32.22
+  },
+  "frontend_build_passed": true,
+  "browser": {
+    "passed": 3,
+    "seconds": 20.6,
+    "channel": "msedge",
+    "source": "synthetic fixtures"
+  },
+  "original_run_root_causes": [
+    "Unsupported intitle syntax forwarded to arXiv",
+    "All three extraction tasks rejected by Gemini; original domain schema reproduced HTTP400 complexity error",
+    "Execution failure rendered as missing scientific evidence",
+    "Original/reference architecture filtered as application variant"
+  ],
+  "live_original_schema_probe": "HTTP400 schema complexity confirmed",
+  "live_compact_probe": "HTTP504; usage unknown; not a pass",
+  "live_adaptive_probe": {
+    "status": "success",
+    "reported_tokens": 1570,
+    "output_cap": 256,
+    "model_calls": 1
+  },
+  "live_paper_check": {
+    "source": "Attention Is All You Need",
+    "arxiv_id": "1706.03762",
+    "status": "success",
+    "required_facets_missing": [],
+    "reported_tokens": 11823,
+    "model_calls": 3,
+    "seconds": 17.0409782,
+    "unknown_reservation": 0,
+    "task_errors": [],
+    "retrieval_scope": "ID/title metadata resolver; source/parse cache reused; fresh model extraction/review, not full topic search"
+  },
+  "release_gate": "NOT_ESTABLISHED: single-source integration success does not replace held-out topic/semantic quality evaluation"
+}

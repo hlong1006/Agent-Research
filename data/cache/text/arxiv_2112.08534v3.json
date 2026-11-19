@@ -1,0 +1,1661 @@
+{
+  "extraction_version": 2,
+  "paper_id": "arxiv_2112.08534_v3",
+  "title": "Trading with the Momentum Transformer: An Intelligent and Interpretable Architecture",
+  "local_pdf_path": null,
+  "sections": {
+    "abstract": "We introduce the Momentum Transformer, an attention-based deep-learning architecture, which outperforms benchmark time-series momentum and mean-reversion trading strategies. Unlike state-of-the-art Long Short-Term Memory (LSTM) architectures, which are sequential in nature and tailored to local processing, an attention mechanism provides our architecture with a direct connection to all previous time-steps. Our architecture, an attention-LSTM hybrid, enables us to learn longer-term dependencies, improves performance when considering returns net of transaction costs and naturally adapts to new market regimes, such as during the SARS-CoV-2 crisis. Via the introduction of multiple attention heads, we can capture concurrent regimes, or temporal dynamics, which are occurring at different timescales. The Momentum Transformer is inherently interpretable, providing us with greater insights into our deep-learning momentum trading strategy, including the importance of different factors over time and the past time-steps which are of the greatest significance to the model.",
+    "methodology": "II Attention\nThe self-attention mechanism, which relates positions of a sequence to construct a representation, is at the core of all Transformer-based architectures assessed in this paper. In essence, the mechanism incorporates a learnable similarity score, α:X×X→[0,1], to assign a measure of importance to previous time-steps. It was noted by [20] that attention can be viewed as linear smoothing with a kernel smoother [21] over the inputs, with the kernel scores measuring similarity. A kernel smoother aims to capture important patterns in noisy data.\nWe define the probability function p(x_κ|x_q)∈[0,1] of feature vector x_κ∈X when querying feature vector x_q∈X, which can also be interpreted as the attention weight α(·,·), or similarity score. The probability function is,\np(x_κ|x_q)=frack(x_q,x_κ)Σ_x_κ^′∈ M(x_κ,S_X_κ)k(x_q,x_κ^′),\nfor kernel function k:X×X→R^+ and set filtering function M:X×S→S where S_X_κ∈S is the set of keys {x_(κ_1),...,x_(κ_T)}. In the context of time-series, we can prevent access to future time-steps, which is a process known as masking. We define attention as,\nAtt(x_q;M(x_q,S_X_κ))=E_x_κ~ p(x_κ|x_q)[v(x_κ)],\nfor value function v:X→Y.\nSelf-attention relates positions of a single sequence, i.e. x_q∈ S_X_κ. The Transformer in [15] uses an asymmetric exponential kernel k(x_q,x_κ)=exp(frac1sqrtd_att⟨W_qx_q,W_κx_κ⟩) with v(x_κ)=W_vx_κ, where d_att is the dimension we project x_q and x_κ into and dot-product ⟨·,·⟩ measures similarity. All weight matrices W_q∈R^d_att× d_q, W_κ∈R^d_att× d_q and W_v∈R^d_att× d_q are learnable. We use the asymmetric exponential kernel in this paper for consistency with the literature [15, 17, 19, 18], however, [20] examines the usage of different kernels, including symmetric kernels.\nThe LSTM [10], detailed in Appendix -B, is better suited than conventional RNNs for time-series forecasting problems with long sequences because, in addition to each hidden state h_t output, it maintains a cell state c_t for each time-step, which stores long-term information, modulated through a series of gates. The LSTM incorporates forget and input gates to help handle non-stationarity via a dynamic autocovariance structure. However, due to the sequential nature of the architecture, demonstrated in Exhibit 1, the LSTM is still inherently prone to forgetting when the sequence is large. The recursive structure can potentially lead to large error accumulations over long forecasting horizons and its resetting mechanism prevents access to information from similar regimes in the past. The attention mechanism forms a direct connection with each timestamp, alleviating both of these issues, meaning it is more appropriate for capturing long-term dependencies.\nFig. 1: (a) is an LSTM unrolled, demonstrating the sequential nature of the architecture (b) is an attention mechanism, demonstrating the direct link with each of the past time-steps.\nAs proposed in [15], we can expand the idea of attention to multiple heads, for different representation subspaces, where we learn optimal features at multiple scales and translations, resulting in improved learning capacity. Typically a larger kernel ‘bandwidth’ results in greater averaging and hence smoother attention patterns. For each of the H heads, we learn an attention weight function α_i:R^(d_q)×R^(d_q)→[0,1], where i∈{1,...,H}, each corresponding to an instance of probability function (1), and value matrix W_(v,i)∈R^d_att× d_q. For time series X=(x_t)_(t=1)^T, multi-head attention (MHA) [15] is defined as,\nMHA(x_t)=Σ_(i=1)^H(W_(O,i))^⊤Σ^T_(τ=1)s_(t,τ)α_i(x_t,x_τ)W_(v,i)x_τ,\nwhere we typically set d_att=d_q/h and W_(O,i),∈R^d_att× d_q is an additional linear mapping which projects each head back into R^(d_q). To ensure we only attend to previous time-steps, we can use masked multi-head attention (MMHA) with s_(t,τ)∈{0,1}, which we can set to 0 for τ>t. We now introduce cross-attention, a slight variant of (3). For query z_t, given access to some representation Y=(y_t)_(t=1)^T, cross-attention (XA) is defined as\nXA_Y(z_t)=Σ_(i=1)^H(W_(O,i))^⊤Σ_y_τ∈ S_Yα_i(z_t,y_τ)W_(v,i)y_τ,\nwhich uses the representation set S_Y for the keys and values, hence attending to the important information from the representation.\nIII Transformer Architectures\nIn this section we present a simplified version of each of the Transformer architectures we assess, focusing on the key components and providing further details in Appendix -B. The canonical Transformer [15], an encoder-decoder architecture, is a sequence-to-sequence model which first maps input sequence X=(x_t)_(t=1)^T to encode an intermediate sequence of abstract representations, Y=(y_t)_(t=1)^T with,\nEnc(X)=(FFN∘MHA)(X),\nwhere MHA is applied element-wise and FFN denotes a time distributed feed-forward network (FFN), applied to each position separately and identically. The FFN consists of a learnable linear transformation, or dense layer, followed by a a non-linear activation function max(·,0), then another learnable linear transformation [22]. We can stack M encoders with (Enc_1∘...∘Enc_M)(X) to learn more complex representations. The decoder operates similarly on the output features, but with MMHA, to avoid look-ahead bias, followed by a cross-attention step, using the encoder representation S_Y for the keys and values. This attends to the important encoder information. We summarise the decoder as,\nDec_Y(Z)=(FFN∘XA_Y∘MMHA)(Z),\nwhich we can again stack M times. If our target decoder sequence is only of length one, we exclude MMHA in (6). It has been demonstrated by [17] that the decoder side of the transformer architecture can be sufficient for time series forecasting, which we refer to as the Decoder-Only Transformer, where we remove the encoder and the cross-attention piece in (6).\nInput features u_t∈U must first be converted to an embedding vector, or latent representation, x_t∈R^(d_q). While RNN models capture the positional time-series pattern via their recurrent structure, the Transformer needs to preserve the positional context explicitly because the dot-product operation cannot capture this local context. We must inject some information about the relative or absolute position of the sequence items into the embedding which we detail in Appendix -B. Whilst [15] proposes ‘attention is all you need’, doing away with convolutions and RNNs, [18] suggests that it can still be beneficial to deal with positional encoding via an LSTM encoder for time-series applications. The TFT is, an attention-LSTM hybrid model which uses recurrent LSTM layers for local processing and self-attention layers for long-term dependencies.\nIt was proposed in [18] that one can share the value weights in (3) across heads, meaning each head can learn different temporal patterns while attending to a common set of input features. This is beneficial when interpreting the attention patterns and is referred to as Masked Interpretable MHA (MIMHA) where we replace W_(v,i) with (1)/(h)W_v in (3), sharing W_v across all heads. Additionally, The TFT also uses a sample-dependent Variable Selection Network (VSN) to filter out any inputs with a low signal rate, keeping only features which are of most significance for the prediction problem. Where j∈{1,...,m}, x_(t,j)∈R^(d_q) denotes the time-dependent embeddings of the covariates u_t∈U our VSN output is,\nx_t=Σ^m_(j=1)η(x_(t,j))ψ_j(x_(t,j)), s.t. Σ^m_(j=1)η(x_(t,j))=1\nwhere η:R^(d_q)→[0,1] is a learnable function, of which we can interpret as the weighting for the j^th covariate, and ψ_j:R^(d_q)→R^(d_q) is a learnable non-linear network specific to each covariate. A simplified model of a Decoder-Only TFT is,\nTFT(X)=(FFN∘MIMHA∘LSTM∘VSN)(X).\nFull details of the implementation can be found in Appendix -B. Crucially, the architecture is designed with learnable skip components and optional non-linear processing, which means the model can become more complex, but only when necessary.\nIt has been noted that self-attention is typically sparse [17, 19]. ",
+    "setup": "",
+    "experiments": "VI Results and Discussion\nVI-A Performance\nWe have recorded the results, for each of our three testing scenarios, in Exhibit 3. We consider,\n1. profitability through annualised returns and percentage of positive captured returns,\n2. risk through annualised volatility, annualised downside deviation and maximum drawdown (MDD), and\n3. risk-adjusted performance through annualised Sharpe, Sortino and Calmar ratios.\nSince we completely rerun each experiment five times, we have reported the average across all runs, for each metric. The Decoder-Only TFT, which we will refer to as the Momentum Transformer, outperforms the benchmark architectures across all risk-adjusted performance metrics for scenarios 1 and 2. Notably, compared to the LSTM, Sharpe ratio is improved by 50% during the period 1995–2020 and during 2015–2020 the improvement is 109%. In general, compared to the LSTM across all experiments, the Momentum Transformer has higher returns, predicts the direction of price more often and reduces all risk metrics overall. Whilst a lookback of approximately one annual quarter has previously been found to be optimal for LSTM-based DMNs, we note that the Momentum Transformer is able to learn longer-term patterns and works better with an input sequence length of one year.\nFig. 4: Average annual Sharpe ratio by year, including the results for each of the five experiment repeats.\nFig. 5: These plots benchmark our strategy performance for the 2015–2020 scenario (left) and the SARS-CoV-2 scenario (right). For each plot we start with $100 and we re-scale returns to 15% volatility. Since we ran each experiment five times, we plot the repeat which resulted in the median Sharpe ratio, across the entire experiment.\nWe demonstrate that the addition of a CPD module can be complementary, rather than an alternative to multi-head attention, and in the period 2015–2020 we observe a further improvement in Sharpe ratio of 17% for the Momentum Transformer. Furthermore, we demonstrated that it can be beneficial to input both a short LBW of one month and a longer LBW of half a year, allowing the Variable Selection Network to determine when these inputs are relevant in a data-driven manner.\nThe work in [27] explores the issue of back-test over-fitting, and how it can artificially inflate Sharpe ratio and propose that this may need to be corrected. With our expanding window approach, we are able to calculate out-of-sample Sharpe for all years from 1995 to 2021, shown in Exhibit 4. Whilst the other transformer architectures do not perform as well as the Decoder-Only TFT in the first two experiments, Exhibit 4 reveals that there is actually a clear upward trend in recent years, during which the performance of the other non-hybrid Transformer architectures is comparable to the TFT. During the SARS-CoV-2 crisis the Transformer (canonical and Decoder-Only), and the Informer outperform even the Decoder-Only TFT. This period of clearly defined regimes, with a large crash followed by a Bull market, is unsurprisingly home turf for attention based architectures. The LSTM exhibits very poor performance during this experiment and we argue that the LSTM is better suited to exploiting short term patterns. In contrast, the LSTM still performs reasonably well during the 2008 financial crisis. This is likely because there was more signal in the lead up to this event, compared to the SAR-CoV-2 crash which was sudden and caused by exogenous factors. Being an attention-LTSM hybrid, the TFT model tends to be more of an all-rounder, with a more stable average Sharpe ratio across all years. It should be noted that we observe slightly more variance in the repeats of experiments for the TFT, which is likely attributed to the fact that the TFT is a more complex architecture and hence more sensitive to the tunable hyperparameters.\nInterestingly, the canonical Transformer outperforms the Informer during the SARS-CoV-2 crisis and over the 2015–2020 period. While the Informer has proven to produce superior results for other applications [19], it is thus not necessarily the most suitable architecture for momentum trading. This could be because the Informer is designed for time-series which exhibit stronger periodicity or a setting with a higher signal-to-noise ratio in general. Similarly, the Convolutional Transformer does not outperform the Decoder-Only Transformer, again highlighting the challenges of attending to localised patterns in a low signal-to-noise setting.\nWe provide plots of returns for experiment scenarios 2 and 3 in Exhibit 5. These plots further illustrate how the LSTM is unsuitable during the market nonstationarity of 2015–2020 and during the SARS-CoV-2 crisis. Whilst the Transformer architectures are all able to respond naturally to sudden regime change, especially in comparison to the LSTM, we do observe that the addition of the CPD module still significantly helps with the timing of this response. It is evident that the non-hybrid Transformer models perform exceptionally well once the Bull market is established after the SARS-CoV-2 market crash, exploiting this regime with slow momentum.\nVI-B Interpretability\nNot only is the TFT-based architecture the best performing, but it also has additional benefits of being more interpretable. We analyse two components, both of which are detailed in [18],\n1. variable importance, demonstrating how different classical strategies are blended at different times, in addition to their interaction with features from the CPD module, and\n2. interpretable multi-head attention, providing insight into how our model focuses on significant events and similar regimes.\nIt should be noted that the LSTM forget gate can offer some insight into regime change by quantifying the magnitude of ‘forgetting’ long term information; however, unlike the attention mechanism, it cannot provide insight into regimes other than the fact it is forgetting the one directly prior to the changepoint.\n[Table 6 Decoder-Only TFT average variable importance.]\n| 2015–2020 | 2015–2020 | SARS-CoV-2 | SARS-CoV-2\n| no CPD | with CPD | no CPD | with CPD\nr_day | 30.8% | 23.3% | 24.4% | 21.2%\nr_month | 13.6% | 5.7% | 10.6% | 7.4%\nr_quarter | 8.9% | 7.4% | 14.0% | 5.7%\nr_biannual | 8.9% | 6.2% | 8.5% | 7.5%\nr_annual | 11.9% | 10.5% | 13.5% | 8.8%\nM_t^((i))(8,24) | 9.1% | 7.3% | 9.7% | 12.9%\nM_t^((i))(16,48) | 10.3% | 6.6% | 11.9% | 6.3%\nM_t^((i))(32,98) | 6.5% | 5.7% | 7.3% | 8.7%\nCPD Score 21 | - | 6.4% | - | 4.1%\nCPD LBW 21 | - | 7.0% | - | 7.6%\nCPD Score 126 | - | 4.7% | - | 4.8%\nCPD LBW 126 | - | 9.2% | - | 4.9%\nFig. 7: Variable importance for Cocoa future, forecasting out-of-sample over the period 2015–2020. The middle plot is the Decoder-Only TFT and the bottom plot is the Decoder-Only TFT with CPD. For each model, we only plot the seven features with the highest average weighting. We plot Cocoa because it exhibits typical behaviour of the model trading a commodity future and is comprised of a series of clearly defined regimes during this period.\nIn Exhibit 6 we tabulate the variable importance for the Decoder-Only TFT, averaged across 2015–2020 and then for the SARS-CoV-2 crisis. We record results for the models, with and without CPD, averaged over all repeats of the experiment. Overall, we note that the daily return feature is allocated the highest weighting, however this is somewhat reduced after the addition of CPD. This suggests that the model is relying less on fast reversion and, with a total weighting of 27% allocated to the CPD features, it is apparent that the model is exploiting the CPD information. Interestingly CPD LBW length tends to be of greater importance than the score, indicating that the model is learning from patterns in this length metric. After the addition of CPD, the model relies less on return timescales other than the shortest (daily) and the longest (annual) timescale.\nComparatively, daily data information is less important during the SARS-CoV-2 crisis than the 2015–2020 period. This is likely because 2015–2020 is a highly non-stationary period, however 2020 is characterised by a large crash followed by a clear uptrend. During this period quarterly returns are given much more weighting, in the lack of CPD. Across the board, the MACD indicators are allocated above average importance, tweaking the importance of each depending on the scenario and whether it has access to CPD information. Interestingly, Exhibit 6 shows that CPD features are not given a high importance during the SARS-CoV-2 experiment, despite their inclusion doubling the Sharpe ratio. This could be attributed to the fact that the feature is important for the crash, but then less important once a trend is established. In Exhibit 7 we can see how the variable importance for trading on Cocoa futures changes over time, where our model intelligently blends different strategies at different points in time, noting a change in strategy after significant events. We provide a detailed discussion of this in Appendix -D.\nFig. 8: We plot the attention pattern for a single run of our Decoder-Only TFT CPD model, forecasting out-of-sample on FTSE 100 data in the lead up to the 2008 financial crash. We plot the patterns for 1 October 2007 (green), 15 January 2008 (blue), and 2 April 2008 (orange). In each case we are running the model for the next day, therefore, the plots all correspond to the query at the most recent time-step. We take the average attention weight across heads. The third and fourth plots show the 21 day exponentially weighted rolling average and standard deviations, with the shaded area representing the 95%-ile (± 1.96 standard deviations). These plots indicate how attention patterns are similar for points in the same type of regime, but oppose each other for different regimes.\nFig. 9: Lumber future price during SARS-CoV-2 crisis and the associated attention pattern, with attention weight aggregated across heads, when making a prediction at 1 March 2020 (blue), 21 April 2020 (orange), and 2 July 2020 (green), indicating that significant attention is placed on momentum turning points. We plot this future because it is characterised by a sudden crash caused by exogenous factors, immediately followed by a skyrocketing price.\nThe self-attention plots in Exhibits 8 and 9 both illustrate significant structure. Exhibit 8 demonstrates that greater attention is placed on similar regimes. Here two points in similar regimes, where there is a clear upward trend, have almost an identical pattern, only deviating from each other at the furthest time-steps. On the other hand, the attention pattern for a point inside a clear downward trend focuses more on other downward trends, and increases (decreases) its attention pattern when the other plots are decreasing (increasing). Approximately two-thirds along the plot, there appears to be some sort of stationary regime, where the opposing patterns stay approximately constant. Interestingly, the attention patterns tend to place significant attention on relevant momentum tuning points, partitioning the time-series into regimes and indicating that this is taken into account when selecting a strategy.\nStructure in the attention pattern is further demonstrated during the SARS-CoV-2 crisis, in Exhibit 9, where our model recognises fundamental change caused by some exogenous factors. In this example, the peaks indicating momentum turning points are even more pronounced, clearly segmenting the plot into regimes. This highlights the significance our model places on momentum turning points when selecting a strategy. Again, different turning points, are of greater importance depending on the point of reference.\nVI-C Results Net of Transaction Costs\n[Table 10 Transaction cost impact on Sharpe Ratio over 2015–2020 for individual assets, averaged by asset class, and for the entire diversified portfolio.]\nC bps | 0.0 | 0.5 | 1.0 | 1.5 | 2.0 | 2.5 | 3.0\nLSTM | LSTM | LSTM | LSTM | LSTM | | |\nCM | 0.12 | 0.09 | 0.",
+    "limitations": ""
+  },
+  "extracted_text": "=== ABSTRACT ===\nWe introduce the Momentum Transformer, an attention-based deep-learning architecture, which outperforms benchmark time-series momentum and mean-reversion trading strategies. Unlike state-of-the-art Long Short-Term Memory (LSTM) architectures, which are sequential in nature and tailored to local processing, an attention mechanism provides our architecture with a direct connection to all previous time-steps. Our architecture, an attention-LSTM hybrid, enables us to learn longer-term dependencies, improves performance when considering returns net of transaction costs and naturally adapts to new market regimes, such as during the SARS-CoV-2 crisis. Via the introduction of multiple attention heads, we can capture concurrent regimes, or temporal dynamics, which are occurring at different timescales. The Momentum Transformer is inherently interpretable, providing us with greater insights into our deep-learning momentum trading strategy, including the importance of different factors over time and the past time-steps which are of the greatest significance to the model.\n\n=== METHODOLOGY ===\nII Attention\nThe self-attention mechanism, which relates positions of a sequence to construct a representation, is at the core of all Transformer-based architectures assessed in this paper. In essence, the mechanism incorporates a learnable similarity score, α:X×X→[0,1], to assign a measure of importance to previous time-steps. It was noted by [20] that attention can be viewed as linear smoothing with a kernel smoother [21] over the inputs, with the kernel scores measuring similarity. A kernel smoother aims to capture important patterns in noisy data.\nWe define the probability function p(x_κ|x_q)∈[0,1] of feature vector x_κ∈X when querying feature vector x_q∈X, which can also be interpreted as the attention weight α(·,·), or similarity score. The probability function is,\np(x_κ|x_q)=frack(x_q,x_κ)Σ_x_κ^′∈ M(x_κ,S_X_κ)k(x_q,x_κ^′),\nfor kernel function k:X×X→R^+ and set filtering function M:X×S→S where S_X_κ∈S is the set of keys {x_(κ_1),...,x_(κ_T)}. In the context of time-series, we can prevent access to future time-steps, which is a process known as masking. We define attention as,\nAtt(x_q;M(x_q,S_X_κ))=E_x_κ~ p(x_κ|x_q)[v(x_κ)],\nfor value function v:X→Y.\nSelf-attention relates positions of a single sequence, i.e. x_q∈ S_X_κ. The Transformer in [15] uses an asymmetric exponential kernel k(x_q,x_κ)=exp(frac1sqrtd_att⟨W_qx_q,W_κx_κ⟩) with v(x_κ)=W_vx_κ, where d_att is the dimension we project x_q and x_κ into and dot-product ⟨·,·⟩ measures similarity. All weight matrices W_q∈R^d_att× d_q, W_κ∈R^d_att× d_q and W_v∈R^d_att× d_q are learnable. We use the asymmetric exponential kernel in this paper for consistency with the literature [15, 17, 19, 18], however, [20] examines the usage of different kernels, including symmetric kernels.\nThe LSTM [10], detailed in Appendix -B, is better suited than conventional RNNs for time-series forecasting problems with long sequences because, in addition to each hidden state h_t output, it maintains a cell state c_t for each time-step, which stores long-term information, modulated through a series of gates. The LSTM incorporates forget and input gates to help handle non-stationarity via a dynamic autocovariance structure. However, due to the sequential nature of the architecture, demonstrated in Exhibit 1, the LSTM is still inherently prone to forgetting when the sequence is large. The recursive structure can potentially lead to large error accumulations over long forecasting horizons and its resetting mechanism prevents access to information from similar regimes in the past. The attention mechanism forms a direct connection with each timestamp, alleviating both of these issues, meaning it is more appropriate for capturing long-term dependencies.\nFig. 1: (a) is an LSTM unrolled, demonstrating the sequential nature of the architecture (b) is an attention mechanism, demonstrating the direct link with each of the past time-steps.\nAs proposed in [15], we can expand the idea of attention to multiple heads, for different representation subspaces, where we learn optimal features at multiple scales and translations, resulting in improved learning capacity. Typically a larger kernel ‘bandwidth’ results in greater averaging and hence smoother attention patterns. For each of the H heads, we learn an attention weight function α_i:R^(d_q)×R^(d_q)→[0,1], where i∈{1,...,H}, each corresponding to an instance of probability function (1), and value matrix W_(v,i)∈R^d_att× d_q. For time series X=(x_t)_(t=1)^T, multi-head attention (MHA) [15] is defined as,\nMHA(x_t)=Σ_(i=1)^H(W_(O,i))^⊤Σ^T_(τ=1)s_(t,τ)α_i(x_t,x_τ)W_(v,i)x_τ,\nwhere we typically set d_att=d_q/h and W_(O,i),∈R^d_att× d_q is an additional linear mapping which projects each head back into R^(d_q). To ensure we only attend to previous time-steps, we can use masked multi-head attention (MMHA) with s_(t,τ)∈{0,1}, which we can set to 0 for τ>t. We now introduce cross-attention, a slight variant of (3). For query z_t, given access to some representation Y=(y_t)_(t=1)^T, cross-attention (XA) is defined as\nXA_Y(z_t)=Σ_(i=1)^H(W_(O,i))^⊤Σ_y_τ∈ S_Yα_i(z_t,y_τ)W_(v,i)y_τ,\nwhich uses the representation set S_Y for the keys and values, hence attending to the important information from the representation.\nIII Transformer Architectures\nIn this section we present a simplified version of each of the Transformer architectures we assess, focusing on the key components and providing further details in Appendix -B. The canonical Transformer [15], an encoder-decoder architecture, is a sequence-to-sequence model which first maps input sequence X=(x_t)_(t=1)^T to encode an intermediate sequence of abstract representations, Y=(y_t)_(t=1)^T with,\nEnc(X)=(FFN∘MHA)(X),\nwhere MHA is applied element-wise and FFN denotes a time distributed feed-forward network (FFN), applied to each position separately and identically. The FFN consists of a learnable linear transformation, or dense layer, followed by a a non-linear activation function max(·,0), then another learnable linear transformation [22]. We can stack M encoders with (Enc_1∘...∘Enc_M)(X) to learn more complex representations. The decoder operates similarly on the output features, but with MMHA, to avoid look-ahead bias, followed by a cross-attention step, using the encoder representation S_Y for the keys and values. This attends to the important encoder information. We summarise the decoder as,\nDec_Y(Z)=(FFN∘XA_Y∘MMHA)(Z),\nwhich we can again stack M times. If our target decoder sequence is only of length one, we exclude MMHA in (6). It has been demonstrated by [17] that the decoder side of the transformer architecture can be sufficient for time series forecasting, which we refer to as the Decoder-Only Transformer, where we remove the encoder and the cross-attention piece in (6).\nInput features u_t∈U must first be converted to an embedding vector, or latent representation, x_t∈R^(d_q). While RNN models capture the positional time-series pattern via their recurrent structure, the Transformer needs to preserve the positional context explicitly because the dot-product operation cannot capture this local context. We must inject some information about the relative or absolute position of the sequence items into the embedding which we detail in Appendix -B. Whilst [15] proposes ‘attention is all you need’, doing away with convolutions and RNNs, [18] suggests that it can still be beneficial to deal with positional encoding via an LSTM encoder for time-series applications. The TFT is, an attention-LSTM hybrid model which uses recurrent LSTM layers for local processing and self-attention layers for long-term dependencies.\nIt was proposed in [18] that one can share the value weights in (3) across heads, meaning each head can learn different temporal patterns while attending to a common set of input features. This is beneficial when interpreting the attention patterns and is referred to as Masked Interpretable MHA (MIMHA) where we replace W_(v,i) with (1)/(h)W_v in (3), sharing W_v across all heads. Additionally, The TFT also uses a sample-dependent Variable Selection Network (VSN) to filter out any inputs with a low signal rate, keeping only features which are of most significance for the prediction problem. Where j∈{1,...,m}, x_(t,j)∈R^(d_q) denotes the time-dependent embeddings of the covariates u_t∈U our VSN output is,\nx_t=Σ^m_(j=1)η(x_(t,j))ψ_j(x_(t,j)), s.t. Σ^m_(j=1)η(x_(t,j))=1\nwhere η:R^(d_q)→[0,1] is a learnable function, of which we can interpret as the weighting for the j^th covariate, and ψ_j:R^(d_q)→R^(d_q) is a learnable non-linear network specific to each covariate. A simplified model of a Decoder-Only TFT is,\nTFT(X)=(FFN∘MIMHA∘LSTM∘VSN)(X).\nFull details of the implementation can be found in Appendix -B. Crucially, the architecture is designed with learnable skip components and optional non-linear processing, which means the model can become more complex, but only when necessary.\nIt has been noted that self-attention is typically sparse [17, 19]. \n\n=== EXPERIMENTS ===\nVI Results and Discussion\nVI-A Performance\nWe have recorded the results, for each of our three testing scenarios, in Exhibit 3. We consider,\n1. profitability through annualised returns and percentage of positive captured returns,\n2. risk through annualised volatility, annualised downside deviation and maximum drawdown (MDD), and\n3. risk-adjusted performance through annualised Sharpe, Sortino and Calmar ratios.\nSince we completely rerun each experiment five times, we have reported the average across all runs, for each metric. The Decoder-Only TFT, which we will refer to as the Momentum Transformer, outperforms the benchmark architectures across all risk-adjusted performance metrics for scenarios 1 and 2. Notably, compared to the LSTM, Sharpe ratio is improved by 50% during the period 1995–2020 and during 2015–2020 the improvement is 109%. In general, compared to the LSTM across all experiments, the Momentum Transformer has higher returns, predicts the direction of price more often and reduces all risk metrics overall. Whilst a lookback of approximately one annual quarter has previously been found to be optimal for LSTM-based DMNs, we note that the Momentum Transformer is able to learn longer-term patterns and works better with an input sequence length of one year.\nFig. 4: Average annual Sharpe ratio by year, including the results for each of the five experiment repeats.\nFig. 5: These plots benchmark our strategy performance for the 2015–2020 scenario (left) and the SARS-CoV-2 scenario (right). For each plot we start with $100 and we re-scale returns to 15% volatility. Since we ran each experiment five times, we plot the repeat which resulted in the median Sharpe ratio, across the entire experiment.\nWe demonstrate that the addition of a CPD module can be complementary, rather than an alternative to multi-head attention, and in the period 2015–2020 we observe a further improvement in Sharpe ratio of 17% for the Momentum Transformer. Furthermore, we demonstrated that it can be beneficial to input both a short LBW of one month and a longer LBW of half a year, allowing the Variable Selection Network to determine when these inputs are relevant in a data-driven manner.\nThe work in [27] explores the issue of back-test over-fitting, and how it can artificially inflate Sharpe ratio and propose that this may need to be corrected. With our expanding window approach, we are able to calculate out-of-sample Sharpe for all years from 1995 to 2021, shown in Exhibit 4. Whilst the other transformer architectures do not perform as well as the Decoder-Only TFT in the first two experiments, Exhibit 4 reveals that there is actually a clear upward trend in recent years, during which the performance of the other non-hybrid Transformer architectures is comparable to the TFT. During the SARS-CoV-2 crisis the Transformer (canonical and Decoder-Only), and the Informer outperform even the Decoder-Only TFT. This period of clearly defined regimes, with a large crash followed by a Bull market, is unsurprisingly home turf for attention based architectures. The LSTM exhibits very poor performance during this experiment and we argue that the LSTM is better suited to exploiting short term patterns. In contrast, the LSTM still performs reasonably well during the 2008 financial crisis. This is likely because there was more signal in the lead up to this event, compared to the SAR-CoV-2 crash which was sudden and caused by exogenous factors. Being an attention-LTSM hybrid, the TFT model tends to be more of an all-rounder, with a more stable average Sharpe ratio across all years. It should be noted that we observe slightly more variance in the repeats of experiments for the TFT, which is likely attributed to the fact that the TFT is a more complex architecture and hence more sensitive to the tunable hyperparameters.\nInterestingly, the canonical Transformer outperforms the Informer during the SARS-CoV-2 crisis and over the 2015–2020 period. While the Informer has proven to produce superior results for other applications [19], it is thus not necessarily the most suitable architecture for momentum trading. This could be because the Informer is designed for time-series which exhibit stronger periodicity or a setting with a higher signal-to-noise ratio in general. Similarly, the Convolutional Transformer does not outperform the Decoder-Only Transformer, again highlighting the challenges of attending to localised patterns in a low signal-to-noise setting.\nWe provide plots of returns for experiment scenarios 2 and 3 in Exhibit 5. These plots further illustrate how the LSTM is unsuitable during the market nonstationarity of 2015–2020 and during the SARS-CoV-2 crisis. Whilst the Transformer architectures are all able to respond naturally to sudden regime change, especially in comparison to the LSTM, we do observe that the addition of the CPD module still significantly helps with the timing of this response. It is evident that the non-hybrid Transformer models perform exceptionally well once the Bull market is established after the SARS-CoV-2 market crash, exploiting this regime with slow momentum.\nVI-B Interpretability\nNot only is the TFT-based architecture the best performing, but it also has additional benefits of being more interpretable. We analyse two components, both of which are detailed in [18],\n1. variable importance, demonstrating how different classical strategies are blended at different times, in addition to their interaction with features from the CPD module, and\n2. interpretable multi-head attention, providing insight into how our model focuses on significant events and similar regimes.\nIt should be noted that the LSTM forget gate can offer some insight into regime change by quantifying the magnitude of ‘forgetting’ long term information; however, unlike the attention mechanism, it cannot ",
+  "source_quality": {
+    "heading": "heading",
+    "parserStatus": "success",
+    "source": "ar5iv",
+    "sourceFormat": "html",
+    "coverage": "complete",
+    "coverageStatus": "complete",
+    "missingSections": [],
+    "codeStatus": "not_found",
+    "codeUrls": [],
+    "htmlStatus": "ok",
+    "htmlSource": "ar5iv",
+    "htmlAttempts": [
+      {
+        "source": "ar5iv",
+        "status": "ok"
+      }
+    ]
+  },
+  "tables": [
+    {
+      "caption": "Strategy Performance Benchmark – Raw Signal Output.",
+      "label": "Table 3",
+      "rows": [
+        [
+          "",
+          "Returns",
+          "Vol.",
+          "Sharpe",
+          "Down. Dev.",
+          "Sortino",
+          "MDD",
+          "Calmar",
+          "% +ve Returns",
+          "fracAve. PAve. L"
+        ],
+        [
+          "Average 1995–2020",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "Long-Only",
+          "2.45%",
+          "4.95%",
+          "0.51",
+          "3.51%",
+          "0.73",
+          "12.51%",
+          "0.21",
+          "52.43%",
+          "0.988"
+        ],
+        [
+          "TSMOM",
+          "4.43%",
+          "4.47%",
+          "1.03",
+          "3.11%",
+          "1.51",
+          "6.34%",
+          "0.94",
+          "54.23%",
+          "1.002"
+        ],
+        [
+          "LSTM",
+          "2.71%",
+          "1.67%",
+          "1.70",
+          "1.10%",
+          "2.66",
+          "2.14%",
+          "1.68",
+          "55.17%",
+          "1.091"
+        ],
+        [
+          "Transformer",
+          "3.14%",
+          "2.49%",
+          "1.41",
+          "1.68%",
+          "2.13",
+          "2.92%",
+          "1.53",
+          "54.71%",
+          "1.051"
+        ],
+        [
+          "Decoder-Only Trans.",
+          "2.95%",
+          "2.61%",
+          "1.11",
+          "1.74%",
+          "1.69",
+          "3.47%",
+          "1.09",
+          "53.50%",
+          "1.051"
+        ],
+        [
+          "Conv. Transformer",
+          "2.94%",
+          "2.75%",
+          "1.07",
+          "1.87%",
+          "1.60",
+          "3.80%",
+          "0.98",
+          "53.55%",
+          "1.041"
+        ],
+        [
+          "Informer",
+          "2.39%",
+          "1.38%",
+          "1.72",
+          "0.89%",
+          "2.67",
+          "1.43%",
+          "1.79",
+          "54.88%",
+          "1.103"
+        ],
+        [
+          "Decoder-Only TFT",
+          "4.01%",
+          "1.54%",
+          "2.54",
+          "0.96%",
+          "4.14",
+          "1.32%",
+          "3.22",
+          "57.34%",
+          "1.154"
+        ],
+        [
+          "Decoder-Only TFT CPD",
+          "3.70%",
+          "1.37%",
+          "2.62",
+          "0.85%",
+          "4.25",
+          "1.29%",
+          "3.22",
+          "57.66%",
+          "1.151"
+        ],
+        [
+          "Average 2015–2020",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "Long-Only",
+          "1.73%",
+          "5.00%",
+          "0.37",
+          "3.59%",
+          "0.51",
+          "11.41%",
+          "0.15",
+          "51.97%",
+          "0.982"
+        ],
+        [
+          "TSMOM",
+          "0.97%",
+          "4.38%",
+          "0.24",
+          "3.19%",
+          "0.33",
+          "8.25%",
+          "0.12",
+          "52.82%",
+          "0.931"
+        ],
+        [
+          "LSTM",
+          "1.23%",
+          "1.85%",
+          "0.82",
+          "1.32%",
+          "1.19",
+          "3.55%",
+          "0.66",
+          "53.38%",
+          "1.004"
+        ],
+        [
+          "Transformer",
+          "1.98%",
+          "1.29%",
+          "1.53",
+          "0.85%",
+          "2.32",
+          "1.07%",
+          "1.86",
+          "54.76%",
+          "1.071"
+        ],
+        [
+          "Decoder-Only Trans.",
+          "1.37%",
+          "1.97%",
+          "0.72",
+          "1.37%",
+          "1.03",
+          "2.63%",
+          "0.60",
+          "52.76%",
+          "1.012"
+        ],
+        [
+          "Conv. Transformer",
+          "1.85%",
+          "1.92%",
+          "0.98",
+          "1.30%",
+          "1.47",
+          "3.14%",
+          "0.77",
+          "52.93%",
+          "1.056"
+        ],
+        [
+          "Informer",
+          "1.67%",
+          "1.09%",
+          "1.51",
+          "0.72%",
+          "2.30",
+          "1.17%",
+          "1.44",
+          "54.39%",
+          "1.089"
+        ],
+        [
+          "Decoder-Only TFT",
+          "1.99%",
+          "1.23%",
+          "1.71",
+          "0.82%",
+          "2.61",
+          "1.17%",
+          "2.06",
+          "55.72%",
+          "1.073"
+        ],
+        [
+          "Decoder-Only TFT CPD",
+          "2.06%",
+          "1.02%",
+          "2.00",
+          "0.66%",
+          "3.10",
+          "0.82%",
+          "2.53",
+          "55.74%",
+          "1.120"
+        ],
+        [
+          "SARS-CoV-2",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "Long-Only",
+          "-1.46%",
+          "6.73%",
+          "-0.19",
+          "5.64%",
+          "-0.22",
+          "12.32%",
+          "-0.12",
+          "57.28%",
+          "0.720"
+        ],
+        [
+          "TSMOM",
+          "0.90%",
+          "4.73%",
+          "0.21",
+          "3.14%",
+          "0.32",
+          "4.17%",
+          "0.22",
+          "50.00%",
+          "1.041"
+        ],
+        [
+          "LSTM",
+          "-4.15%",
+          "2.82%",
+          "-1.50",
+          "2.52%",
+          "-1.67",
+          "5.35%",
+          "-0.78",
+          "52.29%",
+          "0.643"
+        ],
+        [
+          "Transformer",
+          "4.42%",
+          "1.28%",
+          "3.38",
+          "0.83%",
+          "5.55",
+          "0.84%",
+          "7.31",
+          "64.85%",
+          "1.066"
+        ],
+        [
+          "Decoder-Only Trans.",
+          "8.02%",
+          "2.58%",
+          "3.01",
+          "1.42%",
+          "5.55",
+          "1.05%",
+          "8.56",
+          "58.83%",
+          "1.243"
+        ],
+        [
+          "Conv. Transformer",
+          "3.13%",
+          "1.99%",
+          "1.81",
+          "1.40%",
+          "2.74",
+          "1.61%",
+          "3.17",
+          "57.48%",
+          "1.058"
+        ],
+        [
+          "Informer",
+          "4.30%",
+          "1.60%",
+          "2.71",
+          "1.00%",
+          "4.45",
+          "1.07%",
+          "4.28",
+          "59.61%",
+          "1.137"
+        ],
+        [
+          "Decoder-Only TFT",
+          "1.81%",
+          "1.75%",
+          "1.22",
+          "1.37%",
+          "1.74",
+          "2.14%",
+          "1.57",
+          "60.39%",
+          "0.831"
+        ],
+        [
+          "Decoder-Only TFT CPD",
+          "3.39%",
+          "1.51%",
+          "2.47",
+          "1.03%",
+          "4.08",
+          "1.15%",
+          "5.92",
+          "59.90%",
+          "1.068"
+        ]
+      ],
+      "section": "V Back-testing Details"
+    },
+    {
+      "caption": "Decoder-Only TFT average variable importance.",
+      "label": "Table 6",
+      "rows": [
+        [
+          "",
+          "2015–2020",
+          "2015–2020",
+          "SARS-CoV-2",
+          "SARS-CoV-2"
+        ],
+        [
+          "",
+          "no CPD",
+          "with CPD",
+          "no CPD",
+          "with CPD"
+        ],
+        [
+          "r_day",
+          "30.8%",
+          "23.3%",
+          "24.4%",
+          "21.2%"
+        ],
+        [
+          "r_month",
+          "13.6%",
+          "5.7%",
+          "10.6%",
+          "7.4%"
+        ],
+        [
+          "r_quarter",
+          "8.9%",
+          "7.4%",
+          "14.0%",
+          "5.7%"
+        ],
+        [
+          "r_biannual",
+          "8.9%",
+          "6.2%",
+          "8.5%",
+          "7.5%"
+        ],
+        [
+          "r_annual",
+          "11.9%",
+          "10.5%",
+          "13.5%",
+          "8.8%"
+        ],
+        [
+          "M_t^((i))(8,24)",
+          "9.1%",
+          "7.3%",
+          "9.7%",
+          "12.9%"
+        ],
+        [
+          "M_t^((i))(16,48)",
+          "10.3%",
+          "6.6%",
+          "11.9%",
+          "6.3%"
+        ],
+        [
+          "M_t^((i))(32,98)",
+          "6.5%",
+          "5.7%",
+          "7.3%",
+          "8.7%"
+        ],
+        [
+          "CPD Score 21",
+          "-",
+          "6.4%",
+          "-",
+          "4.1%"
+        ],
+        [
+          "CPD LBW 21",
+          "-",
+          "7.0%",
+          "-",
+          "7.6%"
+        ],
+        [
+          "CPD Score 126",
+          "-",
+          "4.7%",
+          "-",
+          "4.8%"
+        ],
+        [
+          "CPD LBW 126",
+          "-",
+          "9.2%",
+          "-",
+          "4.9%"
+        ]
+      ],
+      "section": "VI-B Interpretability"
+    },
+    {
+      "caption": "Transaction cost impact on Sharpe Ratio over 2015–2020 for individual assets, averaged by asset class, and for the entire diversified portfolio.",
+      "label": "Table 10",
+      "rows": [
+        [
+          "C bps",
+          "0.0",
+          "0.5",
+          "1.0",
+          "1.5",
+          "2.0",
+          "2.5",
+          "3.0"
+        ],
+        [
+          "LSTM",
+          "LSTM",
+          "LSTM",
+          "LSTM",
+          "LSTM",
+          "",
+          "",
+          ""
+        ],
+        [
+          "CM",
+          "0.12",
+          "0.09",
+          "0.05",
+          "0.01",
+          "-0.02",
+          "-0.06",
+          "-0.10"
+        ],
+        [
+          "EQ",
+          "0.37",
+          "0.32",
+          "0.27",
+          "0.22",
+          "0.16",
+          "0.11",
+          "0.06"
+        ],
+        [
+          "FI",
+          "0.09",
+          "-0.11",
+          "-0.32",
+          "-0.53",
+          "-0.74",
+          "-0.94",
+          "-1.15"
+        ],
+        [
+          "FX",
+          "0.11",
+          "0.01",
+          "-0.08",
+          "-0.18",
+          "-0.27",
+          "-0.37",
+          "-0.46"
+        ],
+        [
+          "Port.",
+          "0.82",
+          "0.51",
+          "0.20",
+          "-0.12",
+          "-0.43",
+          "-0.74",
+          "-1.05"
+        ],
+        [
+          "Transformer",
+          "Transformer",
+          "Transformer",
+          "Transformer",
+          "Transformer",
+          "",
+          "",
+          ""
+        ],
+        [
+          "CM",
+          "0.27",
+          "0.23",
+          "0.19",
+          "0.15",
+          "0.11",
+          "0.08",
+          "0.04"
+        ],
+        [
+          "EQ",
+          "0.37",
+          "0.33",
+          "0.28",
+          "0.23",
+          "0.19",
+          "0.14",
+          "0.10"
+        ],
+        [
+          "FI",
+          "0.23",
+          "0.03",
+          "-0.16",
+          "-0.35",
+          "-0.55",
+          "-0.74",
+          "-0.93"
+        ],
+        [
+          "FX",
+          "-0.17",
+          "-0.24",
+          "-0.32",
+          "-0.39",
+          "-0.47",
+          "-0.55",
+          "-0.62"
+        ],
+        [
+          "Port.",
+          "1.53",
+          "1.26",
+          "0.99",
+          "0.72",
+          "0.45",
+          "0.18",
+          "-0.09"
+        ],
+        [
+          "Informer",
+          "Informer",
+          "Informer",
+          "Informer",
+          "Informer",
+          "",
+          "",
+          ""
+        ],
+        [
+          "CM",
+          "0.28",
+          "0.24",
+          "0.19",
+          "0.15",
+          "0.10",
+          "0.06",
+          "0.01"
+        ],
+        [
+          "EQ",
+          "0.34",
+          "0.28",
+          "0.22",
+          "0.16",
+          "0.10",
+          "0.04",
+          "-0.02"
+        ],
+        [
+          "FI",
+          "0.08",
+          "-0.13",
+          "-0.35",
+          "-0.56",
+          "-0.78",
+          "-0.99",
+          "-1.20"
+        ],
+        [
+          "FX",
+          "-0.14",
+          "-0.24",
+          "-0.33",
+          "-0.43",
+          "-0.53",
+          "-0.62",
+          "-0.72"
+        ],
+        [
+          "Port.",
+          "1.51",
+          "1.17",
+          "0.83",
+          "0.49",
+          "0.15",
+          "-0.19",
+          "-0.53"
+        ],
+        [
+          "Decoder-Only TFT",
+          "Decoder-Only TFT",
+          "Decoder-Only TFT",
+          "Decoder-Only TFT",
+          "Decoder-Only TFT",
+          "",
+          "",
+          ""
+        ],
+        [
+          "CM",
+          "0.44",
+          "0.40",
+          "0.35",
+          "0.31",
+          "0.26",
+          "0.22",
+          "0.17"
+        ],
+        [
+          "EQ",
+          "0.25",
+          "0.19",
+          "0.13",
+          "0.07",
+          "0.02",
+          "-0.04",
+          "-0.10"
+        ],
+        [
+          "FI",
+          "0.30",
+          "0.05",
+          "-0.20",
+          "-0.45",
+          "-0.69",
+          "-0.94",
+          "-1.18"
+        ],
+        [
+          "FX",
+          "0.28",
+          "0.18",
+          "0.08",
+          "-0.02",
+          "-0.12",
+          "-0.22",
+          "-0.32"
+        ],
+        [
+          "Port.",
+          "1.71",
+          "1.36",
+          "1.01",
+          "0.67",
+          "0.32",
+          "-0.03",
+          "-0.37"
+        ],
+        [
+          "Decoder-Only TFT CPD",
+          "Decoder-Only TFT CPD",
+          "Decoder-Only TFT CPD",
+          "Decoder-Only TFT CPD",
+          "Decoder-Only TFT CPD",
+          "",
+          "",
+          ""
+        ],
+        [
+          "CM",
+          "0.55",
+          "0.50",
+          "0.45",
+          "0.40",
+          "0.35",
+          "0.30",
+          "0.25"
+        ],
+        [
+          "EQ",
+          "0.18",
+          "0.12",
+          "0.05",
+          "-0.01",
+          "-0.07",
+          "-0.14",
+          "-0.20"
+        ],
+        [
+          "FI",
+          "0.23",
+          "-0.03",
+          "-0.29",
+          "-0.55",
+          "-0.81",
+          "-1.07",
+          "-1.33"
+        ],
+        [
+          "FX",
+          "0.24",
+          "0.13",
+          "0.02",
+          "-0.09",
+          "-0.20",
+          "-0.30",
+          "-0.41"
+        ],
+        [
+          "Port.",
+          "2.00",
+          "1.61",
+          "1.22",
+          "0.83",
+          "0.44",
+          "0.04",
+          "-0.35"
+        ]
+      ],
+      "section": "VI-C Results Net of Transaction Costs"
+    },
+    {
+      "caption": "Portfolio assets",
+      "label": "Table 11",
+      "rows": [
+        [
+          "Identifier",
+          "Description",
+          "Test From"
+        ],
+        [
+          "Commodities (CM)",
+          "Commodities (CM)",
+          ""
+        ],
+        [
+          "CC",
+          "COCOA",
+          "1995"
+        ],
+        [
+          "DA",
+          "MILK III, composite",
+          "2000"
+        ],
+        [
+          "GI",
+          "GOLDMAN SAKS C. I.",
+          "1995"
+        ],
+        [
+          "JO",
+          "ORANGE JUICE",
+          "1995"
+        ],
+        [
+          "KC",
+          "COFFEE",
+          "1995"
+        ],
+        [
+          "KW",
+          "WHEAT, KC",
+          "1995"
+        ],
+        [
+          "LB",
+          "LUMBER",
+          "1995"
+        ],
+        [
+          "NR",
+          "ROUGH RICE",
+          "1995"
+        ],
+        [
+          "SB",
+          "SUGAR #11",
+          "1995"
+        ],
+        [
+          "ZA",
+          "PALLADIUM, electronic",
+          "1995"
+        ],
+        [
+          "ZC",
+          "CORN, electronic",
+          "1995"
+        ],
+        [
+          "ZF",
+          "FEEDER CATTLE, electronic",
+          "1995"
+        ],
+        [
+          "ZG",
+          "GOLD, electronic",
+          "1995"
+        ],
+        [
+          "ZH",
+          "HEATING OIL, electronic",
+          "1995"
+        ],
+        [
+          "ZI",
+          "SILVER, electronic",
+          "1995"
+        ],
+        [
+          "ZK",
+          "COPPER, electronic",
+          "1995"
+        ],
+        [
+          "ZL",
+          "SOYBEAN OIL, electronic",
+          "1995"
+        ],
+        [
+          "ZN",
+          "NATURAL GAS, electronic",
+          "1995"
+        ],
+        [
+          "ZO",
+          "OATS, electronic",
+          "1995"
+        ],
+        [
+          "ZP",
+          "PLATINUM, electronic",
+          "1995"
+        ],
+        [
+          "ZR",
+          "ROUGH RICE, electronic",
+          "1995"
+        ],
+        [
+          "ZT",
+          "LIVE CATTLE, electronic",
+          "1995"
+        ],
+        [
+          "ZU",
+          "CRUDE OIL, electronic",
+          "1995"
+        ],
+        [
+          "ZW",
+          "WHEAT, electronic",
+          "1995"
+        ],
+        [
+          "ZZ",
+          "LEAN HOGS, electronic",
+          "1995"
+        ],
+        [
+          "Equities (EQ)",
+          "Equities (EQ)",
+          ""
+        ],
+        [
+          "CA",
+          "CAC40 INDEX",
+          "2000"
+        ],
+        [
+          "EN",
+          "NASDAQ, MINI",
+          "2005"
+        ],
+        [
+          "ER",
+          "RUSSELL 2000, MINI",
+          "2005"
+        ],
+        [
+          "ES",
+          "S&P 500, MINI",
+          "2000"
+        ],
+        [
+          "LX",
+          "FTSE 100 INDEX",
+          "1995"
+        ],
+        [
+          "MD",
+          "S&P 400 (Mini electronic)",
+          "1995"
+        ],
+        [
+          "SC",
+          "S&P 500, composite",
+          "2000"
+        ],
+        [
+          "SP",
+          "S&P 500, day session",
+          "1995"
+        ],
+        [
+          "XU",
+          "DOW JONES EUROSTOXX50",
+          "2005"
+        ],
+        [
+          "XX",
+          "DOW JONES STOXX 50",
+          "2005"
+        ],
+        [
+          "YM",
+          "Mini Dow Jones ($5.00)",
+          "2005"
+        ],
+        [
+          "Fixed Income (FI)",
+          "Fixed Income (FI)",
+          ""
+        ],
+        [
+          "DT",
+          "EURO BOND (BUND)",
+          "1995"
+        ],
+        [
+          "FB",
+          "T-NOTE, 5yr composite",
+          "1995"
+        ],
+        [
+          "TY",
+          "T-NOTE, 10yr composite",
+          "1995"
+        ],
+        [
+          "UB",
+          "EURO BOBL",
+          "2005"
+        ],
+        [
+          "US",
+          "T-BONDS, composite",
+          "1995"
+        ],
+        [
+          "Foreign Exchange (FX)",
+          "Foreign Exchange (FX)",
+          ""
+        ],
+        [
+          "AN",
+          "AUSTRALIAN $$, composite",
+          "1995"
+        ],
+        [
+          "BN",
+          "BRITISH POUND, composite",
+          "1995"
+        ],
+        [
+          "CN",
+          "CANADIAN $$, composite",
+          "1995"
+        ],
+        [
+          "DX",
+          "US DOLLAR INDEX",
+          "1995"
+        ],
+        [
+          "FN",
+          "EURO, composite",
+          "1995"
+        ],
+        [
+          "JN",
+          "JAPANESE YEN, composite",
+          "1995"
+        ],
+        [
+          "MP",
+          "MEXICAN PESO",
+          "2000"
+        ],
+        [
+          "NK",
+          "NIKKEI INDEX",
+          "1995"
+        ],
+        [
+          "SN",
+          "SWISS FRANC, composite",
+          "1995"
+        ]
+      ],
+      "section": "-A Dataset Details"
+    },
+    {
+      "caption": "Fixed Parameters",
+      "label": "Table 15",
+      "rows": [
+        [
+          "Parameters",
+          "LSTM",
+          "Transformer",
+          "Decoder-Only",
+          "Convolutional",
+          "Informer",
+          "Decoder-Only"
+        ],
+        [
+          "Parameters",
+          "LSTM",
+          "Transformer",
+          "Transformer",
+          "Transformer",
+          "Informer",
+          "TFT"
+        ],
+        [
+          "Sequence length, τ",
+          "63",
+          "63",
+          "63",
+          "63",
+          "63",
+          "252"
+        ],
+        [
+          "Δ train start time",
+          "63",
+          "1",
+          "63",
+          "63",
+          "1",
+          "252"
+        ],
+        [
+          "No. epochs",
+          "300",
+          "50",
+          "300",
+          "300",
+          "50",
+          "300"
+        ],
+        [
+          "Stopping patience",
+          "25",
+          "8",
+          "25",
+          "25",
+          "8",
+          "25"
+        ],
+        [
+          "Search Iterations",
+          "50",
+          "20",
+          "50",
+          "50",
+          "20",
+          "50"
+        ],
+        [
+          "Train/valid ratio",
+          "90%/10%",
+          "90%/10%",
+          "90%/10%",
+          "90%/10%",
+          "90%/10%",
+          "90%/10%"
+        ]
+      ],
+      "section": "-C Experiment Settings"
+    },
+    {
+      "caption": "Hyperparameter Search Grid",
+      "label": "Table 16",
+      "rows": [
+        [
+          "Parameters",
+          "LSTM",
+          "Transformer",
+          "Decoder-Only",
+          "Convolutional",
+          "Informer",
+          "Decoder-Only"
+        ],
+        [
+          "Parameters",
+          "LSTM",
+          "Transformer",
+          "Transformer",
+          "Transformer",
+          "Informer",
+          "TFT"
+        ],
+        [
+          "Mini-batch size",
+          "64, 128, 256",
+          "512, 1024",
+          "64, 128",
+          "64, 128",
+          "512, 1024",
+          "32, 64, 128"
+        ],
+        [
+          "Learning rate",
+          "10-4, 10-3, 10-2, 10-1",
+          "10-4, 10-3",
+          "10-4, 10-3",
+          "10-4, 10-3",
+          "10-4, 10-3",
+          "10-4, 10-3, 10-2, 10-1"
+        ],
+        [
+          "Dropout",
+          "0.1, 0.2, 0.3,",
+          "0.1, 0.2, 0.3,",
+          "0.1, 0.2, 0.3,",
+          "0.1, 0.2, 0.3,",
+          "0.1, 0.2, 0.3,",
+          "0.1, 0.2, 0.3,"
+        ],
+        [
+          "Dropout",
+          "0.4, 0.5",
+          "0.4, 0.5",
+          "0.4, 0.5",
+          "0.4, 0.5",
+          "0.4, 0.5",
+          "0.4, 0.5"
+        ],
+        [
+          "Max grad. norm",
+          "10-2, 100, 102",
+          "10-3, 10-2 , 10-1",
+          "10-3, 10-2 , 10-1",
+          "10-3, 10-2 , 10-1",
+          "10-3, 10-2 , 10-1",
+          "10-2, 100, 102"
+        ],
+        [
+          "LSTM hidden",
+          "5, 10, 20,",
+          "-",
+          "-",
+          "-",
+          "-",
+          "5, 10, 20,"
+        ],
+        [
+          "layer size, d_h",
+          "40, 80, 160",
+          "-",
+          "-",
+          "-",
+          "-",
+          "40, 80, 160"
+        ],
+        [
+          "No. heads, H",
+          "-",
+          "2,4",
+          "2,4",
+          "2,4,8",
+          "2,4,8",
+          "4"
+        ],
+        [
+          "No. layers, M",
+          "-",
+          "1, 2, 3",
+          "1, 2, 3",
+          "2, 3, 4",
+          "1, 2, 3",
+          "-"
+        ],
+        [
+          "Dimension, d_q",
+          "-",
+          "8, 16, 32, 64",
+          "8, 16, 32, 64",
+          "8, 16, 32, 64",
+          "8, 16, 32, 64",
+          "d_h"
+        ],
+        [
+          "d_q/d_att",
+          "-",
+          "1, 2, 4, 8",
+          "1, 2, 4, 8",
+          "1, 2, 4, 8",
+          "1, 2, 4, 8",
+          "-"
+        ],
+        [
+          "Convolution, k_c",
+          "-",
+          "-",
+          "-",
+          "1, 3, 6, 9",
+          "-",
+          "-"
+        ]
+      ],
+      "section": "-C Experiment Settings"
+    }
+  ],
+  "references": [
+    {
+      "index": 1,
+      "text": "T. J. Moskowitz, Y. H. Ooi, and L. H. Pedersen, “Time series momentum,” Journal of Financial Economics, vol. 104, no. 2, pp. 228 – 250, 2012, Special Issue on Investor Sentiment.",
+      "title": "Time series momentum",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 2,
+      "text": "W. F. Sharpe, “Capital asset prices: A theory of market equilibrium under conditions of risk,” The Journal of Finance, vol. 19, no. 3, pp. 425–442, 1964.",
+      "title": "Capital asset prices: A theory of market equilibrium under conditions of risk",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 3,
+      "text": "G. N. Bornholt, “The failure of the capital asset pricing model (CAPM): An update and discussion,” Available at SSRN 2224400, 2012.",
+      "title": "The failure of the capital asset pricing model (CAPM): An update and discussion",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 4,
+      "text": "B. Hurst, Y. H. Ooi, and L. H. Pedersen, “A century of evidence on trend-following investing,” The Journal of Portfolio Management, vol. 44, no. 1, pp. 15–29, 2017.",
+      "title": "A century of evidence on trend-following investing",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 5,
+      "text": "Y. Lempérière, C. Deremble, P. Seager, M. Potters, and J.-P. Bouchaud, “Two centuries of trend following,” Journal of Investment Strategies, vol. 3, no. 3, pp. 41–61, 2014.",
+      "title": "Two centuries of trend following",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 6,
+      "text": "J. Baz, N. Granger, C. R. Harvey, N. Le Roux, and S. Rattray, “Dissecting investment strategies in the cross section and time series,” SSRN, 2015. [Online]. Available: https://ssrn.com/abstract=2695101",
+      "title": "Dissecting investment strategies in the cross section and time series",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 7,
+      "text": "N. Jegadeesh and S. Titman, “Returns to buying winners and selling losers: Implications for stock market efficiency,” The Journal of Finance, vol. 48, no. 1, pp. 65–91, 1993.",
+      "title": "Returns to buying winners and selling losers: Implications for stock market efficiency",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 8,
+      "text": "B. Lim, S. Zohren, and S. Roberts, “Enhancing time-series momentum strategies using deep neural networks,” The Journal of Financial Data Science, vol. 1, no. 4, pp. 19–38, 2019.",
+      "title": "Enhancing time-series momentum strategies using deep neural networks",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 9,
+      "text": "K. Wood, S. Roberts, and S. Zohren, “Slow momentum with fast reversion: A trading strategy using deep learning and changepoint detection,” The Journal of Financial Data Science, vol. 4, no. 1, pp. 111–129, 2022. [Online]. Available: https://jfds.pm-research.com/content/4/1/111",
+      "title": "Slow momentum with fast reversion: A trading strategy using deep learning and changepoint detection",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 10,
+      "text": "B. Lim and S. Zohren, “Time-series forecasting with deep learning: a survey,” Philosophical Transactions of the Royal Society A, vol. 379, no. 2194, p. 20200209, 2021.",
+      "title": "Time-series forecasting with deep learning: a survey",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 11,
+      "text": "J. M. Poterba and L. H. Summers, “Mean reversion in stock prices: Evidence and implications,” Journal of Financial Economics, vol. 22, no. 1, pp. 27–59, 1988.",
+      "title": "Mean reversion in stock prices: Evidence and implications",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 12,
+      "text": "R. Garnett, M. A. Osborne, S. Reece, A. Rogers, and S. J. Roberts, “Sequential Bayesian prediction in the presence of changepoints and faults,” The Computer Journal, vol. 53, no. 9, pp. 1430–1446, 2010.",
+      "title": "Sequential Bayesian prediction in the presence of changepoints and faults",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 13,
+      "text": "D. Bahdanau, K. Cho, and Y. Bengio, “Neural machine translation by jointly learning to align and translate,” arXiv preprint arXiv:1409.0473, 2014.",
+      "title": "Neural machine translation by jointly learning to align and translate",
+      "arxiv_id": "1409.0473",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 14,
+      "text": "I. Sutskever, O. Vinyals, and Q. V. Le, “Sequence to sequence learning with neural networks,” in Advances in Neural Information Processing Systems 27 (NeurIPS), 2014, pp. 3104–3112.",
+      "title": "Sequence to sequence learning with neural networks",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 15,
+      "text": "A. Vaswani, N. Shazeer, N. Parmar, J. Uszkoreit, L. Jones, A. N. Gomez, L. Kaiser, and I. Polosukhin, “Attention is all you need,” arXiv preprint arXiv:1706.03762, 2017.",
+      "title": "Attention is all you need",
+      "arxiv_id": "1706.03762",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 16,
+      "text": "T. Lin, Y. Wang, X. Liu, and X. Qiu, “A survey of Transformers,” arXiv preprint arXiv:2106.04554, 2021.",
+      "title": "A survey of Transformers",
+      "arxiv_id": "2106.04554",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 17,
+      "text": "S. Li, X. Jin, Y. Xuan, X. Zhou, W. Chen, Y.-X. Wang, and X. Yan, “Enhancing the locality and breaking the memory bottleneck of Transformer on time series forecasting,” Advances in Neural Information Processing Systems (NeurIPS), vol. 32, pp. 5243–5253, 2019.",
+      "title": "Enhancing the locality and breaking the memory bottleneck of Transformer on time series forecasting",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 18,
+      "text": "B. Lim, S. Ö. Arık, N. Loeff, and T. Pfister, “Temporal fusion transformers for interpretable multi-horizon time series forecasting,” International Journal of Forecasting, 2021.",
+      "title": "Temporal fusion transformers for interpretable multi-horizon time series forecasting",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 19,
+      "text": "H. Zhou, S. Zhang, J. Peng, S. Zhang, J. Li, H. Xiong, and W. Zhang, “Informer: Beyond efficient Transformer for long sequence time-series forecasting,” in The Thirty-Fifth AAAI Conference on Artificial Intelligence, AAAI 2021, Virtual Conference, vol. 35, no. 12. AAAI Press, 2021, pp. 11 106–11 115.",
+      "title": "Informer: Beyond efficient Transformer for long sequence time-series forecasting",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 20,
+      "text": "Y.-H. H. Tsai, S. Bai, M. Yamada, L.-P. Morency, and R. Salakhutdinov, “Transformer dissection: An unified understanding for transformer’s attention via the lens of kernel,” in Proceedings of the 2019 Conference on Empirical Methods in Natural Language Processing and the 9th International Joint Conference on Natural Language Processing (EMNLP-IJCNLP). Hong Kong, China: Association for Computational Linguistics, Nov. 2019, pp. 4344–4353. [Online]. Available: https://aclanthology.org/D19-1443",
+      "title": "Transformer dissection: An unified understanding for transformer’s attention via the lens of kernel",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 21,
+      "text": "L. Wasserman, All of nonparametric statistics. Springer Science & Business Media, 2006.",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 22,
+      "text": "I. Goodfellow, Y. Bengio, and A. Courville, Deep Learning. MIT Press, 2016, http://www.deeplearningbook.org.",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 23,
+      "text": "A. Y. Kim, Y. Tse, and J. K. Wald, “Time series momentum and volatility scaling,” Journal of Financial Markets, vol. 30, pp. 103 – 124, 2016.",
+      "title": "Time series momentum and volatility scaling",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 24,
+      "text": "C. R. Harvey, E. Hoyle, R. Korgaonkar, S. Rattray, M. Sargaison, and O. van Hemert, “The impact of volatility targeting,” SSRN, 2018. [Online]. Available: https://ssrn.com/abstract=3175538",
+      "title": "The impact of volatility targeting",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 25,
+      "text": "K. Daniel and T. J. Moskowitz, “Momentum crashes,” Journal of Financial Economics, vol. 122, no. 2, pp. 221 – 247, 2016.",
+      "title": "Momentum crashes",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 26,
+      "text": "Z. Zhang, S. Zohren, and S. Roberts, “Deep reinforcement learning for trading,” The Journal of Financial Data Science, vol. 2, no. 2, pp. 25–40, 2020.",
+      "title": "Deep reinforcement learning for trading",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 27,
+      "text": "D. H. Bailey and M. L. De Prado, “The deflated sharpe ratio: correcting for selection bias, backtest overfitting, and non-normality,” The Journal of Portfolio Management, vol. 40, no. 5, pp. 94–107, 2014.",
+      "title": "The deflated sharpe ratio: correcting for selection bias, backtest overfitting, and non-normality",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 28,
+      "text": "J. Sirignano and R. Cont, “Universal features of price formation in financial markets: perspectives from deep learning,” Quantitative Finance, vol. 19, no. 9, pp. 1449–1459, 2019.",
+      "title": "Universal features of price formation in financial markets: perspectives from deep learning",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 29,
+      "text": "“Pinnacle Data Corp. CLC Database,” https://pinnacledata2.com/clc.html.",
+      "title": "Pinnacle Data Corp. CLC Database",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 30,
+      "text": "S. Hochreiter and J. Schmidhuber, “Long short-term memory,” Neural Computation, vol. 9, no. 8, pp. 1735–1780, 1997.",
+      "title": "Long short-term memory",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 31,
+      "text": "Y. Bengio, P. Simard, and P. Frasconi, “Learning long-term dependencies with gradient descent is difficult,” IEEE Transactions on Neural Networks, vol. 5, no. 2, pp. 157–166, 1994.",
+      "title": "Learning long-term dependencies with gradient descent is difficult",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 32,
+      "text": "C. Guo and F. Berkhahn, “Entity embeddings of categorical variables,” arXiv preprint arXiv:1604.06737, 2016.",
+      "title": "Entity embeddings of categorical variables",
+      "arxiv_id": "1604.06737",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 33,
+      "text": "N. Srivastava, G. Hinton, A. Krizhevsky, I. Sutskever, and R. Salakhutdinov, “Dropout: A simple way to prevent neural networks from overfitting,” Journal of Machine Learning Research, vol. 15, pp. 1929–1958, 2014.",
+      "title": "Dropout: A simple way to prevent neural networks from overfitting",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 34,
+      "text": "Y. N. Dauphin, A. Fan, M. Auli, and D. Grangier, “Language modeling with gated convolutional networks,” in International Conference on Machine Learning. PMLR, 2017, pp. 933–941.",
+      "title": "Language modeling with gated convolutional networks",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 35,
+      "text": "D.-A. Clevert, T. Unterthiner, and S. Hochreiter, “Fast and accurate deep network learning by exponential linear units (elus),” arXiv preprint arXiv:1511.07289, 2015.",
+      "title": "Fast and accurate deep network learning by exponential linear units (elus)",
+      "arxiv_id": "1511.07289",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 36,
+      "text": "M. T. Ribeiro, S. Singh, and C. Guestrin, “”Why should I trust you?” Explaining the predictions of any classifier,” in Proceedings of the 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining, 2016, pp. 1135–1144.",
+      "title": "",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 37,
+      "text": "S. M. Lundberg and S.-I. Lee, “A unified approach to interpreting model predictions,” in Advances in Neural Information Processing Systems 27 (NeurIPS), 2017, pp. 4768–4777.",
+      "title": "A unified approach to interpreting model predictions",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 38,
+      "text": "S. Kullback and R. A. Leibler, “On information and sufficiency,” The Annals of Mathematical Statistics, vol. 22, no. 1, pp. 79–86, 1951.",
+      "title": "On information and sufficiency",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 39,
+      "text": "D. Kingma and J. Ba, “Adam: A method for stochastic optimization,” in International Conference on Learning Representations (ICLR), 2015.",
+      "title": "Adam: A method for stochastic optimization",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 40,
+      "text": "M. Abadi et al., “TensorFlow: Large-scale machine learning on heterogeneous systems,” 2015, software available from tensorflow.org. [Online]. Available: https://www.tensorflow.org/",
+      "title": "TensorFlow: Large-scale machine learning on heterogeneous systems",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 41,
+      "text": "A. Paszke, S. Gross, S. Chintala, G. Chanan, E. Yang, Z. DeVito, Z. Lin, A. Desmaison, L. Antiga, and A. Lerer, “Automatic differentiation in PyTorch,” in Autodiff Workshop – Advances in Neural Information Processing (NeurIPS), 2017.",
+      "title": "Automatic differentiation in PyTorch",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    }
+  ],
+  "repo_links": []
+}

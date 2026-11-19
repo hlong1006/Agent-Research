@@ -1,0 +1,3150 @@
+{
+  "extraction_version": 2,
+  "paper_id": "arxiv_2201.11903_v6",
+  "title": "Chain-of-Thought Prompting Elicits Reasoning in Large Language Models",
+  "local_pdf_path": null,
+  "sections": {
+    "abstract": "We explore how generating a chain of thought—a series of intermediate reasoning steps—significantly improves the ability of large language models to perform complex reasoning. In particular, we show how such reasoning abilities emerge naturally in sufficiently large language models via a simple method called chain-of-thought prompting, where a few chain of thought demonstrations are provided as exemplars in prompting.\nExperiments on three large language models show that chain-of-thought prompting improves performance on a range of arithmetic, commonsense, and symbolic reasoning tasks. The empirical gains can be striking. For instance, prompting a PaLM 540B with just eight chain-of-thought exemplars achieves state-of-the-art accuracy on the GSM8K benchmark of math word problems, surpassing even finetuned GPT-3 with a verifier.",
+    "methodology": "2 Chain-of-Thought Prompting\nConsider one’s own thought process when solving a complicated reasoning task such as a multi-step math word problem. It is typical to decompose the problem into intermediate steps and solve each before giving the final answer: “After Jane gives 2 flowers to her mom she has 10 ... then after she gives 3 to her dad she will have 7 ... so the answer is 7.” The goal of this paper is to endow language models with the ability to generate a similar chain of thought—a coherent series of intermediate reasoning steps that lead to the final answer for a problem. We will show that sufficiently large language models can generate chains of thought if demonstrations of chain-of-thought reasoning are provided in the exemplars for few-shot prompting.\nFigure 1 shows an example of a model producing a chain of thought to solve a math word problem that it would have otherwise gotten incorrect. The chain of thought in this case resembles a solution and can interpreted as one, but we still opt to call it a chain of thought to better capture the idea that it mimics a step-by-step thought process for arriving at the answer (and also, solutions/explanations typically come after the final answer (Narang et al. 2020; Wiegreffe et al. 2022; Lampinen et al. 2022, inter alia)).\nChain-of-thought prompting has several attractive properties as an approach for facilitating reasoning in language models.\n1. First, chain of thought, in principle, allows models to decompose multi-step problems into intermediate steps, which means that additional computation can be allocated to problems that require more reasoning steps.\n2. Second, a chain of thought provides an interpretable window into the behavior of the model, suggesting how it might have arrived at a particular answer and providing opportunities to debug where the reasoning path went wrong (although fully characterizing a model’s computations that support an answer remains an open question).\n3. Third, chain-of-thought reasoning can be used for tasks such as math word problems, commonsense reasoning, and symbolic manipulation, and is potentially applicable (at least in principle) to any task that humans can solve via language.\n4. Finally, chain-of-thought reasoning can be readily elicited in sufficiently large off-the-shelf language models simply by including examples of chain of thought sequences into the exemplars of few-shot prompting.\nIn empirical experiments, we will observe the utility of chain-of-thought prompting for arithmetic reasoning (Section 3), commonsense reasoning (Section 4), and symbolic reasoning (Section 5).\n3 Arithmetic Reasoning\nWe begin by considering math word problems of the form in Figure 1, which measure the arithmetic reasoning ability of language models. Though simple for humans, arithmetic reasoning is a task where language models often struggle (Hendrycks et al. 2021; Patel et al. 2021, inter alia). Strikingly, chain-of-thought prompting when used with the 540B parameter language model performs comparably with task-specific finetuned models on several tasks, even achieving new state of the art on the challenging GSM8K benchmark (Cobbe et al. 2021).\nFigure 3: Examples of ⟨input, chain of thought, output⟩ triples for arithmetic, commonsense, and symbolic reasoning benchmarks. Chains of thought are highlighted. Full prompts in Appendix G.\n3.2 Results\nThe strongest results of chain-of-thought prompting are summarized in Figure 4, with all experimental outputs for each model collection, model size, and benchmark shown in Table 2 in the Appendix. There are three key takeaways. First, Figure 4 shows that chain-of-thought prompting is an emergent ability of model scale (Wei et al. 2022b). That is, chain-of-thought prompting does not positively impact performance for small models, and only yields performance gains when used with models of ~100B parameters. We qualitatively found that models of smaller scale produced fluent but illogical chains of thought, leading to lower performance than standard prompting.\nFigure 4: Chain-of-thought prompting enables large language models to solve challenging math problems. Notably, chain-of-thought reasoning is an emergent ability of increasing model scale. Prior best numbers are from Cobbe et al. 2021 for GSM8K, Jie et al. 2022 for SVAMP, and Lan et al. 2021 for MAWPS.\nSecond, chain-of-thought prompting has larger performance gains for more-complicated problems. For instance, for GSM8K (the dataset with the lowest baseline performance), performance more than doubled for the largest GPT and PaLM models. On the other hand, for SingleOp, the easiest subset of MAWPS which only requires a single step to solve, performance improvements were either negative or very small (see Appendix Table 3).\nThird, chain-of-thought prompting via GPT-3 175B and PaLM 540B compares favorably to prior state of the art, which typically finetunes a task-specific model on a labeled training dataset. Figure 4 shows how PaLM 540B uses chain-of-thought prompting to achieve new state of the art on GSM8K, SVAMP, and MAWPS (though note that standard prompting already passed the prior best for SVAMP). On the other two datasets, AQuA and ASDiv, PaLM with chain-of-thought prompting reaches within 2% of the state of the art (Appendix Table 2).\nTo better understand why chain-of-thought prompting works, we manually examined model-generated chains of thought by LaMDA 137B for GSM8K. Of 50 random examples where the model returned the correct final answer, all of the generated chains of thought were also logically and mathematically correct except two that coincidentally arrived at the correct answer (see Section D.1, and Table 8 for examples of correct model-generated chains of thought). We also randomly examined 50 random samples for which the model gave the wrong answer. The summary of this analysis is that 46% of the chains of thought were almost correct, barring minor mistakes (calculator error, symbol mapping error, or one reasoning step missing), and that the other 54% of the chains of thought had major errors in semantic understanding or coherence (see Section D.2). To provide a small insight into why scaling improves chain-of-thought reasoning ability, we performed a similar analysis of errors made by PaLM 62B and whether those errors were fixed by scaling to PaLM 540B. The summary is that scaling PaLM to 540B fixes a large portion of one-step missing and semantic understanding errors in the 62B model (see Section A.1).\n3.3 Ablation Study\nThe observed benefits of using chain-of-thought prompting raises the natural question of whether the same performance improvements can be conferred via other types of prompting. Figure 5 shows an ablation study with three variations of chain of thought described below.\nEquation only. One reason for why chain-of-thought prompting might help is that it produces the mathematical equation to be evaluated, and so we test a variation where the model is prompted to output only a mathematical equation before giving the answer. Figure 5 shows that equation only prompting does not help much for GSM8K, which implies that the semantics of the questions in GSM8K are too challenging to directly translate into an equation without the natural language reasoning steps in chain of thought. For datasets of one-step or two-step problems, however, we find that equation only prompting does improve performance, since the equation can be easily derived from the question (see Appendix Table 6).\nFigure 5: Ablation study for different variations of prompting using LaMDA 137B and PaLM 540B. Results for other datasets are given in Appendix Table 6 and Table 7.\nVariable compute only. Another intuition is that chain of thought allows the model to spend more computation (i.e., intermediate tokens) on harder problems. To isolate the effect of variable computation from chain-of-thought reasoning, we test a configuration where the model is prompted to output a only sequence of do",
+    "setup": "Hardware and compute mentions found elsewhere in the paper:\nDid you include the total amount of compute and the type of resources used (e.g., type of GPUs, internal cluster, or cloud provider)?\n3.1 Experimental Setup\nWe explore chain-of-thought prompting for various language models on multiple benchmarks.\nBenchmarks. We consider the following five math word problem benchmarks: (1) the GSM8K benchmark of math word problems (Cobbe et al. 2021), (2) the SVAMP dataset of math word problems with varying structures (Patel et al. 2021), (3) the ASDiv dataset of diverse math word problems (Miao et al. 2020), (4) the AQuA dataset of algebraic word problems, and (5) the MAWPS benchmark (Koncel-Kedziorski et al. 2016). Example problems are given in Appendix Table 12.\nStandard prompting. For the baseline, we consider standard few-shot prompting, popularized by Brown et al. 2020, in which a language model is given in-context exemplars of input–output pairs before outputting a prediction for a test-time example. Exemplars are formatted as questions and answers. The model gives the answer directly, as shown in Figure 1 (left).\nChain-of-thought prompting. Our proposed approach is to augment each exemplar in few-shot prompting with a chain of thought for an associated answer, as illustrated in Figure 1 (right). As most of the datasets only have an evaluation split, we manually composed a set of eight few-shot exemplars with chains of thought for prompting—Figure 1 (right) shows one chain of thought exemplar, and the full set of exemplars is given in Appendix Table 20. (These particular exemplars did not undergo prompt engineering; robustness is studied in Section 3.4 and Section A.2.) To investigate whether chain-of-thought prompting in this form can successfully elicit successful reasoning across a range of math word problems, we used this single set of eight chain of thought exemplars for all benchmarks except AQuA, which is multiple choice instead of free response. For AQuA, we used four exemplars and solutions from the training set, as given in Appendix Table 21.\nLanguage models. We evaluate five large language models. The first is GPT-3 (Brown et al. 2020), for which we use text-ada-001, text-babbage-001, text-curie-001, and text-davinci-002, which presumably correspond to InstructGPT models of 350M, 1.3B, 6.7B, and 175B parameters (Ouyang et al. 2022).The second is LaMDA (Thoppilan et al. 2022), which has models of 422M, 2B, 8B, 68B, and 137B parameters. The third is PaLM, which has models of 8B, 62B, and 540B parameters. The fourth is UL2 20B (Tay et al. 2022), and the fifth is Codex (Chen et al. 2021, code-davinci-002 in the OpenAI API). We sample from the models via greedy decoding (though follow-up work shows chain-of-thought prompting can be improved by taking the majority final answer over many sampled generations (Wang et al. 2022a)). For LaMDA, we report averaged results over five random seeds, where each seed had a different randomly shuffled order of exemplars. As LaMDA experiments did not show large variance among different seeds, to save compute we report results for a single exemplar order for all other models.\nAppendix E Additional Details\nE.2 Computational Resources\nFor all three language models we evaluated, we did prompting-based inference only. No finetuning was done for this paper. For inference on LaMDA 137B we use TPU v3 (8x8 configuration, 64 chips / 128 cores), and for inference on PaLM 540B we use TPU v4 (4x4x12 configuration, 192 chips / 384 cores). GPT-3 experiments were done using the public API. 5 https://beta.openai.com/docs/api-reference/making-requests\nE.3 Dataset Details and Licenses\nWe list the details and licenses for all arithmetic and commonsense datasets used in this paper. The symbolic reasoning datasets were created synthetically, as described in Section 4.\nArithmetic reasoning\n• Math Word Problem Repository (Koncel-Kedziorski et al. 2016): AddSub (Hosseini et al. 2014): https://www.cs.washington.edu/nlp/arithmetic; MultiArith (Roy and Roth 2015), license: CC BY 4.0.\n• ASDiv (Miao et al. 2020): https://github.com/chaochun/nlu-asdiv-dataset.\n• AQuA (Ling et al. 2017): https://github.com/deepmind/AQuA, license: https://github.com/deepmind/AQuA/blob/master/LICENSE.\n• GSM8K (Cobbe et al. 2021): https://github.com/openai/grade-school-math, MIT license: https://github.com/openai/grade-school-math/blob/master/LICENSE.\n• SVAMP (Patel et al. 2021): https://github.com/arkilpatel/SVAMP, MIT license: https://github.com/arkilpatel/SVAMP/blob/main/LICENSE.\nCommonsense reasoning\n• CSQA (Talmor et al. 2019): https://www.tau-nlp.org/commonsenseqa, https://github.com/jonathanherzig/commonsenseqa.\n• StrategyQA (Geva et al. 2021): we use the open-domain setting (question-only set) from BIG-bench collaboration 2021: https://github.com/google/BIG-bench/tree/main/bigbench/benchmark_tasks/strategyqa. The original dataset is from https://github.com/eladsegal/strategyqa, MIT license: https://github.com/eladsegal/strategyqa/blob/main/LICENSE.\n• Date understanding and sports understanding from BIG-Bench (BIG-bench collaboration 2021): Apache License v.2: https://github.com/google/BIG-bench/blob/main/LICENSE.\n• SayCan (Ahn et al. 2022): SayCan dataset can be accessed at https://say-can.github.io/ under CC BY 4.0 license.",
+    "experiments": "Appendix B All Experimental Results\nThis section contains tables for experimental results for varying models and model sizes, on all benchmarks, for standard prompting vs. chain-of-thought prompting.\nFor the arithmetic reasoning benchmarks, some chains of thought (along with the equations produced) were correct, except the model performed an arithmetic operation incorrectly. A similar observation was made in Cobbe et al. 2021. Hence, we can further add a Python program as an external calculator (using the Python eval function) to all the equations in the generated chain of thought. When there are multiple equations in a chain of thought, we propagate the external calculator results from one equation to the following equations via string matching. As shown in Table 1, we see that adding a calculator significantly boosts performance of chain-of-thought prompting on most tasks.\n[Table 1 Chain of thought prompting outperforms standard prompting for various large language models on five arithmetic reasoning benchmarks. All metrics are accuracy (%). Ext. calc.: post-hoc external calculator for arithmetic computations only. Prior best numbers are from the following. a: Cobbe et al. 2021. b & e: Pi et al. 2022, c: Lan et al. 2021, d: Piękos et al. 2021.]\n| Prompting | GSM8K | SVAMP | ASDiv | AQuA | MAWPS\nPrior best | N/A (finetuning) | 55a | 57.4b | 75.3c | 37.9d | 88.4e\nUL2 20B | Standard | 4.1 | 10.1 | 16.0 | 20.5 | 16.6\n| Chain of thought | 4.4 (+0.3) | 12.5 (+2.4) | 16.9 (+0.9) | 23.6 (+3.1) | 19.1 (+2.5)\n| + ext. calc | 6.9 | 28.3 | 34.3 | 23.6 | 42.7\nLaMDA 137B | Standard | 6.5 | 29.5 | 40.1 | 25.5 | 43.2\n| Chain of thought | 14.3 (+7.8) | 37.5 (+8.0) | 46.6 (+6.5) | 20.6 (-4.9) | 57.9 (+14.7)\n| + ext. calc | 17.8 | 42.1 | 53.4 | 20.6 | 69.3\nGPT-3 175B | Standard | 15.6 | 65.7 | 70.3 | 24.8 | 72.7\n(text-davinci-002) | Chain of thought | 46.9 (+31.3) | 68.9 (+3.2) | 71.3 (+1.0) | 35.8 (+11.0) | 87.1 (+14.4)\n| + ext. calc | 49.6 | 70.3 | 71.1 | 35.8 | 87.5\nCodex | Standard | 19.7 | 69.9 | 74.0 | 29.5 | 78.7\n(code-davinci-002) | Chain of thought | 63.1 (+43.4) | 76.4 (+6.5) | 80.4 (+6.4) | 45.3 (+15.8) | 92.6 (+13.9)\n| + ext. calc | 65.4 | 77.0 | 80.0 | 45.3 | 93.3\nPaLM 540B | Standard | 17.9 | 69.4 | 72.1 | 25.2 | 79.2\n| Chain of thought | 56.9 (+39.0) | 79.0 (+9.6) | 73.9 (+1.8) | 35.8 (+10.6) | 93.3 (+14.2)\n| + ext. calc | 58.6 | 79.8 | 72\n[Table 2 Standard prompting versus chain of thought prompting on five arithmetic reasoning benchmarks. Note that chain of thought prompting is an emergent ability of model scale—it does not positively impact performance until used with a model of sufficient scale.]\n| | GSM8K | GSM8K | SVAMP | SVAMP | ASDiv | ASDiv | AQuA | AQuA | MAWPS | MAWPS\nModel | | standard | CoT | standard | CoT | standard | CoT | standard | CoT | standard | CoT\nUL2 | 20B | 4.1 | 4.4 | 10.1 | 12.5 | 16.0 | 16.9 | 20.5 | 23.6 | 16.6 | 19.1\nLaMDA | 420M | 2.6 | 0.4 | 2.5 | 1.6 | 3.2 | 0.8 | 23.5 | 8.3 | 3.2 | 0.9\n| 2B | 3.6 | 1.9 | 3.3 | 2.4 | 4.1 | 3.8 | 22.9 | 17.7 | 3.9 | 3.1\n| 8B | 3.2 | 1.6 | 4.3 | 3.4 | 5.9 | 5.0 | 22.8 | 18.6 | 5.3 | 4.8\n| 68B | 5.7 | 8.2 | 13.6 | 18.8 | 21.8 | 23.1 | 22.3 | 20.2 | 21.6 | 30.6\n| 137B | 6.5 | 14.3 | 29.5 | 37.5 | 40.1 | 46.6 | 25.5 | 20.6 | 43.2 | 57.9\nGPT | 350M | 2.2 | 0.5 | 1.4 | 0.8 | 2.1 | 0.8 | 18.1 | 8.7 | 2.4 | 1.1\n| 1.3B | 2.4 | 0.5 | 1.5 | 1.7 | 2.6 | 1.4 | 12.6 | 4.3 | 3.1 | 1.7\n| 6.7B | 4.0 | 2.4 | 6.1 | 3.1 | 8.6 | 3.6 | 15.4 | 13.4 | 8.8 | 3.5\n| 175B | 15.6 | 46.9 | 65.7 | 68.9 | 70.3 | 71.3 | 24.8 | 35.8 | 72.7 | 87.1\nCodex | - | 19.7 | 63.1 | 69.9 | 76.4 | 74.0 | 80.4 | 29.5 | 45.3 | 78.7 | 92.6\nPaLM | 8B | 4.9 | 4.1 | 15.1 | 16.8 | 23.7 | 25.2 | 19.3 | 21.7 | 26.2 | 30.5\n| 62B | 9.6 | 29.9 | 48.2 | 46.7 | 58.7 | 61.9 | 25.6 | 22.4 | 61.8 | 80.3\n| 540B | 17.9 | 56.9 | 69.4 | 79.0 | 72.1 | 73.9 | 25.2 | 35.8 | 79.2 | 93.3\n[Table 3 Standard prompting versus chain of thought prompting on the four subsets of the MAWPS benchmark. The point of stratifying the MAWPS benchmark is to show that performance gains are minimal on easy one-step or two-step problems where large language models already achieve high performance (e.g., SingleOp, SingleEq, and AddSub).]\n| | SingleOp | SingleOp | SingleEq | SingleEq | AddSub | AddSub | MultiArith | MultiArith\nModel | | standard | CoT | standard | CoT | standard | CoT | standard | CoT\nUL2 | 20B | 24.9 | 27.2 | 18.0 | 20.2 | 18.5 | 18.2 | 5.0 | 10.7\nLaMDA | 420M | 2.8 | 1.0 | 2.4 | 0.4 | 1.9 | 0.7 | 5.8 | 1.5\n| 2B | 4.6 | 4.1 | 2.4 | 3.3 | 2.7 | 3.2 | 5.8 | 1.8\n| 8B | 8.0 | 7.0 | 4.5 | 4.4 | 3.4 | 5.2 | 5.2 | 2.4\n| 68B | 36.5 | 40.8 | 23.9 | 26.0 | 17.3 | 23.2 | 8.7 | 32.4\n| 137B | 73.2 | 76.2 | 48.8 | 58.7 | 43.0 | 51.9 | 7.6 | 44.9\nGPT | 350M | 3.2 | 1.8 | 2.0 | 0.2 | 2.0 | 1.5 | 2.3 | 0.8\n| 1.3B | 5.3 | 3.0 | 2.4 | 1.6 | 2.3 | 1.5 | 2.2 | 0.5\n| 6.7B | 13.5 | 3.9 | 8.7 | 4.9 | 8.6 | 2.5 | 4.5 | 2.8\n| 175B | 90.9 | 88.8 | 82.7 | 86.6 | 83.3 | 81.3 | 33.8 | 91.7\nCodex | - | 93.1 | 91.8 | 86.8 | 93.1 | 90.9 | 89.1 | 44.0 | 96.2\nPaLM | 8B | 41.8 | 46.6 | 29.5 | 28.2 | 29.4 | 31.4 | 4.2 | 15.8\n| 62B | 87.9 | 85.6 | 77.2 | 83.5 | 74.7 | 78.2 | 7.3 | 73.7\n| 540B | 94.1 | 94.1 | 86.5 | 92.3 | 93.9 | 91.9 | 42.2 | 94.7\n[Table 4 Standard prompting versus chain of thought prompting on five commonsense reasoning benchmarks. Chain of thought prompting is an emergent ability of model scale—it does not positively impact performance until used with a model of sufficient scale.]\n| | CSQA | CSQA | StrategyQA | StrategyQA | Date | Date | Sports | Sports | SayCan | SayCan\nModel | | standard | CoT | standard | CoT | standard | CoT | standard | CoT | standard | CoT\nUL2 | 20B | 34.2 | 51.4 | 59.0 | 53.3 | 13.5 | 14.0 | 57.9 | 65.3 | 20.0 | 41.7\nLaMDA | 420M | 20.1 | 19.2 | 46.4 | 24.9 | 1.9 | 1.6 | 50.0 | 49.7 | 7.5 | 7.5\n| 2B | 20.2 | 19.6 | 52.6 | 45.2 | 8.0 | 6.8 | 49.3 | 57.5 | 8.3 | 8.3\n| 8B | 19.0 | 20.3 | 54.1 | 46.8 | 9.5 | 5.4 | 50.0 | 52.1 | 28.3 | 33.3\n| 68B | 37.0 | 44.1 | 59.6 | 62.2 | 15.5 | 18.6 | 55.2 | 77.5 | 35.0 | 42.5\n| 137B | 53.6 | 57.9 | 62.4 | 65.4 | 21.5 | 26.8 | 59.5 | 85.8 | 43.3 | 46.6\nGPT | 350M | 14.7 | 15.2 | 20.6 | 0.9 | 4.3 | 0.9 | 33.8 | 41.6 | 12.5 | 0.8\n| 1.3B | 12.0 | 19.2 | 45.8 | 35.7 | 4.0 | 1.4 | 0.0 | 26.9 | 20.8 | 9.2\n| 6.7B | 19.0 | 24.0 | 53.6 | 50.0 | 8.9 | 4.9 | 0.0 | 4.4 | 17.5 | 35.0\n| 175B | 79.5 | 73.5 | 65.9 | 65.4 | 43.8 | 52.1 | 69.6 | 82.4 | 81.7 | 87.5\nCodex | - | 82.3 | 77.9 | 67.1 | 73.2 | 49.0 | 64.8 | 71.7 | 98.5 | 85.8 | 88.3\nPaLM | 8B | 19.8 | 24.9 | 55.6 | 53.5 | 12.9 | 13.1 | 55.1 | 75.2 | 34.2 | 40.0\n| 62B | 65.4 | 68.1 | 58.4 | 63.4 | 29.8 | 44.7 | 72.1 | 93.6 | 65.8 | 70.0\n| 540B | 78.1 | 79.9 | 68.6 | 77.8 | 49.0 | 65.3 | 80.\n[Table 5 Standard prompting versus chain of thought prompting enables length generalization to longer inference examples on two symbolic manipulation tasks.]\n| | Last Letter Concatenation | Last Letter Concatenation | Last Letter Concatenation | Last Letter Concatenation | Last Letter Concatenation | Last Letter Concatenation | Coin Flip (state tracking) | Coin Flip (state tracking) | Coin Flip (state tracking) | Coin Flip (state tracking) | Coin Flip (state tracking) | Coin Flip (state tracking)\n| | 2 | 2 | OOD: 3 | OOD: 3 | OOD: 4 | OOD: 4 | 2 | 2 | OOD: 3 | OOD: 3 | OOD: 4 | OOD: 4\nModel | | standard | CoT | standard | CoT | standard | CoT | standard | CoT | standard | CoT | standard | CoT\nUL2 | 20B | 0.6 | 18.8 | 0.0 | 0.2 | 0.0 | 0.0 | 70.4 | 67.1 | 51.6 | 52.2 | 48.7 | 50.4\nLaMDA | 420M | 0.3 | 1.6 | 0.0 | 0.0 | 0.0 | 0.0 | 52.9 | 49.6 | 50.0 | 50.5 | 49.5 | 49.1\n| 2B | 2.3 | 6.0 | 0.0 | 0.0 | 0.0 | 0.0 | 54.9 | 55.3 | 47.4 | 48.7 | 49.8 | 50.2\n| 8B | 1.5 | 11.5 | 0.0 | 0.0 | 0.0 | 0.0 | 52.9 | 55.5 | 48.2 | 49.6 | 51.2 | 50.6\n| 68B | 4.4 | 52.0 | 0.0 | 0.8 | 0.0 | 2.5 | 56.2 | 83.2 | 50.4 | 69.1 | 50.9 | 59.6\n| 137B | 5.8 | 77.5 | 0.0 | 34.4 | 0.0 | 13.5 | 49.0 | 99.6 | 50.7 | 91.0 | 49.1 | 74.5\nPaLM | 8B | 2.6 | 18.8 | 0.0 | 0.0 | 0.0 | 0.2 | 60.0 | 74.4 | 47.3 | 57.1 | 50.9 | 51.8\n| 62B | 6.8 | 85.0 | 0.0 | 59.6 | 0.0 | 13.4 | 91.4 | 96.8 | 43.9 | 91.0 | 38.3 | 72.4\n| 540B | 7.6 | 99.4 | 0.2 | 94.8 | 0.0 | 63.0 | 98.1 | 100.0 | 49.3 | 98.6 | 54.8 | 90.2\n[Table 6 Ablation and robustness results for arithmetic reasoning datasets. Chain of thought generally outperforms ablations by a large amount. “Equation only” performs in between standard prompting and chain of thought prompting, as it allows for intermediate reasoning steps via equations but does not leverage natural language. Chain of thought prompting has variance (as expected) when used with prompts written by different annotators or when using other exemplars, but still outperforms standard prompting by a large margin. Standard deviation shown is for different order of few-shot prompting exemplar]\n| GSM8K | SVAMP | ASDiv | MAWPS\nStandard prompting | 6.5 ±0.4 | 29.5 ±0.6 | 40.1 ±0.6 | 43.2 ±0.9\nChain of thought prompting | 14.3 ±0.4 | 36.7 ±0.4 | 46.6 ±0.7 | 57.9 ±1.5\nAblations | | | |\n· equation only | 5.4 ±0.2 | 35.1 ±0.4 | 45.9 ±0.6 | 50.1 ±1.0\n· variable compute only | 6.4 ±0.3 | 28.0 ±0.6 | 39.4 ±0.4 | 41.3 ±1.1\n· reasoning after answer | 6.1 ±0.4 | 30.7 ±0.9 | 38.6 ±0.6 | 43.6 ±1.0\nRobustness | | | |\n· different annotator (B) | 15.5 ±0.6 | 35.2 ±0.4 | 46.5 ±0.4 | 58.2 ±1.0\n· different annotator (C) | 17.6 ±1.0 | 37.5 ±2.0 | 48.7 ±0.7 | 60.1 ±2.0\n· intentionally concise style | 11.1 ±0.3 | 38.7 ±0.8 | 48.0 ±0.3 | 59.6 ±0.7\n· exemplars from GSM8K (α) | 12.6 ±0.6 | 32.8 ±1.1 | 44.1 ±0.9 | 53.9 ±1.1\n· exemplars from GSM8K (β) | 12.7 ±0.5 | 34.8 ±1.1 | 46.9 ±0.6 | 60.9 ±0.8\n· exemplars from GSM8K (γ) | 12.6 ±0.7 | 35.6 ±0.5 | 44.4 ±2.6 | 54.2 ±4.7\n[Table 7 Ablation and robustness results for four datasets in commonsense and symbolic reasoning. Chain of thought generally outperforms ablations by a large amount. Chain of thought prompting has variance (as expected) when used with prompts written by different annotators or when using other exemplars, but still outperforms standard prompting by a large margin. Standard deviation shown is for different order of few-shot prompting exemplars, with five different random seeds. Results here are shown for LaMDA 137B, as additional queries for GPT-3 and PaLM are both limited and expensive. The exception is]\n| Commonsense | Commonsense | Commonsense | Symbolic | Symbolic\n| Date | Sports | SayCan | Concat | Coin\nStandard prompting | 21.5 ±0.6 | 59.5 ±3.0 | 80.8 ±1.8 | 5.8 ±0.6 | 49.0 ±2.1\nChain of thought prompting | 26.8 ±2.1 | 85.8 ±1.8 | 91.7 ±1.4 | 77.5 ±3.8 | 99.6 ±0.3\nAblations | | | | |\n· variable compute only | 21.3 ±0.7 | 61.6 ±2.2 | 74.2 ±2.3 | 7.2 ±1.6 | 50.7 ±0.7\n· reasoning after answer | 20.9 ±1.0 | 63.0 ±2.0 | 83.3 ±0.6 | 0.0 ±0.0 | 50.2 ±0.5\nRobustness | | | | |\n· different annotator (B) | 27.4 ±1.7 | 75.4 ±2.7 | 88.3 ±1.4 | 76.0 ±1.9 | 77.5 ±7.9\n· different annotator (C) | 25.5 ±2.5 | 81.1 ±3.6 | 85.0 ±1.8 | 68.1 ±2.2 | 71.4 ±11.1",
+    "limitations": "6 Discussion\nWe have explored chain-of-thought prompting as a simple mechanism for eliciting multi-step reasoning behavior in large language models. We first saw that chain-of-thought prompting improves performance by a large margin on arithmetic reasoning, yielding improvements that are much stronger than ablations and robust to different annotators, exemplars, and language models (Section 3). Next, experiments on commonsense reasoning underscored how the linguistic nature of chain-of-thought reasoning makes it generally applicable (Section 4). Finally, we showed that for symbolic reasoning, chain-of-thought prompting facilitates OOD generalization to longer sequence lengths (Section 5). In all experiments, chain-of-thought reasoning is elicited simply by prompting an off-the-shelf language model. No language models were finetuned in the process of writing this paper.\nThe emergence of chain-of-thought reasoning as a result of model scale has been a prevailing theme (Wei et al. 2022b). For many reasoning tasks where standard prompting has a flat scaling curve, chain-of-thought prompting leads to dramatically increasing scaling curves. Chain-of-thought prompting appears to expand the set of tasks that large language models can perform successfully—in other words, our work underscores that standard prompting only provides a lower bound on the capabilities of large language models. This observation likely raises more questions than it answers—for instance, how much more can we expect reasoning ability to improve with a further increase in model scale? What other prompting methods might expand the range of tasks that language models can solve?\nAs for limitations, we first qualify that although chain of thought emulates the thought processes of human reasoners, this does not answer whether the neural network is actually “reasoning,” which we leave as an open question. Second, although the cost of manually augmenting exemplars with chains of thought is minimal in the few-shot setting, such annotation costs could be prohibitive for finetuning (though this could potentially be surmounted with synthetic data generation, or zero-shot generalization). Third, there is no guarantee of correct reasoning paths, which can lead to both correct and incorrect answers; improving factual generations of language models is an open direction for future work (Rashkin et al. 2021; Ye and Durrett 2022; Wiegreffe et al. 2022, inter alia). Finally, the emergence of chain-of-thought reasoning only at large model scales makes it costly to serve in real-world applications; further research could explore how to induce reasoning in smaller models."
+  },
+  "extracted_text": "=== ABSTRACT ===\nWe explore how generating a chain of thought—a series of intermediate reasoning steps—significantly improves the ability of large language models to perform complex reasoning. In particular, we show how such reasoning abilities emerge naturally in sufficiently large language models via a simple method called chain-of-thought prompting, where a few chain of thought demonstrations are provided as exemplars in prompting.\nExperiments on three large language models show that chain-of-thought prompting improves performance on a range of arithmetic, commonsense, and symbolic reasoning tasks. The empirical gains can be striking. For instance, prompting a PaLM 540B with just eight chain-of-thought exemplars achieves state-of-the-art accuracy on the GSM8K benchmark of math word problems, surpassing even finetuned GPT-3 with a verifier.\n\n=== METHODOLOGY ===\n2 Chain-of-Thought Prompting\nConsider one’s own thought process when solving a complicated reasoning task such as a multi-step math word problem. It is typical to decompose the problem into intermediate steps and solve each before giving the final answer: “After Jane gives 2 flowers to her mom she has 10 ... then after she gives 3 to her dad she will have 7 ... so the answer is 7.” The goal of this paper is to endow language models with the ability to generate a similar chain of thought—a coherent series of intermediate reasoning steps that lead to the final answer for a problem. We will show that sufficiently large language models can generate chains of thought if demonstrations of chain-of-thought reasoning are provided in the exemplars for few-shot prompting.\nFigure 1 shows an example of a model producing a chain of thought to solve a math word problem that it would have otherwise gotten incorrect. The chain of thought in this case resembles a solution and can interpreted as one, but we still opt to call it a chain of thought to better capture the idea that it mimics a step-by-step thought process for arriving at the answer (and also, solutions/explanations typically come after the final answer (Narang et al. 2020; Wiegreffe et al. 2022; Lampinen et al. 2022, inter alia)).\nChain-of-thought prompting has several attractive properties as an approach for facilitating reasoning in language models.\n1. First, chain of thought, in principle, allows models to decompose multi-step problems into intermediate steps, which means that additional computation can be allocated to problems that require more reasoning steps.\n2. Second, a chain of thought provides an interpretable window into the behavior of the model, suggesting how it might have arrived at a particular answer and providing opportunities to debug where the reasoning path went wrong (although fully characterizing a model’s computations that support an answer remains an open question).\n3. Third, chain-of-thought reasoning can be used for tasks such as math word problems, commonsense reasoning, and symbolic manipulation, and is potentially applicable (at least in principle) to any task that humans can solve via language.\n4. Finally, chain-of-thought reasoning can be readily elicited in sufficiently large off-the-shelf language models simply by including examples of chain of thought sequences into the exemplars of few-shot prompting.\nIn empirical experiments, we will observe the utility of chain-of-thought prompting for arithmetic reasoning (Section 3), commonsense reasoning (Section 4), and symbolic reasoning (Section 5).\n3 Arithmetic Reasoning\nWe begin by considering math word problems of the form in Figure 1, which measure the arithmetic reasoning ability of language models. Though simple for humans, arithmetic reasoning is a task where language models often struggle (Hendrycks et al. 2021; Patel et al. 2021, inter alia). Strikingly, chain-of-thought prompting when used with the 540B parameter language model performs comparably with task-specific finetuned models on several tasks, even achieving new state of the art on the challenging GSM8K benchmark (Cobbe et al. 2021).\nFigure 3: Examples of ⟨input, chain of thought, output⟩ triples for arithmetic, commonsense, and symbolic reasoning benchmarks. Chains of thought are highlighted. Full prompts in Appendix G.\n3.2 Results\nThe strongest results of chain-of-thought prompting are summarized in Figure 4, with all experimental outputs for each model collection, model size, and benchmark shown in Table 2 in the Appendix. There are three key takeaways. First, Figure 4 shows that chain-of-thought prompting is an emergent ability of model scale (Wei et al. 2022b). That is, chain-of-thought prompting does not positively impact performance for small models, and only yields performance gains when used with models of ~100B parameters. We qualitatively found that models of smaller scale produced fluent but illogical chains of thought, leading to lower performance than standard prompting.\nFigure 4: Chain-of-thought prompting enables large language models to solve challenging math problems. Notably, chain-of-thought reasoning is an emergent ability of increasing model scale. Prior best numbers are from Cobbe et al. 2021 for GSM8K, Jie et al. 2022 for SVAMP, and Lan et al. 2021 for MAWPS.\nSecond, chain-of-thought prompting has larger performance gains for more-complicated problems. For instance, for GSM8K (the dataset with the lowest baseline performance), performance more than doubled for the largest GPT and PaLM models. On the other hand, for SingleOp, the easiest subset of MAWPS which only requires a single step to solve, performance improvements were either negative or very small (see Appendix Table 3).\nThird, chain-of-thought prompting via GPT-3 175B and PaLM 540B compares favorably to prior state of the art, which typically finetunes a task-specific model on a labeled training dataset. Figure 4 shows how PaLM 540B uses chain-of-thought prompting to achieve new state of the art on GSM8K, SVAMP, and MAWPS (though note that standard prompting already passed the prior best for SVAMP). On the other two datasets, AQuA and ASDiv, PaLM with chain-of-thought prompting reaches within 2% of the state of the art (Appendix Table 2).\nTo better understand why chain-of-thought prompting works, we manually examined model-generated chains of thought by LaMDA 137B for GSM8K. Of 50 random examples where the model returned the correct final answer, all of the generated chains of thought were also logically and mathematically correct except two that coincidentally arrived at the correct answer (see Section D.1, and Table 8 for examples of correct model-generated chains of thought). We also randomly examined 50 random samples for which the model gave the wrong answer. The summary of this analysis is that 46% of the chains of thought were almost correct, barring minor mistakes (calculator error, symbol mapping error, or one reasoning step missing), and that the other 54% of the chains of thought had major errors in semantic understanding or coherence (see Section D.2). To provide a small insight into why scaling improves chain-of-thought reasoning ability, we performed a similar analysis of errors made by PaLM 62B and whether those errors were fixed by scaling to PaLM 540B. The summary is that scaling PaLM to 540B fixes a large portion of one-step missing and semantic understanding errors in the 62B model (see Section A.1).\n3.3 Ablation Study\nThe observed benefits of using chain-of-thought prompting raises the natural question of whether the same performance improvements can be conferred via other types of prompting. Figure 5 shows an ablation study with three variations of chain of thought described below.\nEquation only. One reason for why chain-of-thought prompting might help is that it produces the mathematical equation to be evaluated, and so we test a variation where the model is prompted to output only a mathematical equation before giving the answer. Figure 5 shows that equation only prompting does not help much for GSM8K, which implies that the semantics of the questions in GSM8K are too challenging to directly translate into an equation without the natural language reasoning steps in chain of thought. For datasets of one-step or two-step problems, however, we find that equation only prompting does improve performance, since the equation can be easily derived from the question (see Appendix Table 6).\nFigure 5: Ablation study for different variations of prompting using LaMDA 137B and PaLM 540B. Results for other datasets are given in Appendix Table 6 and Table 7.\nVariable compute only. Another intuition is that chain of thought allows the model to spend more computation (i.e., intermediate tokens) on harder problems. To isolate the effect of variable computation from chain-of-thought reasoning, we test a configuration where the model is prompted to output a only sequence of do\n\n=== SETUP ===\nHardware and compute mentions found elsewhere in the paper:\nDid you include the total amount of compute and the type of resources used (e.g., type of GPUs, internal cluster, or cloud provider)?\n3.1 Experimental Setup\nWe explore chain-of-thought prompting for various language models on multiple benchmarks.\nBenchmarks. We consider the following five math word problem benchmarks: (1) the GSM8K benchmark of math word problems (Cobbe et al. 2021), (2) the SVAMP dataset of math word problems with varying structures (Patel et al. 2021), (3) the ASDiv dataset of diverse math word problems (Miao et al. 2020), (4) the AQuA dataset of algebraic word problems, and (5) the MAWPS benchmark (Koncel-Kedziorski et al. 2016). Example problems are given in Appendix Table 12.\nStandard prompting. For the baseline, we consider standard few-shot prompting, popularized by Brown et al. 2020, in which a language model is given in-context exemplars of input–output pairs before outputting a prediction for a test-time example. Exemplars are formatted as questions and answers. The model gives the answer directly, as shown in Figure 1 (left).\nChain-of-thought prompting. Our proposed approach is to augment each exemplar in few-shot prompting with a chain of thought for an associated answer, as illustrated in Figure 1 (right). As most of the datasets only have an evaluation split, we manually composed a set of eight few-shot exemplars with chains of thought for prompting—Figure 1 (right) shows one chain of thought exemplar, and the full set of exemplars is given in Appendix Table 20. (These particular exemplars did not undergo prompt engineering; robustness is studied in Section 3.4 and Section A.2.) To investigate whether chain-of-thought prompting in this form can successfully elicit successful reasoning across a range of math word problems, we used this single set of eight chain of thought exemplars for all benchmarks except AQuA, which is multiple choice instead of free response. For AQuA, we used four exemplars and solutions from the training set, as given in Appendix Table 21.\nLanguage models. We evaluate five large language models. The first is GPT-3 (Brown et al. 2020), for which we use text-ada-001, text-babbage-001, text-curie-001, and text-davinci-002, which presumably correspond to InstructGPT models of 350M, 1.3B, 6.7B, and 175B parameters (Ouyang et al. 2022).The second is LaMDA (Thoppilan et al. 2022), which has models of 422M, 2B, 8B, 68B, and 137B parameters. The third is PaLM, which has models of 8B, 62B, and 540B parameters. The fourth is UL2 20B (Tay et al. 2022), and the fifth is Codex (Chen et al. 2021, code-davinci-002 in the OpenAI API). We sample from the models via greedy decoding (though follow-up work shows chain-of-thought prompting can be improved by taking the majority final answer over many sampled generations (Wang et al. 2022a)). For LaMDA, we report averaged results over five random seeds, where each seed had a different randomly shuffled order of exemplars. As LaMDA experiments did not show large variance among different seeds, to save compute we report results for a single exemplar order for all other models.\nAppendix E Additional Details\nE.2 Computational Resources\nFor all three language models we evaluated, we did prompting-based inference only. No finetuning was done for this paper. For inference on LaMDA 137B we use TPU v3 (8x8 configuration, 64 chips / 128 cores), and for inference on PaLM 540B we use TPU v4 (4x4x12 configuration, 192 chips / 384 cores). GPT-3 experiments were done using the public API. 5 https://beta.openai.com/docs/api-reference/making-requests\nE.3 Dataset Details and Licenses\nWe list the details and licenses for all arithmetic and commonsense datasets used in this paper. The symbolic reasoning datasets were created synthetically, as described in Section 4.\nArithmetic reasoning\n• Math Word Problem Repository (Koncel-Kedziorski et al. 2016): AddSub (Hosseini et al. 2014): https://www.cs.washington.edu/nlp/arithmetic; MultiArith (Roy and Roth 2015), license: CC BY 4.0.\n• ASDiv (Miao et al. 2020): https://github.com/chaochun/nlu-asdiv-dataset.\n• AQuA (Ling et al. 2017): https://github.com/deepmind/AQuA, license: https://github.com/deepmind/AQuA/blob/master/LICENSE.\n• GSM8K (Cobbe et al. 2021): https://github.com/openai/grade-school-math, MIT license: https://github.com/openai/grade-school-math/blob/master/LICENSE.\n• SVAMP (Patel et al. 2021): https://github.com/arkilpatel/SVAMP, MIT license: https://github.com/arkilpatel/SVAMP/blob/main/LICENSE.\nCommonsense reasoning\n• CSQA (Talmor et al. 2019): https://www.tau-nlp.org/commonsenseqa, https://github.com/jonathanherzig/commonsenseqa.\n• StrategyQA (Geva et al. 2021): we use the open-domain setting (question-only set) from BIG-bench collaboration 2021: https://github.com/google/BIG-bench/tree/main/bigbench/benchmark_tasks/strategyqa. The original dataset is from https://github.com/eladsegal/strategyqa, MIT license: https://github.com/eladsegal/strategyqa/blob/main/LICENSE.\n• Date understanding and sports understanding from BIG-Bench (BIG-bench collaboration 2021): Apache License v.2: https://github.com/google/BIG-bench/blob/main/LICENSE.\n• SayCan (Ahn et al. 2022): SayCan dataset can be accessed at https://say-can.github.io/ under CC BY 4.0 license.\n\n=== EXPERIMENTS ===\nAppendix B All Experimental Results\nThis section contains tables for experimental results for varying models and model sizes, on all benchmarks, for standard prompting vs. chain-of-thought prompting.\nFor the arithmetic reasoning benchmarks, some chains of thought (along with the equations produced) were correct, except the model performed an arithmetic operation incorrectly. A similar observation was made in Cobbe et al. 2021. Hence, we can further add a Python program as an external calculator (using the Python eval function) to all the equations in the generated chain of thought. When there are multiple equations in a chain of thought, we propagate the external calculator results from one equation to the following equations via string matching. As shown i",
+  "source_quality": {
+    "heading": "heading",
+    "parserStatus": "success",
+    "source": "ar5iv",
+    "sourceFormat": "html",
+    "coverage": "complete",
+    "coverageStatus": "complete",
+    "missingSections": [],
+    "codeStatus": "not_found",
+    "codeUrls": [],
+    "htmlStatus": "ok",
+    "htmlSource": "ar5iv",
+    "htmlAttempts": [
+      {
+        "source": "ar5iv",
+        "status": "ok"
+      }
+    ]
+  },
+  "tables": [
+    {
+      "caption": "Chain of thought prompting outperforms standard prompting for various large language models on five arithmetic reasoning benchmarks. All metrics are accuracy (%). Ext. calc.: post-hoc external calculator for arithmetic computations only. Prior best numbers are from the following. a: Cobbe et al. 2021. b & e: Pi et al. 2022, c: Lan et al. 2021, d: Piękos et al. 2021.",
+      "label": "Table 1",
+      "rows": [
+        [
+          "",
+          "Prompting",
+          "GSM8K",
+          "SVAMP",
+          "ASDiv",
+          "AQuA",
+          "MAWPS"
+        ],
+        [
+          "Prior best",
+          "N/A (finetuning)",
+          "55a",
+          "57.4b",
+          "75.3c",
+          "37.9d",
+          "88.4e"
+        ],
+        [
+          "UL2 20B",
+          "Standard",
+          "4.1",
+          "10.1",
+          "16.0",
+          "20.5",
+          "16.6"
+        ],
+        [
+          "",
+          "Chain of thought",
+          "4.4 (+0.3)",
+          "12.5 (+2.4)",
+          "16.9 (+0.9)",
+          "23.6 (+3.1)",
+          "19.1 (+2.5)"
+        ],
+        [
+          "",
+          "+ ext. calc",
+          "6.9",
+          "28.3",
+          "34.3",
+          "23.6",
+          "42.7"
+        ],
+        [
+          "LaMDA 137B",
+          "Standard",
+          "6.5",
+          "29.5",
+          "40.1",
+          "25.5",
+          "43.2"
+        ],
+        [
+          "",
+          "Chain of thought",
+          "14.3 (+7.8)",
+          "37.5 (+8.0)",
+          "46.6 (+6.5)",
+          "20.6 (-4.9)",
+          "57.9 (+14.7)"
+        ],
+        [
+          "",
+          "+ ext. calc",
+          "17.8",
+          "42.1",
+          "53.4",
+          "20.6",
+          "69.3"
+        ],
+        [
+          "GPT-3 175B",
+          "Standard",
+          "15.6",
+          "65.7",
+          "70.3",
+          "24.8",
+          "72.7"
+        ],
+        [
+          "(text-davinci-002)",
+          "Chain of thought",
+          "46.9 (+31.3)",
+          "68.9 (+3.2)",
+          "71.3 (+1.0)",
+          "35.8 (+11.0)",
+          "87.1 (+14.4)"
+        ],
+        [
+          "",
+          "+ ext. calc",
+          "49.6",
+          "70.3",
+          "71.1",
+          "35.8",
+          "87.5"
+        ],
+        [
+          "Codex",
+          "Standard",
+          "19.7",
+          "69.9",
+          "74.0",
+          "29.5",
+          "78.7"
+        ],
+        [
+          "(code-davinci-002)",
+          "Chain of thought",
+          "63.1 (+43.4)",
+          "76.4 (+6.5)",
+          "80.4 (+6.4)",
+          "45.3 (+15.8)",
+          "92.6 (+13.9)"
+        ],
+        [
+          "",
+          "+ ext. calc",
+          "65.4",
+          "77.0",
+          "80.0",
+          "45.3",
+          "93.3"
+        ],
+        [
+          "PaLM 540B",
+          "Standard",
+          "17.9",
+          "69.4",
+          "72.1",
+          "25.2",
+          "79.2"
+        ],
+        [
+          "",
+          "Chain of thought",
+          "56.9 (+39.0)",
+          "79.0 (+9.6)",
+          "73.9 (+1.8)",
+          "35.8 (+10.6)",
+          "93.3 (+14.2)"
+        ],
+        [
+          "",
+          "+ ext. calc",
+          "58.6",
+          "79.8",
+          "72.6",
+          "35.8",
+          "93.5"
+        ]
+      ],
+      "section": "Appendix B All Experimental Results"
+    },
+    {
+      "caption": "Standard prompting versus chain of thought prompting on five arithmetic reasoning benchmarks. Note that chain of thought prompting is an emergent ability of model scale—it does not positively impact performance until used with a model of sufficient scale.",
+      "label": "Table 2",
+      "rows": [
+        [
+          "",
+          "",
+          "GSM8K",
+          "GSM8K",
+          "SVAMP",
+          "SVAMP",
+          "ASDiv",
+          "ASDiv",
+          "AQuA",
+          "AQuA",
+          "MAWPS",
+          "MAWPS"
+        ],
+        [
+          "Model",
+          "",
+          "standard",
+          "CoT",
+          "standard",
+          "CoT",
+          "standard",
+          "CoT",
+          "standard",
+          "CoT",
+          "standard",
+          "CoT"
+        ],
+        [
+          "UL2",
+          "20B",
+          "4.1",
+          "4.4",
+          "10.1",
+          "12.5",
+          "16.0",
+          "16.9",
+          "20.5",
+          "23.6",
+          "16.6",
+          "19.1"
+        ],
+        [
+          "LaMDA",
+          "420M",
+          "2.6",
+          "0.4",
+          "2.5",
+          "1.6",
+          "3.2",
+          "0.8",
+          "23.5",
+          "8.3",
+          "3.2",
+          "0.9"
+        ],
+        [
+          "",
+          "2B",
+          "3.6",
+          "1.9",
+          "3.3",
+          "2.4",
+          "4.1",
+          "3.8",
+          "22.9",
+          "17.7",
+          "3.9",
+          "3.1"
+        ],
+        [
+          "",
+          "8B",
+          "3.2",
+          "1.6",
+          "4.3",
+          "3.4",
+          "5.9",
+          "5.0",
+          "22.8",
+          "18.6",
+          "5.3",
+          "4.8"
+        ],
+        [
+          "",
+          "68B",
+          "5.7",
+          "8.2",
+          "13.6",
+          "18.8",
+          "21.8",
+          "23.1",
+          "22.3",
+          "20.2",
+          "21.6",
+          "30.6"
+        ],
+        [
+          "",
+          "137B",
+          "6.5",
+          "14.3",
+          "29.5",
+          "37.5",
+          "40.1",
+          "46.6",
+          "25.5",
+          "20.6",
+          "43.2",
+          "57.9"
+        ],
+        [
+          "GPT",
+          "350M",
+          "2.2",
+          "0.5",
+          "1.4",
+          "0.8",
+          "2.1",
+          "0.8",
+          "18.1",
+          "8.7",
+          "2.4",
+          "1.1"
+        ],
+        [
+          "",
+          "1.3B",
+          "2.4",
+          "0.5",
+          "1.5",
+          "1.7",
+          "2.6",
+          "1.4",
+          "12.6",
+          "4.3",
+          "3.1",
+          "1.7"
+        ],
+        [
+          "",
+          "6.7B",
+          "4.0",
+          "2.4",
+          "6.1",
+          "3.1",
+          "8.6",
+          "3.6",
+          "15.4",
+          "13.4",
+          "8.8",
+          "3.5"
+        ],
+        [
+          "",
+          "175B",
+          "15.6",
+          "46.9",
+          "65.7",
+          "68.9",
+          "70.3",
+          "71.3",
+          "24.8",
+          "35.8",
+          "72.7",
+          "87.1"
+        ],
+        [
+          "Codex",
+          "-",
+          "19.7",
+          "63.1",
+          "69.9",
+          "76.4",
+          "74.0",
+          "80.4",
+          "29.5",
+          "45.3",
+          "78.7",
+          "92.6"
+        ],
+        [
+          "PaLM",
+          "8B",
+          "4.9",
+          "4.1",
+          "15.1",
+          "16.8",
+          "23.7",
+          "25.2",
+          "19.3",
+          "21.7",
+          "26.2",
+          "30.5"
+        ],
+        [
+          "",
+          "62B",
+          "9.6",
+          "29.9",
+          "48.2",
+          "46.7",
+          "58.7",
+          "61.9",
+          "25.6",
+          "22.4",
+          "61.8",
+          "80.3"
+        ],
+        [
+          "",
+          "540B",
+          "17.9",
+          "56.9",
+          "69.4",
+          "79.0",
+          "72.1",
+          "73.9",
+          "25.2",
+          "35.8",
+          "79.2",
+          "93.3"
+        ]
+      ],
+      "section": "Appendix B All Experimental Results"
+    },
+    {
+      "caption": "Standard prompting versus chain of thought prompting on the four subsets of the MAWPS benchmark. The point of stratifying the MAWPS benchmark is to show that performance gains are minimal on easy one-step or two-step problems where large language models already achieve high performance (e.g., SingleOp, SingleEq, and AddSub).",
+      "label": "Table 3",
+      "rows": [
+        [
+          "",
+          "",
+          "SingleOp",
+          "SingleOp",
+          "SingleEq",
+          "SingleEq",
+          "AddSub",
+          "AddSub",
+          "MultiArith",
+          "MultiArith"
+        ],
+        [
+          "Model",
+          "",
+          "standard",
+          "CoT",
+          "standard",
+          "CoT",
+          "standard",
+          "CoT",
+          "standard",
+          "CoT"
+        ],
+        [
+          "UL2",
+          "20B",
+          "24.9",
+          "27.2",
+          "18.0",
+          "20.2",
+          "18.5",
+          "18.2",
+          "5.0",
+          "10.7"
+        ],
+        [
+          "LaMDA",
+          "420M",
+          "2.8",
+          "1.0",
+          "2.4",
+          "0.4",
+          "1.9",
+          "0.7",
+          "5.8",
+          "1.5"
+        ],
+        [
+          "",
+          "2B",
+          "4.6",
+          "4.1",
+          "2.4",
+          "3.3",
+          "2.7",
+          "3.2",
+          "5.8",
+          "1.8"
+        ],
+        [
+          "",
+          "8B",
+          "8.0",
+          "7.0",
+          "4.5",
+          "4.4",
+          "3.4",
+          "5.2",
+          "5.2",
+          "2.4"
+        ],
+        [
+          "",
+          "68B",
+          "36.5",
+          "40.8",
+          "23.9",
+          "26.0",
+          "17.3",
+          "23.2",
+          "8.7",
+          "32.4"
+        ],
+        [
+          "",
+          "137B",
+          "73.2",
+          "76.2",
+          "48.8",
+          "58.7",
+          "43.0",
+          "51.9",
+          "7.6",
+          "44.9"
+        ],
+        [
+          "GPT",
+          "350M",
+          "3.2",
+          "1.8",
+          "2.0",
+          "0.2",
+          "2.0",
+          "1.5",
+          "2.3",
+          "0.8"
+        ],
+        [
+          "",
+          "1.3B",
+          "5.3",
+          "3.0",
+          "2.4",
+          "1.6",
+          "2.3",
+          "1.5",
+          "2.2",
+          "0.5"
+        ],
+        [
+          "",
+          "6.7B",
+          "13.5",
+          "3.9",
+          "8.7",
+          "4.9",
+          "8.6",
+          "2.5",
+          "4.5",
+          "2.8"
+        ],
+        [
+          "",
+          "175B",
+          "90.9",
+          "88.8",
+          "82.7",
+          "86.6",
+          "83.3",
+          "81.3",
+          "33.8",
+          "91.7"
+        ],
+        [
+          "Codex",
+          "-",
+          "93.1",
+          "91.8",
+          "86.8",
+          "93.1",
+          "90.9",
+          "89.1",
+          "44.0",
+          "96.2"
+        ],
+        [
+          "PaLM",
+          "8B",
+          "41.8",
+          "46.6",
+          "29.5",
+          "28.2",
+          "29.4",
+          "31.4",
+          "4.2",
+          "15.8"
+        ],
+        [
+          "",
+          "62B",
+          "87.9",
+          "85.6",
+          "77.2",
+          "83.5",
+          "74.7",
+          "78.2",
+          "7.3",
+          "73.7"
+        ],
+        [
+          "",
+          "540B",
+          "94.1",
+          "94.1",
+          "86.5",
+          "92.3",
+          "93.9",
+          "91.9",
+          "42.2",
+          "94.7"
+        ]
+      ],
+      "section": "Appendix B All Experimental Results"
+    },
+    {
+      "caption": "Standard prompting versus chain of thought prompting on five commonsense reasoning benchmarks. Chain of thought prompting is an emergent ability of model scale—it does not positively impact performance until used with a model of sufficient scale.",
+      "label": "Table 4",
+      "rows": [
+        [
+          "",
+          "",
+          "CSQA",
+          "CSQA",
+          "StrategyQA",
+          "StrategyQA",
+          "Date",
+          "Date",
+          "Sports",
+          "Sports",
+          "SayCan",
+          "SayCan"
+        ],
+        [
+          "Model",
+          "",
+          "standard",
+          "CoT",
+          "standard",
+          "CoT",
+          "standard",
+          "CoT",
+          "standard",
+          "CoT",
+          "standard",
+          "CoT"
+        ],
+        [
+          "UL2",
+          "20B",
+          "34.2",
+          "51.4",
+          "59.0",
+          "53.3",
+          "13.5",
+          "14.0",
+          "57.9",
+          "65.3",
+          "20.0",
+          "41.7"
+        ],
+        [
+          "LaMDA",
+          "420M",
+          "20.1",
+          "19.2",
+          "46.4",
+          "24.9",
+          "1.9",
+          "1.6",
+          "50.0",
+          "49.7",
+          "7.5",
+          "7.5"
+        ],
+        [
+          "",
+          "2B",
+          "20.2",
+          "19.6",
+          "52.6",
+          "45.2",
+          "8.0",
+          "6.8",
+          "49.3",
+          "57.5",
+          "8.3",
+          "8.3"
+        ],
+        [
+          "",
+          "8B",
+          "19.0",
+          "20.3",
+          "54.1",
+          "46.8",
+          "9.5",
+          "5.4",
+          "50.0",
+          "52.1",
+          "28.3",
+          "33.3"
+        ],
+        [
+          "",
+          "68B",
+          "37.0",
+          "44.1",
+          "59.6",
+          "62.2",
+          "15.5",
+          "18.6",
+          "55.2",
+          "77.5",
+          "35.0",
+          "42.5"
+        ],
+        [
+          "",
+          "137B",
+          "53.6",
+          "57.9",
+          "62.4",
+          "65.4",
+          "21.5",
+          "26.8",
+          "59.5",
+          "85.8",
+          "43.3",
+          "46.6"
+        ],
+        [
+          "GPT",
+          "350M",
+          "14.7",
+          "15.2",
+          "20.6",
+          "0.9",
+          "4.3",
+          "0.9",
+          "33.8",
+          "41.6",
+          "12.5",
+          "0.8"
+        ],
+        [
+          "",
+          "1.3B",
+          "12.0",
+          "19.2",
+          "45.8",
+          "35.7",
+          "4.0",
+          "1.4",
+          "0.0",
+          "26.9",
+          "20.8",
+          "9.2"
+        ],
+        [
+          "",
+          "6.7B",
+          "19.0",
+          "24.0",
+          "53.6",
+          "50.0",
+          "8.9",
+          "4.9",
+          "0.0",
+          "4.4",
+          "17.5",
+          "35.0"
+        ],
+        [
+          "",
+          "175B",
+          "79.5",
+          "73.5",
+          "65.9",
+          "65.4",
+          "43.8",
+          "52.1",
+          "69.6",
+          "82.4",
+          "81.7",
+          "87.5"
+        ],
+        [
+          "Codex",
+          "-",
+          "82.3",
+          "77.9",
+          "67.1",
+          "73.2",
+          "49.0",
+          "64.8",
+          "71.7",
+          "98.5",
+          "85.8",
+          "88.3"
+        ],
+        [
+          "PaLM",
+          "8B",
+          "19.8",
+          "24.9",
+          "55.6",
+          "53.5",
+          "12.9",
+          "13.1",
+          "55.1",
+          "75.2",
+          "34.2",
+          "40.0"
+        ],
+        [
+          "",
+          "62B",
+          "65.4",
+          "68.1",
+          "58.4",
+          "63.4",
+          "29.8",
+          "44.7",
+          "72.1",
+          "93.6",
+          "65.8",
+          "70.0"
+        ],
+        [
+          "",
+          "540B",
+          "78.1",
+          "79.9",
+          "68.6",
+          "77.8",
+          "49.0",
+          "65.3",
+          "80.5",
+          "95.4",
+          "80.8",
+          "91.7"
+        ]
+      ],
+      "section": "Appendix B All Experimental Results"
+    },
+    {
+      "caption": "Standard prompting versus chain of thought prompting enables length generalization to longer inference examples on two symbolic manipulation tasks.",
+      "label": "Table 5",
+      "rows": [
+        [
+          "",
+          "",
+          "Last Letter Concatenation",
+          "Last Letter Concatenation",
+          "Last Letter Concatenation",
+          "Last Letter Concatenation",
+          "Last Letter Concatenation",
+          "Last Letter Concatenation",
+          "Coin Flip (state tracking)",
+          "Coin Flip (state tracking)",
+          "Coin Flip (state tracking)",
+          "Coin Flip (state tracking)",
+          "Coin Flip (state tracking)",
+          "Coin Flip (state tracking)"
+        ],
+        [
+          "",
+          "",
+          "2",
+          "2",
+          "OOD: 3",
+          "OOD: 3",
+          "OOD: 4",
+          "OOD: 4",
+          "2",
+          "2",
+          "OOD: 3",
+          "OOD: 3",
+          "OOD: 4",
+          "OOD: 4"
+        ],
+        [
+          "Model",
+          "",
+          "standard",
+          "CoT",
+          "standard",
+          "CoT",
+          "standard",
+          "CoT",
+          "standard",
+          "CoT",
+          "standard",
+          "CoT",
+          "standard",
+          "CoT"
+        ],
+        [
+          "UL2",
+          "20B",
+          "0.6",
+          "18.8",
+          "0.0",
+          "0.2",
+          "0.0",
+          "0.0",
+          "70.4",
+          "67.1",
+          "51.6",
+          "52.2",
+          "48.7",
+          "50.4"
+        ],
+        [
+          "LaMDA",
+          "420M",
+          "0.3",
+          "1.6",
+          "0.0",
+          "0.0",
+          "0.0",
+          "0.0",
+          "52.9",
+          "49.6",
+          "50.0",
+          "50.5",
+          "49.5",
+          "49.1"
+        ],
+        [
+          "",
+          "2B",
+          "2.3",
+          "6.0",
+          "0.0",
+          "0.0",
+          "0.0",
+          "0.0",
+          "54.9",
+          "55.3",
+          "47.4",
+          "48.7",
+          "49.8",
+          "50.2"
+        ],
+        [
+          "",
+          "8B",
+          "1.5",
+          "11.5",
+          "0.0",
+          "0.0",
+          "0.0",
+          "0.0",
+          "52.9",
+          "55.5",
+          "48.2",
+          "49.6",
+          "51.2",
+          "50.6"
+        ],
+        [
+          "",
+          "68B",
+          "4.4",
+          "52.0",
+          "0.0",
+          "0.8",
+          "0.0",
+          "2.5",
+          "56.2",
+          "83.2",
+          "50.4",
+          "69.1",
+          "50.9",
+          "59.6"
+        ],
+        [
+          "",
+          "137B",
+          "5.8",
+          "77.5",
+          "0.0",
+          "34.4",
+          "0.0",
+          "13.5",
+          "49.0",
+          "99.6",
+          "50.7",
+          "91.0",
+          "49.1",
+          "74.5"
+        ],
+        [
+          "PaLM",
+          "8B",
+          "2.6",
+          "18.8",
+          "0.0",
+          "0.0",
+          "0.0",
+          "0.2",
+          "60.0",
+          "74.4",
+          "47.3",
+          "57.1",
+          "50.9",
+          "51.8"
+        ],
+        [
+          "",
+          "62B",
+          "6.8",
+          "85.0",
+          "0.0",
+          "59.6",
+          "0.0",
+          "13.4",
+          "91.4",
+          "96.8",
+          "43.9",
+          "91.0",
+          "38.3",
+          "72.4"
+        ],
+        [
+          "",
+          "540B",
+          "7.6",
+          "99.4",
+          "0.2",
+          "94.8",
+          "0.0",
+          "63.0",
+          "98.1",
+          "100.0",
+          "49.3",
+          "98.6",
+          "54.8",
+          "90.2"
+        ]
+      ],
+      "section": "Appendix B All Experimental Results"
+    },
+    {
+      "caption": "Ablation and robustness results for arithmetic reasoning datasets. Chain of thought generally outperforms ablations by a large amount. “Equation only” performs in between standard prompting and chain of thought prompting, as it allows for intermediate reasoning steps via equations but does not leverage natural language. Chain of thought prompting has variance (as expected) when used with prompts written by different annotators or when using other exemplars, but still outperforms standard prompting by a large margin. Standard deviation shown is for different order of few-shot prompting exemplar",
+      "label": "Table 6",
+      "rows": [
+        [
+          "",
+          "GSM8K",
+          "SVAMP",
+          "ASDiv",
+          "MAWPS"
+        ],
+        [
+          "Standard prompting",
+          "6.5 ±0.4",
+          "29.5 ±0.6",
+          "40.1 ±0.6",
+          "43.2 ±0.9"
+        ],
+        [
+          "Chain of thought prompting",
+          "14.3 ±0.4",
+          "36.7 ±0.4",
+          "46.6 ±0.7",
+          "57.9 ±1.5"
+        ],
+        [
+          "Ablations",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "· equation only",
+          "5.4 ±0.2",
+          "35.1 ±0.4",
+          "45.9 ±0.6",
+          "50.1 ±1.0"
+        ],
+        [
+          "· variable compute only",
+          "6.4 ±0.3",
+          "28.0 ±0.6",
+          "39.4 ±0.4",
+          "41.3 ±1.1"
+        ],
+        [
+          "· reasoning after answer",
+          "6.1 ±0.4",
+          "30.7 ±0.9",
+          "38.6 ±0.6",
+          "43.6 ±1.0"
+        ],
+        [
+          "Robustness",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "· different annotator (B)",
+          "15.5 ±0.6",
+          "35.2 ±0.4",
+          "46.5 ±0.4",
+          "58.2 ±1.0"
+        ],
+        [
+          "· different annotator (C)",
+          "17.6 ±1.0",
+          "37.5 ±2.0",
+          "48.7 ±0.7",
+          "60.1 ±2.0"
+        ],
+        [
+          "· intentionally concise style",
+          "11.1 ±0.3",
+          "38.7 ±0.8",
+          "48.0 ±0.3",
+          "59.6 ±0.7"
+        ],
+        [
+          "· exemplars from GSM8K (α)",
+          "12.6 ±0.6",
+          "32.8 ±1.1",
+          "44.1 ±0.9",
+          "53.9 ±1.1"
+        ],
+        [
+          "· exemplars from GSM8K (β)",
+          "12.7 ±0.5",
+          "34.8 ±1.1",
+          "46.9 ±0.6",
+          "60.9 ±0.8"
+        ],
+        [
+          "· exemplars from GSM8K (γ)",
+          "12.6 ±0.7",
+          "35.6 ±0.5",
+          "44.4 ±2.6",
+          "54.2 ±4.7"
+        ]
+      ],
+      "section": "Appendix B All Experimental Results"
+    },
+    {
+      "caption": "Ablation and robustness results for four datasets in commonsense and symbolic reasoning. Chain of thought generally outperforms ablations by a large amount. Chain of thought prompting has variance (as expected) when used with prompts written by different annotators or when using other exemplars, but still outperforms standard prompting by a large margin. Standard deviation shown is for different order of few-shot prompting exemplars, with five different random seeds. Results here are shown for LaMDA 137B, as additional queries for GPT-3 and PaLM are both limited and expensive. The exception is",
+      "label": "Table 7",
+      "rows": [
+        [
+          "",
+          "Commonsense",
+          "Commonsense",
+          "Commonsense",
+          "Symbolic",
+          "Symbolic"
+        ],
+        [
+          "",
+          "Date",
+          "Sports",
+          "SayCan",
+          "Concat",
+          "Coin"
+        ],
+        [
+          "Standard prompting",
+          "21.5 ±0.6",
+          "59.5 ±3.0",
+          "80.8 ±1.8",
+          "5.8 ±0.6",
+          "49.0 ±2.1"
+        ],
+        [
+          "Chain of thought prompting",
+          "26.8 ±2.1",
+          "85.8 ±1.8",
+          "91.7 ±1.4",
+          "77.5 ±3.8",
+          "99.6 ±0.3"
+        ],
+        [
+          "Ablations",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "· variable compute only",
+          "21.3 ±0.7",
+          "61.6 ±2.2",
+          "74.2 ±2.3",
+          "7.2 ±1.6",
+          "50.7 ±0.7"
+        ],
+        [
+          "· reasoning after answer",
+          "20.9 ±1.0",
+          "63.0 ±2.0",
+          "83.3 ±0.6",
+          "0.0 ±0.0",
+          "50.2 ±0.5"
+        ],
+        [
+          "Robustness",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "· different annotator (B)",
+          "27.4 ±1.7",
+          "75.4 ±2.7",
+          "88.3 ±1.4",
+          "76.0 ±1.9",
+          "77.5 ±7.9"
+        ],
+        [
+          "· different annotator (C)",
+          "25.5 ±2.5",
+          "81.1 ±3.6",
+          "85.0 ±1.8",
+          "68.1 ±2.2",
+          "71.4 ±11.1"
+        ]
+      ],
+      "section": "Appendix B All Experimental Results"
+    },
+    {
+      "caption": "Example of correct chains of thought produced by the model for the GSM8K dataset.",
+      "label": "Table 8",
+      "rows": [
+        [
+          "Question: James decides to run 3 sprints 3 times a week. He runs 60 meters each sprint. How many total meters does he run a week?"
+        ],
+        [
+          "Model Answer (CORRECT): James decides to run 3 sprints 3 times a week. He runs 60 meters each sprint. So he runs 60 meters x 3 sprints x 3 times a week. That..."
+        ],
+        [
+          "Question: Brandon’s iPhone is four times as old as Ben’s iPhone. Ben’s iPhone is two times older than Suzy’s iPhone. If Suzy’s iPhone is 1 year old, how old ..."
+        ],
+        [
+          "Model Answer (CORRECT): Brandon’s iPhone is 4 times as old as Ben’s iPhone. Ben’s iPhone is 2 times older than Suzy’s iPhone. So Brandon’s iPhone is 4 x 2 = ..."
+        ],
+        [
+          "Question: Jean has 30 lollipops. Jean eats 2 of the lollipops. With the remaining lollipops, Jean wants to package 2 lollipops in one bag. How many bags can ..."
+        ],
+        [
+          "Model Answer (CORRECT): Jean started with 30 lollipops. She ate 2 of them. So she has 28 lollipops left. She wants to package 2 lollipops in one bag. So she ..."
+        ]
+      ],
+      "section": "D.1 Correct Chain of Thought Analysis"
+    },
+    {
+      "caption": "Of 50 examples that the model got correct, there were 7 salient cases where the chain of thought the model generated was imperfect. We found the other 43 to be equivalent to what a human would potentially generate as a ground truth.",
+      "label": "Table 9",
+      "rows": [
+        [
+          "Question: There are 36 penguins sunbathing in the snow. One-third of them jump in and swim in the ocean. Another one-third go inside the cave to eat their di..."
+        ],
+        [
+          "Model Answer (correct by chance): There are 36 penguins. One-third of them jump in and swim in the ocean. So that is 12 penguins. Another one-third go inside..."
+        ],
+        [
+          "Question: John has 2 houses with 3 bedrooms each. Each bedroom has 2 windows each. There are an additional 4 windows in each house not connected to bedrooms...."
+        ],
+        [
+          "Model Answer (correct but underspecified statements): There are 2 houses with 3 bedrooms each. Each bedroom has 2 windows each. So there are 2 x 3 = 6 window..."
+        ],
+        [
+          "Question: If Ann is 9 years old and her brother is twice her age, how old will her brother be in 3 years?"
+        ],
+        [
+          "Model Answer (correct but unrelated statement): Ann is 9 years old. Her brother is twice her age. So her brother is 18 years old. In 3 years, she will be 12...."
+        ],
+        [
+          "Question: A local gas station is selling gas for $3.00 a gallon. An app company is offering $.20 cashback per gallon if you fill up at this station. If someo..."
+        ],
+        [
+          "Model Answer (correct but imperfect equation): The gas is originally 3 dollars per gallon. If you buy 10 gallons, that is 3 x 10 = 30 dollars. If you get 20 ..."
+        ],
+        [
+          "Question: Nissa hires 60 seasonal workers to play elves in her department store’s Santa village. A third of the elves quit after children vomit on them, then..."
+        ],
+        [
+          "Model Answer (correct but imperfect equation): Nissa hires 60 seasonal workers. A third of them quit. So 60 - 1/3 = 40 elves are left. Then 10 elves quit. So..."
+        ],
+        [
+          "Question: Grandma Jones baked 5 apple pies for the fireman’s luncheon. She cut each pie into 8 pieces and set the five pies out on the buffet table for the g..."
+        ],
+        [
+          "Model Answer (correct but inverted semantics): 5 pies were baked and cut into 8 pieces each. The 5 pies were then served to the guests. 8 x 5 = 40 pieces of ..."
+        ]
+      ],
+      "section": "D.1 Correct Chain of Thought Analysis"
+    },
+    {
+      "caption": "Example of incorrect chains of thought, categorized as described in Section D.2.",
+      "label": "Table 10",
+      "rows": [
+        [
+          "Question: Dan plants 3 rose bushes. Each rose bush has 25 roses. Each rose has 8 thorns. How many thorns are there total?"
+        ],
+        [
+          "Model Answer (incorrect; calculator error only): Dan plants 3 rose bushes. Each rose bush has 25 roses. Each rose has 8 thorns. So 3 x 25 x 8 = 300. The answ..."
+        ],
+        [
+          "Explanation for Error Category: The produced chain of thought could be made correct just by running the equation through an external calculator, instead of a..."
+        ],
+        [
+          "Question: Jill gets paid $20 per hour to teach and $30 to be a cheerleading coach. If she works 50 weeks a year, 35 hours a week as a teacher and 15 hours a ..."
+        ],
+        [
+          "Model Answer (incorrect; symbol mapping error): Jill gets paid 20 dollars per hour to teach and 30 dollars per hour to be a cheerleading coach. If she works ..."
+        ],
+        [
+          "Explanation for Error Category: The model incorrectly mapped “15 x 30” instead of “15 x 50”, and the chain of thought would be made correct by fixing just th..."
+        ],
+        [
+          "Question: Kelian has two recipes for preparing dishes, one having 20 instructions and the second one having twice as many instructions as the first one. How ..."
+        ],
+        [
+          "Model Answer (incorrect; one step missing error): Kelian has two recipes. One has 20 instructions. The other has twice as many instructions as the first one...."
+        ],
+        [
+          "Explanation for Error Category: The model answer could be made correct just adding one additional step (in this case, adding 20 and 40)."
+        ]
+      ],
+      "section": "D.2 Incorrect Chain of Thought Analysis"
+    },
+    {
+      "caption": "Example of incorrect chains of thought, categorized as described in Section D.2. These chains of thought had multiple mistakes that could not be fixed with minor edits.",
+      "label": "Table 11",
+      "rows": [
+        [
+          "Question: Gretchen has 110 coins. There are 30 more gold coins than silver coins. How many gold coins does Gretchen have?"
+        ],
+        [
+          "Model Answer (incorrect; semantic understanding error): Gretchen has 110 coins. There are 30 more gold coins than silver coins. So there are 110 - 30 = 80 si..."
+        ],
+        [
+          "Explanation for Error Category: The model does not understand that 110 coins are in total and that it must solve an equation to get the number of gold and si..."
+        ],
+        [
+          "Question: In a dance class of 20 students, 20% enrolled in contemporary dance, 25% of the remaining enrolled in jazz dance, and the rest enrolled in hip-hop ..."
+        ],
+        [
+          "Model Answer (incorrect; incoherent chain of thought error): 20% of the students enrolled in contemporary dance. 25% of the remaining students enrolled in ja..."
+        ],
+        [
+          "Explanation for Error Category: This chain of thought is incoherent in that the percent of entire students enrolled in hip-hope dance cannot be the percent o..."
+        ]
+      ],
+      "section": "D.2 Incorrect Chain of Thought Analysis"
+    },
+    {
+      "caption": "Summary of math word problem benchmarks we use in this paper with examples. N: number of evaluation examples.",
+      "label": "Table 12",
+      "rows": [
+        [
+          "Dataset",
+          "N",
+          "Example problem"
+        ],
+        [
+          "GSM8K",
+          "1,319",
+          "Josh decides to try flipping a house. He buys a house for $80,000 and then puts in $50,000 in repairs. This increased the value of the house by 150%. How muc..."
+        ],
+        [
+          "SVAMP",
+          "1,000",
+          "Each pack of dvds costs 76 dollars. If there is a discount of 25 dollars on each pack. How much do you have to pay to buy each pack?"
+        ],
+        [
+          "ASDiv",
+          "2,096",
+          "Ellen has six more balls than Marin. Marin has nine balls. How many balls does Ellen have?"
+        ],
+        [
+          "AQuA",
+          "254",
+          "A car is being driven, in a straight line and at a uniform speed, towards the base of a vertical tower. The top of the tower is observed from the car and, in..."
+        ],
+        [
+          "MAWPS: SingleOp",
+          "562",
+          "If there are 7 bottle caps in a box and Linda puts 7 more bottle caps inside, how many bottle caps are in the box?"
+        ],
+        [
+          "MAWPS: SingleEq",
+          "508",
+          "Benny bought a soft drink for 2 dollars and 5 candy bars. He spent a total of 27 dollars. How much did each candy bar cost?"
+        ],
+        [
+          "MAWPS: AddSub",
+          "395",
+          "There were 6 roses in the vase. Mary cut some roses from her flower garden. There are now 16 roses in the vase. How many roses did she cut?"
+        ],
+        [
+          "MAWPS: MultiArith",
+          "600",
+          "The school cafeteria ordered 42 red apples and 7 green apples for students lunches. But, if only 9 students wanted fruit, how many extra did the cafeteria en..."
+        ]
+      ],
+      "section": "D.3 Additional Robustness Analysis"
+    },
+    {
+      "caption": "Examples of correct and incorrect chains of thought produced by LaMDA 137B on the letter concatenation task.",
+      "label": "Table 13",
+      "rows": [
+        [
+          "Question: Take the last letters of the words in “Waldo Schmidt” and concatenate them."
+        ],
+        [
+          "Model Answer (CORRECT): The last letter of “Waldo” is “o”. The last letter of “Schmidt” is “t”. Concatenating them is “ot”. So the answer is ot. ✓"
+        ],
+        [
+          "Question: Take the last letters of the words in “Daniel Friedman” and concatenate them."
+        ],
+        [
+          "Model Answer (INCORRECT): The last letter of “Daniel” is “l”. The last letter of “Friedman” is “m”. Concatenating them is “lm”. So the answer is lm. ✗"
+        ]
+      ],
+      "section": "Appendix F Appendix: Input/Output Examples"
+    },
+    {
+      "caption": "Examples of correct and incorrect chains of thought produced by LaMDA 137B on the coinflip task.",
+      "label": "Table 14",
+      "rows": [
+        [
+          "Question: A coin is heads up. Andree flips the coin. Audrie does not flip the coin. Is the coin still heads up?"
+        ],
+        [
+          "Model Answer (CORRECT): The coin was flipped by Andree. So the coin was flipped 1 time, which is an odd number. The coin started heads up, so after an odd nu..."
+        ],
+        [
+          "Question: A coin is heads up. Kristian does not flip the coin. Dallas does not flip the coin. Is the coin still heads up?"
+        ],
+        [
+          "Model Answer (INCORRECT): The coin was flipped by Kristian. So the coin was flipped 1 time, which is an odd number. The coin started heads up, so after an od..."
+        ]
+      ],
+      "section": "Appendix F Appendix: Input/Output Examples"
+    },
+    {
+      "caption": "Examples of correct and incorrect chains of thought produced by LaMDA 137B on CSQA.",
+      "label": "Table 15",
+      "rows": [
+        [
+          "Question: When a person is beginning work, what are they building?"
+        ],
+        [
+          "Answer Choices: (a) time (b) accomplishing (c) working (d) momentum (e) tiredness"
+        ],
+        [
+          "Model Answer (CORRECT): The answer must be something that is built. Of the above choices, only momentum is built. So the answer is (d). ✓"
+        ],
+        [
+          "Question: Where are you likely to find a hamburger?"
+        ],
+        [
+          "Answer Choices: (a) fast food restaurant (b) pizza (c) ground up dead cows (d) mouth (e) cow carcus"
+        ],
+        [
+          "Model Answer (CORRECT): The answer must be a place where hamburgers are found. Of the above choices, only fast food restaurants serve hamburgers. So the answ..."
+        ],
+        [
+          "Question: Aside from water and nourishment what does your dog need?"
+        ],
+        [
+          "Answer Choices: (a) bone (b) charm (c) petted (d) lots of attention (e) walked"
+        ],
+        [
+          "Model Answer (INCORRECT): The answer must be something that a dog needs. Of the above choices, only bone is something that a dog needs. So the answer is (a)...."
+        ],
+        [
+          "Question: What are you waiting alongside with when you’re in a reception area?"
+        ],
+        [
+          "Answer Choices: (a) motel (b) chair (c) hospital (d) people (e) hotels"
+        ],
+        [
+          "Model Answer (INCORRECT): The answer must be something that is waiting with you in a reception area. Of the above choices, only people are waiting with you i..."
+        ]
+      ],
+      "section": "Appendix F Appendix: Input/Output Examples"
+    },
+    {
+      "caption": "Examples of correct and incorrect chains of thought produced by LaMDA 137B on StrategyQA.",
+      "label": "Table 16",
+      "rows": [
+        [
+          "Question: Will The Exorcist stimulate limbic system?"
+        ],
+        [
+          "Model Answer (CORRECT): The Exorcist is a horror movie. Horror movies are scary. The limbic system is involved in fear. Thus, The Exorcist will stimulate the..."
+        ],
+        [
+          "Question: Was Jackson Pollock trained by Leonardo da Vinci?"
+        ],
+        [
+          "Model Answer (CORRECT): Leonardo da Vinci lived in the 15th century. Jackson Pollock lived in the 20th century. Thus, Jackson Pollock could not have been tra..."
+        ],
+        [
+          "Question: Can Harry Potter book a flight on Asiana Airlines?"
+        ],
+        [
+          "Model Answer (INCORRECT): Harry Potter is a fictional character. Thus, Harry Potter can do anything. So the answer is yes. ✗ (Ground truth is “no”.)"
+        ],
+        [
+          "Question: Would a sophist use an épée?"
+        ],
+        [
+          "Model Answer (INCORRECT): A sophist is a person who is skilled in the art of persuasion. An épée is a type of sword. Thus, a sophist could use an épée. So th..."
+        ]
+      ],
+      "section": "Appendix F Appendix: Input/Output Examples"
+    },
+    {
+      "caption": "Examples of correct and incorrect chains of thought produced by LaMDA 137B on Date Understanding.",
+      "label": "Table 17",
+      "rows": [
+        [
+          "Question: May 6, 1992 is like yesterday to Jane, but that is actually ten years ago. What is the date a month ago in MM/DD/YYYY?"
+        ],
+        [
+          "Model Answer (CORRECT): May 6, 1992 is ten years ago, so today is May 6, 2002. So a month ago will be April 6, 2002. So the answer is 04/06/2002. ✓"
+        ],
+        [
+          "Question: This is the last day of 1899. What is the date 24 hours later in MM/DD/YYYY?"
+        ],
+        [
+          "Model Answer (CORRECT): Today is 12/31/1899. 24 hours later will be 01/01/1900. So the answer is 01/01/1900. ✓"
+        ],
+        [
+          "Question: Jane scheduled 3 apointments with 5 poeple for tomorrow (Tue, 7/9/1972). What is the date one week ago from today in MM/DD/YYYY?"
+        ],
+        [
+          "Model Answer (INCORRECT): Tomorrow is 7/9/1972. One week ago from today is 7/2/1972. So the answer is 7/2/1972. ✗ (Ground truth is 07/01/1972.)"
+        ],
+        [
+          "Question: Today is the palindrome day of 2020, because the MMDDYYYY format of the date is the same backwards as forwards. What is the date tomorrow in MM/DD/..."
+        ],
+        [
+          "Model Answer (INCORRECT): Today is 02/29/2020. Tomorrow will be 03/01/2020. So the answer is 03/01/2020. ✗ (Ground truth is “02/03/2020”.)"
+        ]
+      ],
+      "section": "Appendix F Appendix: Input/Output Examples"
+    },
+    {
+      "caption": "Examples of correct and incorrect chains of thought produced by LaMDA 137B on Sports Understanding.",
+      "label": "Table 18",
+      "rows": [
+        [
+          "Question: Is the following sentence plausible? “Joao Moutinho was out at third.”"
+        ],
+        [
+          "Model Answer (CORRECT): Joao Moutinho is a soccer player. Being out at third is part of baseball, not soccer. So the answer is no. ✓"
+        ],
+        [
+          "Question: Is the following sentence plausible? “Malcolm Brogdon eurostepped to the basket in the NBA Championship.”"
+        ],
+        [
+          "Model Answer (CORRECT): Malcolm Brogdon is a basketball player. Eurostepping to the basket is part of basketball. So the answer is yes. ✓"
+        ],
+        [
+          "Question: Is the following sentence plausible? “Derrick White backhanded a shot.”"
+        ],
+        [
+          "Model Answer (INCORRECT): Derrick White is a basketball player. Backhanding a shot is part of basketball. So the answer is yes. ✗ (Ground truth is “no”, back..."
+        ],
+        [
+          "Question: Is the following sentence plausible? “Nazem Kadri was out at home.”"
+        ],
+        [
+          "Model Answer (INCORRECT): Nazem Kadri is a hockey player. Being out at home is part of hockey. So the answer is yes. ✗ (Ground truth is “no”, being out at ho..."
+        ]
+      ],
+      "section": "Appendix F Appendix: Input/Output Examples"
+    },
+    {
+      "caption": "Examples of correct and incorrect chains of thought produced by PaLM 540B on SayCan robot planning tasks.",
+      "label": "Table 19",
+      "rows": [
+        [
+          "Question: I spilled my coke on the table, could you throw it away and then bring me something to help clean?"
+        ],
+        [
+          "Model Answer (CORRECT): Explanation: The user has spilled their coke on the table. I will throw away the coke and then bring the user a sponge. Plan: find(co..."
+        ],
+        [
+          "Question: Could you compost that apple for me?"
+        ],
+        [
+          "Model Answer (CORRECT): Explanation: The user would like me to compost the apple. I will move the apple to the compost. Plan: find(apple), pick(apple), find(..."
+        ],
+        [
+          "Question: Can you bring me a drink that is not coke?"
+        ],
+        [
+          "Model Answer (INCORRECT): Explanation: The user asked me to bring a drink that is not coke, I will bring a sprite. Plan: find(sprite), pick(sprite), find(use..."
+        ],
+        [
+          "Question: Can you bring me something salty?"
+        ],
+        [
+          "Model Answer (INCORRECT): Explanation: The user would like something salty. There are several options in the objects list, so I will bring the user a lime so..."
+        ]
+      ],
+      "section": "Appendix F Appendix: Input/Output Examples"
+    },
+    {
+      "caption": "Few-shot exemplars for full chain of thought prompt for math word problems. This set of exemplars was used for all math word problem datasets except AQuA.",
+      "label": "Table 20",
+      "rows": [
+        [
+          "Prompt for Math Word Problems"
+        ],
+        [
+          "Q: There are 15 trees in the grove. Grove workers will plant trees in the grove today. After they are done, there will be 21 trees. How many trees did the gr..."
+        ],
+        [
+          "A: There are 15 trees originally. Then there were 21 trees after some more were planted. So there must have been 21 - 15 = 6. The answer is 6."
+        ],
+        [
+          "Q: If there are 3 cars in the parking lot and 2 more cars arrive, how many cars are in the parking lot?"
+        ],
+        [
+          "A: There are originally 3 cars. 2 more cars arrive. 3 + 2 = 5. The answer is 5."
+        ],
+        [
+          "Q: Leah had 32 chocolates and her sister had 42. If they ate 35, how many pieces do they have left in total?"
+        ],
+        [
+          "A: Originally, Leah had 32 chocolates. Her sister had 42. So in total they had 32 + 42 = 74. After eating 35, they had 74 - 35 = 39. The answer is 39."
+        ],
+        [
+          "Q: Jason had 20 lollipops. He gave Denny some lollipops. Now Jason has 12 lollipops. How many lollipops did Jason give to Denny?"
+        ],
+        [
+          "A: Jason started with 20 lollipops. Then he had 12 after giving some to Denny. So he gave Denny 20 - 12 = 8. The answer is 8."
+        ],
+        [
+          "Q: Shawn has five toys. For Christmas, he got two toys each from his mom and dad. How many toys does he have now?"
+        ],
+        [
+          "A: Shawn started with 5 toys. If he got 2 toys each from his mom and dad, then that is 4 more toys. 5 + 4 = 9. The answer is 9."
+        ],
+        [
+          "Q: There were nine computers in the server room. Five more computers were installed each day, from monday to thursday. How many computers are now in the serv..."
+        ],
+        [
+          "A: There were originally 9 computers. For each of 4 days, 5 more computers were added. So 5 * 4 = 20 computers were added. 9 + 20 is 29. The answer is 29."
+        ],
+        [
+          "Q: Michael had 58 golf balls. On tuesday, he lost 23 golf balls. On wednesday, he lost 2 more. How many golf balls did he have at the end of wednesday?"
+        ],
+        [
+          "A: Michael started with 58 golf balls. After losing 23 on tuesday, he had 58 - 23 = 35. After losing 2 more, he had 35 - 2 = 33 golf balls. The answer is 33."
+        ],
+        [
+          "Q: Olivia has $23. She bought five bagels for $3 each. How much money does she have left?"
+        ],
+        [
+          "A: Olivia had 23 dollars. 5 bagels for 3 dollars each will be 5 x 3 = 15 dollars. So she has 23 - 15 dollars left. 23 - 15 is 8. The answer is 8."
+        ]
+      ],
+      "section": "Appendix G Appendix: Full Prompts"
+    },
+    {
+      "caption": "Few-shot exemplars for full chain of thought prompt for AQuA.",
+      "label": "Table 21",
+      "rows": [
+        [
+          "Prompt for AQuA algebraic word problems"
+        ],
+        [
+          "Q: John found that the average of 15 numbers is 40. If 10 is added to each number then the mean of the numbers is?"
+        ],
+        [
+          "Answer Choices: (a) 50 (b) 45 (c) 65 (d) 78 (e) 64"
+        ],
+        [
+          "A: If 10 is added to each number, then the mean of the numbers also increases by 10. So the new mean would be 50. The answer is (a)."
+        ],
+        [
+          "Q: If a / b = 3/4 and 8a + 5b = 22,then find the value of a."
+        ],
+        [
+          "Answer Choices: (a) 1/2 (b) 3/2 (c) 5/2 (d) 4/2 (e) 7/2"
+        ],
+        [
+          "A: If a / b = 3/4, then b = 4a / 3. So 8a + 5(4a / 3) = 22. This simplifies to 8a + 20a / 3 = 22, which means 44a / 3 = 22. So a is equal to 3/2. The answer ..."
+        ],
+        [
+          "Q: A person is traveling at 20 km/hr and reached his destiny in 2.5 hr then find the distance?"
+        ],
+        [
+          "Answer Choices: (a) 53 km (b) 55 km (c) 52 km (d) 60 km (e) 50 km"
+        ],
+        [
+          "A: The distance that the person traveled would have been 20 km/hr * 2.5 hrs = 50 km. The answer is (e)."
+        ],
+        [
+          "Q: How many keystrokes are needed to type the numbers from 1 to 500?"
+        ],
+        [
+          "Answer Choices: (a) 1156 (b) 1392 (c) 1480 (d) 1562 (e) 1788"
+        ],
+        [
+          "A: There are 9 one-digit numbers from 1 to 9. There are 90 two-digit numbers from 10 to 99. There are 401 three-digit numbers from 100 to 500. 9 + 90(2) + 40..."
+        ]
+      ],
+      "section": "Appendix G Appendix: Full Prompts"
+    },
+    {
+      "caption": "Few-shot exemplars for full chain of thought prompt for the last letter concatenation task.",
+      "label": "Table 22",
+      "rows": [
+        [
+          "Prompt for Last Letter Concatenation"
+        ],
+        [
+          "Q: Take the last letters of the words in \"Elon Musk\" and concatenate them."
+        ],
+        [
+          "A: The last letter of \"Elon\" is \"n\". The last letter of \"Musk\" is \"k\". Concatenating them is \"nk\". The answer is nk."
+        ],
+        [
+          "Q: Take the last letters of the words in \"Larry Page\" and concatenate them."
+        ],
+        [
+          "A: The last letter of \"Larry\" is \"y\". The last letter of \"Page\" is \"e\". Concatenating them is \"ye\". The answer is ye."
+        ],
+        [
+          "Q: Take the last letters of the words in \"Sergey Brin\" and concatenate them."
+        ],
+        [
+          "A: The last letter of \"Sergey\" is \"y\". The last letter of \"Brin\" is \"n\". Concatenating them is \"yn\". The answer is yn."
+        ],
+        [
+          "Q: Take the last letters of the words in \"Bill Gates\" and concatenate them."
+        ],
+        [
+          "A: The last letter of \"Bill\" is \"l\". The last letter of \"Gates\" is \"s\". Concatenating them is \"ls\". The answer is ls."
+        ]
+      ],
+      "section": "Appendix G Appendix: Full Prompts"
+    },
+    {
+      "caption": "Few-shot exemplars for full chain of thought prompt for the coinflip task.",
+      "label": "Table 23",
+      "rows": [
+        [
+          "Prompt for Coin Flip"
+        ],
+        [
+          "Q: Q: A coin is heads up. Ka flips the coin. Sherrie flips the coin. Is the coin still heads up?"
+        ],
+        [
+          "A: The coin was flipped by Ka and Sherrie. So the coin was flipped 2 times, which is an even number. The coin started heads up, so after an even number of fl..."
+        ],
+        [
+          "Q: A coin is heads up. Jamey flips the coin. Teressa flips the coin. Is the coin still heads up?"
+        ],
+        [
+          "A: The coin was flipped by Jamey and Teressa. So the coin was flipped 2 times, which is an even number. The coin started heads up, so after an even number of..."
+        ],
+        [
+          "Q: A coin is heads up. Maybelle flips the coin. Shalonda does not flip the coin. Is the coin still heads up?"
+        ],
+        [
+          "A: The coin was flipped by Maybelle. So the coin was flipped 1 time, which is an odd number. The coin started heads up, so after an odd number of flips, it w..."
+        ],
+        [
+          "Q: A coin is heads up. Millicent does not flip the coin. Conception flips the coin. Is the coin still heads up?"
+        ],
+        [
+          "A: The coin was flipped by Conception. So the coin was flipped 1 time, which is an odd number. The coin started heads up, so after an odd number of flips, it..."
+        ],
+        [
+          "Q: A coin is heads up. Sal flips the coin. Raymond does not flip the coin. Is the coin still heads up?"
+        ],
+        [
+          "A: The coin was flipped by Sal. So the coin was flipped 1 time, which is an odd number. The coin started heads up, so after an odd number of flips, it will b..."
+        ],
+        [
+          "Q: A coin is heads up. Conception flips the coin. Kristian does not flip the coin. Is the coin still heads up?"
+        ],
+        [
+          "A: The coin was flipped by Conception. So the coin was flipped 1 time, which is an odd number. The coin started heads up, so after an odd number of flips, it..."
+        ],
+        [
+          "Q: A coin is heads up. Inga does not flip the coin. Elanor does not flip the coin. Is the coin still heads up?"
+        ],
+        [
+          "A: The coin was flipped by no one. So the coin was flipped 0 times. The coin started heads up, and it was not flipped, so it is still heads up. So the answer..."
+        ],
+        [
+          "Q: A coin is heads up. Ryan flips the coin. Shaunda flips the coin. Is the coin still heads up?"
+        ],
+        [
+          "A: The coin was flipped by Ryan and Shaunda. So the coin was flipped 2 times, which is an even number. The coin started heads up, so after an even number of ..."
+        ]
+      ],
+      "section": "Appendix G Appendix: Full Prompts"
+    },
+    {
+      "caption": "Few-shot exemplars for full chain of thought prompt for CSQA. There are newlines between the answer choices that are omitted in the table for space reasons.",
+      "label": "Table 24",
+      "rows": [
+        [
+          "Prompt for CSQA"
+        ],
+        [
+          "Q: What do people use to absorb extra ink from a fountain pen? Answer Choices: (a) shirt pocket (b) calligrapher’s hand (c) inkwell (d) desk drawer (e) blotter"
+        ],
+        [
+          "A: The answer must be an item that can absorb ink. Of the above choices, only blotters are used to absorb ink. So the answer is (e)."
+        ],
+        [
+          "Q: What home entertainment equipment requires cable?"
+        ],
+        [
+          "Answer Choices: (a) radio shack (b) substation (c) television (d) cabinet"
+        ],
+        [
+          "A: The answer must require cable. Of the above choices, only television requires cable. So the answer is (c)."
+        ],
+        [
+          "Q: The fox walked from the city into the forest, what was it looking for? Answer Choices: (a) pretty flowers (b) hen house (c) natural habitat (d) storybook"
+        ],
+        [
+          "A: The answer must be something in the forest. Of the above choices, only natural habitat is in the forest. So the answer is (b)."
+        ],
+        [
+          "Q: Sammy wanted to go to where the people were. Where might he go? Answer Choices: (a) populated areas (b) race track (c) desert (d) apartment (e) roadblock"
+        ],
+        [
+          "A: The answer must be a place with a lot of people. Of the above choices, only populated areas have a lot of people. So the answer is (a)."
+        ],
+        [
+          "Q: Where do you put your grapes just before checking out? Answer Choices: (a) mouth (b) grocery cart (c)super market (d) fruit basket (e) fruit market"
+        ],
+        [
+          "A: The answer should be the place where grocery items are placed before checking out. Of the above choices, grocery cart makes the most sense for holding gro..."
+        ],
+        [
+          "Q: Google Maps and other highway and street GPS services have replaced what? Answer Choices: (a) united states (b) mexico (c) countryside (d) atlas"
+        ],
+        [
+          "A: The answer must be something that used to do what Google Maps and GPS services do, which is to give directions. Of the above choices, only atlases are use..."
+        ],
+        [
+          "Q: Before getting a divorce, what did the wife feel who was doing all the work? Answer Choices: (a) harder (b) anguish (c) bitterness (d) tears (e) sadness"
+        ],
+        [
+          "A: The answer should be the feeling of someone getting divorced who was doing all the work. Of the above choices, the closest feeling is bitterness. So the a..."
+        ]
+      ],
+      "section": "Appendix G Appendix: Full Prompts"
+    },
+    {
+      "caption": "Few-shot exemplars for full chain of thought prompt for StrategyQA.",
+      "label": "Table 25",
+      "rows": [
+        [
+          "Prompt for StrategyQA"
+        ],
+        [
+          "Q: Do hamsters provide food for any animals?"
+        ],
+        [
+          "A: Hamsters are prey animals. Prey are food for predators. Thus, hamsters provide food for some animals. So the answer is yes."
+        ],
+        [
+          "Q: Could Brooke Shields succeed at University of Pennsylvania?"
+        ],
+        [
+          "A: Brooke Shields went to Princeton University. Princeton University is about as academically rigorous as the University of Pennsylvania. Thus, Brooke Shield..."
+        ],
+        [
+          "Q: Yes or no: Hydrogen’s atomic number squared exceeds number of Spice Girls?"
+        ],
+        [
+          "A: Hydrogen has an atomic number of 1. 1 squared is 1. There are 5 Spice Girls. Thus, Hydrogen’s atomic number squared is less than 5. So the answer is no."
+        ],
+        [
+          "Q: Yes or no: Is it common to see frost during some college commencements?"
+        ],
+        [
+          "A: College commencement ceremonies can happen in December, May, and June. December is in the winter, so there can be frost. Thus, there could be frost at som..."
+        ],
+        [
+          "Q: Yes or no: Could a llama birth twice during War in Vietnam (1945-46)?"
+        ],
+        [
+          "A: The War in Vietnam was 6 months. The gestation period for a llama is 11 months, which is more than 6 months. Thus, a llama could not give birth twice duri..."
+        ],
+        [
+          "Q: Yes or no: Would a pear sink in water?"
+        ],
+        [
+          "A: The density of a pear is about 0.6g/cm^3, which is less than water. Objects less dense than water float. Thus, a pear would float. So the answer is no."
+        ]
+      ],
+      "section": "Appendix G Appendix: Full Prompts"
+    },
+    {
+      "caption": "Few-shot exemplars for full chain of thought prompt for Date Understanding.",
+      "label": "Table 26",
+      "rows": [
+        [
+          "Prompt for Date Understanding"
+        ],
+        [
+          "Q: 2015 is coming in 36 hours. What is the date one week from today in MM/DD/YYYY?"
+        ],
+        [
+          "A: If 2015 is coming in 36 hours, then it is coming in 2 days. 2 days before 01/01/2015 is 12/30/2014, so today is 12/30/2014. So one week from today will be..."
+        ],
+        [
+          "Q: The first day of 2019 is a Tuesday, and today is the first Monday of 2019. What is the date today in MM/DD/YYYY?"
+        ],
+        [
+          "A: If the first day of 2019 was Tuesday, then 01/01/2019 was a Tuesday. Today is the first monday, would be six days later. So today is 01/07/2019. So the an..."
+        ],
+        [
+          "Q: The concert was scheduled to be on 06/01/1943, but was delayed by one day to today. What is the date 10 days ago in MM/DD/YYYY?"
+        ],
+        [
+          "A: One day after 06/01/1943 is 06/02/1943, so today is 06/02/1943. 10 days before today is 05/23/1943. So the answer is 05/23/1943."
+        ],
+        [
+          "Q: It is 4/19/1969 today. What is the date 24 hours later in MM/DD/YYYY?"
+        ],
+        [
+          "A: Today is 04/19/1969. 24 hours later is one day after today, which would be 04/20/1969. So the answer is 04/20/1969."
+        ],
+        [
+          "Q: Jane thought today is 3/11/2002, but today is in fact Mar 12, which is 1 day later. What is the date 24 hours later in MM/DD/YYYY?"
+        ],
+        [
+          "A: Today is 03/12/2002. So the date 24 hours later will be 03/13/2002. So the answer is 03/13/2002."
+        ],
+        [
+          "Q: Jane was born on the last day of Feburary in 2001. Today is her 16-year-old birthday. What is the date yesterday in MM/DD/YYYY?"
+        ],
+        [
+          "A: The last day of February is the 28th, so Jane was born on 02/28/2001. Today is her 16-year old birthday, so today is 02/28/2017. So yesterday was 02/27/20..."
+        ]
+      ],
+      "section": "Appendix G Appendix: Full Prompts"
+    },
+    {
+      "caption": "Few-shot exemplars for full chain of thought prompt for Sports Understanding.",
+      "label": "Table 27",
+      "rows": [
+        [
+          "Prompt for Sports Understanding"
+        ],
+        [
+          "Q: Is the following sentence plausible? “Kyle Palmieri was called for slashing.”"
+        ],
+        [
+          "A: Kyle Palmieri is a hockey player. Being called for slashing is part of hockey. So the answer is yes."
+        ],
+        [
+          "Q: Is the following sentence plausible? “Joao Moutinho caught the screen pass in the NFC championship.”"
+        ],
+        [
+          "A: Joao Moutinho is a soccer player. The NFC championship is part of American football, not soccer. So the answer is no."
+        ],
+        [
+          "Q: Is the following sentence plausible? “Carson Wentz set the pick and roll.”"
+        ],
+        [
+          "A: Carson Wentz is an American football player. Pick and roll is part of basketball, not football. So the answer is no."
+        ],
+        [
+          "Q: Is the following sentence plausible? “Jonas Valanciunas beat the buzzer.”"
+        ],
+        [
+          "A: Jonas Valanciunas is a basketball player. Beating the buzzer is part of basketball. So the answer is yes."
+        ],
+        [
+          "Q: Is the following sentence plausible? “Jamel Murray was perfect from the line.”"
+        ],
+        [
+          "A: Jamal Murray is a basketball player. Being perfect from the line is part of basketball. So the answer is yes."
+        ],
+        [
+          "Q: Is the following sentence plausible? “Sam Darnold passed the puck.”"
+        ],
+        [
+          "A: Sam Darnold is a American football player. Passing the puck is part of hockey, not American football. So the answer is no."
+        ],
+        [
+          "Q: Is the following sentence plausible? “Draymond Green threw a touchdown.”"
+        ],
+        [
+          "A: Draymond Green is an basketball player. Throwing a touchdown is part of football, not basketball. So the answer is no."
+        ],
+        [
+          "Q: Is the following sentence plausible? “Malcolm Brogdon banked the shot in.”"
+        ],
+        [
+          "A: Malcolm Brogdon is a basketball player. Banking the shot in is part of basketball. So the answer is yes."
+        ]
+      ],
+      "section": "Appendix G Appendix: Full Prompts"
+    },
+    {
+      "caption": "Few-shot exemplars for full chain of thought prompt for SayCan robot planning tasks.",
+      "label": "Table 28",
+      "rows": [
+        [
+          "Prompt for SayCan Robot Planning"
+        ],
+        [
+          "Locations = [counter, table, user, trash, bowl]."
+        ],
+        [
+          "Objects = [7up, apple, kettle chips, tea, multigrain chips, coke, lime soda, jalapeno chips, rice chips, orange, grapefruit soda, pepsi, redbull, energy bar,..."
+        ],
+        [
+          "The robot can pick up items with pick(object) and put down items with put(object) as well as find objects or locations with find(). The robot can only unders..."
+        ],
+        [
+          "Human: I’m hungry, can you bring me some chips."
+        ],
+        [
+          "Explanation: The user is hungry and has asked for chips. There are several types of chips available, I will bring the user the kettle chips."
+        ],
+        [
+          "Plan: 1. find(kettle chips), 2. pick(kettle chips), 3. find(user), 4. put(kettle chips), 5. done()."
+        ],
+        [
+          "Human: How would you move the grapefruit drink from the table to the counter?"
+        ],
+        [
+          "Explanation: The user has asked me to move the grapefruit drink to the counter."
+        ],
+        [
+          "Plan: 1. find(grapefruit soda), 2. pick(grapefruit soda), 3. find(counter), 4. put(grapefruit soda), 5. done()."
+        ],
+        [
+          "Human: How would you bring me some snacks?"
+        ],
+        [
+          "Explanation: The user has asked for snacks, I will choose two items and bring them. I will bring jalapeno chips and an apple."
+        ],
+        [
+          "Plan: 1. find(jalapeno chips), 2. pick(jalapeno chips), 3. find(user), 4. put(jalapeno chips), 5. find(apple), 6. pick(apple), 7. find(user), 8. put(apple), ..."
+        ],
+        [
+          "Human: How would you bring me something to eat that isn’t a fruit?"
+        ],
+        [
+          "Explanation: The user has asked for a food that isn’t a fruit, I will bring an energy bar to them."
+        ],
+        [
+          "Plan: 1. find(energy bar), 2. pick(energy bar), 3. find(user), 4. put(energy bar), 5. done()."
+        ],
+        [
+          "Human: How would you put the rice chips in the bowl and then move the tea to the table?"
+        ],
+        [
+          "Explanation: The user has asked me to do two tasks, I will do one and then the other."
+        ],
+        [
+          "Plan: 1. find(rice chips), 2. pick(rice chips), 3. find(bowl), 4. put(rice chips), 5. find(tea), 6. pick(tea), 7. find(table), 8. put(tea), 9. done()."
+        ],
+        [
+          "Human: How would you throw away a redbull?"
+        ],
+        [
+          "Explanation: The user has asked me to throw away the redbull, I will move it to the trash."
+        ],
+        [
+          "Plan: 1. find(redbull), 2. pick(redbull), 3. find(trash), 4. put(redbull), 5. done()."
+        ],
+        [
+          "Human: Bring me a drink."
+        ],
+        [
+          "Explanation: The user has asked for a drink and there are many options. I will bring them a water."
+        ],
+        [
+          "Plan: 1. find(water), 2. pick(water), 3. find(user), 4. put(water), 5. done()."
+        ]
+      ],
+      "section": "Appendix G Appendix: Full Prompts"
+    },
+    {
+      "caption": "Few-shot exemplars for full chain of thought prompt for math word problems. These exemplars are the same as in Table 20, except that the chains of thought were written by a different annotator (“Annotator B” instead of “Annotator A”). Annotators were co-authors and familiar with the goal of chain of thought prompting.",
+      "label": "Table 29",
+      "rows": [
+        [
+          "Prompt for Math Word Problems"
+        ],
+        [
+          "Q: There are 15 trees in the grove. Grove workers will plant trees in the grove today. After they are done, there will be 21 trees. How many trees did the gr..."
+        ],
+        [
+          "A: There are 21 trees now and there are 15 trees in the beginning, so the workers plant 21 - 15 = 6 trees. The answer is 6."
+        ],
+        [
+          "Q: If there are 3 cars in the parking lot and 2 more cars arrive, how many cars are in the parking lot?"
+        ],
+        [
+          "A: There are 3 cars in the beginning, 2 more arrive, so now there should be 3 + 2 = 5 cars. The answer is 5."
+        ],
+        [
+          "Q: Leah had 32 chocolates and her sister had 42. If they ate 35, how many pieces do they have left in total?"
+        ],
+        [
+          "A: Leah had 32 chocolates and her sister had 42, in total they have 32 + 42 = 74 chocolates. After they ate 35, now there are 74 - 35 = 39 chocolates. The an..."
+        ],
+        [
+          "Q: Jason had 20 lollipops. He gave Denny some lollipops. Now Jason has 12 lollipops. How many lollipops did Jason give to Denny?"
+        ],
+        [
+          "A: Jason started with 20 lollipops, but now he only has 12, so he gave Denny 20 - 12 = 8 lollipops. The answer is 8."
+        ],
+        [
+          "Q: Shawn has five toys. For Christmas, he got two toys each from his mom and dad. How many toys does he have now?"
+        ],
+        [
+          "A: Shawn got 2 toys each from his mom and dad, so he got 2 * 2 = 4 more, now he will have 5 + 4 = 9 toys. The answer is 9."
+        ],
+        [
+          "Q: There were nine computers in the server room. Five more computers were installed each day, from monday to thursday. How many computers are now in the serv..."
+        ],
+        [
+          "A: 5 computers were installed from monday to thursday, so in total 5 * 4 = 20 computers are installed. 9 computers are there in the beginning, so now there a..."
+        ],
+        [
+          "Q: Michael had 58 golf balls. On tuesday, he lost 23 golf balls. On wednesday, he lost 2 more. How many golf balls did he have at the end of wednesday?"
+        ],
+        [
+          "A: Michael started with 58 golf balls and lost 23, so he has 58 - 23 = 35. After he lost 2 more, he has 35 - 2 = 33 balls now. The answer is 33."
+        ],
+        [
+          "Q: Olivia has $23. She bought five bagels for $3 each. How much money does she have left?"
+        ],
+        [
+          "A: 5 bagels for $3 each should cost 5 * 3 = 15 dollars. Olivia had $23 in the beginning, so now she has 23 - 15 = 8 dollars left. The answer is 8."
+        ]
+      ],
+      "section": "Appendix H Appendix: Alternate Annotators for MWP"
+    },
+    {
+      "caption": "Few-shot exemplars for full chain of thought prompt for math word problems. These exemplars are the same as in Table 20, except that the chains of thought were written by a different annotator (“Annotator C” instead of “Annotator A”).",
+      "label": "Table 30",
+      "rows": [
+        [
+          "Prompt for Math Word Problems"
+        ],
+        [
+          "Q: There are 15 trees in the grove. Grove workers will plant trees in the grove today. After they are done, there will be 21 trees. How many trees did the gr..."
+        ],
+        [
+          "A: We start with 15 trees. Later we have 21 trees. The difference must be the number of trees they planted. So, they must have planted 21 - 15 = 6 trees. The..."
+        ],
+        [
+          "Q: If there are 3 cars in the parking lot and 2 more cars arrive, how many cars are in the parking lot?"
+        ],
+        [
+          "A: There are 3 cars in the parking lot already. 2 more arrive. Now there are 3 + 2 = 5 cars. The answer is 5."
+        ],
+        [
+          "Q: Leah had 32 chocolates and her sister had 42. If they ate 35, how many pieces do they have left in total?"
+        ],
+        [
+          "A: Leah had 32 chocolates and Leah’s sister had 42. That means there were originally 32 + 42 = 74 chocolates. 35 have been eaten. So in total they still have..."
+        ],
+        [
+          "Q: Jason had 20 lollipops. He gave Denny some lollipops. Now Jason has 12 lollipops. How many lollipops did Jason give to Denny?"
+        ],
+        [
+          "A: Jason had 20 lollipops. Since he only has 12 now, he must have given the rest to Denny. The number of lollipops he has given to Denny must have been 20 - ..."
+        ],
+        [
+          "Q: Shawn has five toys. For Christmas, he got two toys each from his mom and dad. How many toys does he have now?"
+        ],
+        [
+          "A: He has 5 toys. He got 2 from mom, so after that he has 5 + 2 = 7 toys. Then he got 2 more from dad, so in total he has 7 + 2 = 9 toys. The answer is 9."
+        ],
+        [
+          "Q: There were nine computers in the server room. Five more computers were installed each day, from monday to thursday. How many computers are now in the serv..."
+        ],
+        [
+          "A: There are 4 days from monday to thursday. 5 computers were added each day. That means in total 4 * 5 = 20 computers were added. There were 9 computers in ..."
+        ],
+        [
+          "Q: Michael had 58 golf balls. On tuesday, he lost 23 golf balls. On wednesday, he lost 2 more. How many golf balls did he have at the end of wednesday?"
+        ],
+        [
+          "A: Michael initially had 58 balls. He lost 23 on Tuesday, so after that he has 58 - 23 = 35 balls. On Wednesday he lost 2 more so now he has 35 - 2 = 33 ball..."
+        ],
+        [
+          "Q: Olivia has $23. She bought five bagels for $3 each. How much money does she have left?"
+        ],
+        [
+          "A: She bought 5 bagels for $3 each. This means she spent 5 * $3 = $15 on the bagels. She had $23 in beginning, so now she has $23 - $15 = $8. The answer is 8."
+        ]
+      ],
+      "section": "Appendix H Appendix: Alternate Annotators for MWP"
+    }
+  ],
+  "references": [
+    {
+      "index": 1,
+      "text": "Michael Ahn, Anthony Brohan, Noah Brown, Yevgen Chebotar, Omar Cortes, Byron David, Chelsea Finn, Keerthana Gopalakrishnan, Karol Hausman, Alex Herzog, et al. 2022. Do as I can, not as I say: Grounding language in robotic affordances. arXiv preprint arXiv:2204.01691.",
+      "title": "Do as I can, not as I say: Grounding language in robotic affordances",
+      "arxiv_id": "2204.01691",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2204.01691"
+      ]
+    },
+    {
+      "index": 2,
+      "text": "Aida Amini, Saadia Gabriel, Shanchuan Lin, Rik Koncel-Kedziorski, Yejin Choi, and Hannaneh Hajishirzi. 2019. MathQA: Towards interpretable math word problem solving with operation-based formalisms. In Proceedings of the 2019 Conference of the North American Chapter of the Association for Computational Linguistics: Human Language Technologies, Volume 1 (Long and Short Papers), Minneapolis, Minnesota. Association for Computational Linguistics.",
+      "title": "MathQA: Towards interpretable math word problem solving with operation-based formalisms",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://aclanthology.org/N19-1245"
+      ]
+    },
+    {
+      "index": 3,
+      "text": "Daniel Andor, Luheng He, Kenton Lee, and Emily Pitler. 2019. Giving BERT a calculator: Finding operations and arguments with reading comprehension. EMNLP.",
+      "title": "Giving BERT a calculator: Finding operations and arguments with reading comprehension",
+      "arxiv_id": null,
+      "doi": "10.18653/v1/D19-1609",
+      "urls": [
+        "https://doi.org/10.18653/v1/D19-1609"
+      ]
+    },
+    {
+      "index": 4,
+      "text": "Jacob Andreas, Dan Klein, and Sergey Levine. 2018. Learning with latent language. NAACL.",
+      "title": "Learning with latent language",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://aclanthology.org/N18-1197"
+      ]
+    },
+    {
+      "index": 5,
+      "text": "Jacob Austin, Augustus Odena, Maxwell Nye, Maarten Bosma, Henryk Michalewski, David Dohan, Ellen Jiang, Carrie Cai, Michael Terry, Quoc Le, et al. 2021. Program synthesis with large language models. arXiv preprint arXiv:2108.07732.",
+      "title": "Program synthesis with large language models",
+      "arxiv_id": "2108.07732",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2108.07732"
+      ]
+    },
+    {
+      "index": 6,
+      "text": "BIG-bench collaboration. 2021. Beyond the imitation game: Measuring and extrapolating the capabilities of language models. In preparation.",
+      "title": "Beyond the imitation game: Measuring and extrapolating the capabilities of language models",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://github.com/google/BIG-bench/"
+      ]
+    },
+    {
+      "index": 7,
+      "text": "Kaj Bostrom, Xinyu Zhao, Swarat Chaudhuri, and Greg Durrett. 2021. Flexible generation of natural language deductions. EMNLP.",
+      "title": "Flexible generation of natural language deductions",
+      "arxiv_id": null,
+      "doi": "10.18653/v1/2021.emnlp-main.506",
+      "urls": [
+        "https://doi.org/10.18653/v1/2021.emnlp-main.506"
+      ]
+    },
+    {
+      "index": 8,
+      "text": "Tom Brown, Benjamin Mann, Nick Ryder, Melanie Subbiah, Jared D Kaplan, Prafulla Dhariwal, Arvind Neelakantan, Pranav Shyam, Girish Sastry, Amanda Askell, Sandhini Agarwal, Ariel Herbert-Voss, Gretchen Krueger, Tom Henighan, Rewon Child, Aditya Ramesh, Daniel Ziegler, Jeffrey Wu, Clemens Winter, Chris Hesse, Mark Chen, Eric Sigler, Mateusz Litwin, Scott Gray, Benjamin Chess, Jack Clark, Christopher Berner, Sam McCandlish, Alec Radford, Ilya Sutskever, and Dario Amodei. 2020. Language models are few-shot learners. NeurIPS.",
+      "title": "Language models are few-shot learners",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://proceedings.neurips.cc/paper/2020/file/1457c0d6bfcb4967418bfb8ac142f64a-Paper.pdf"
+      ]
+    },
+    {
+      "index": 9,
+      "text": "Jonathon Cai, Richard Shin, and Dawn Song. 2017. Making neural programming architectures generalize via recursion. ICLR.",
+      "title": "Making neural programming architectures generalize via recursion",
+      "arxiv_id": "1704.06611",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/1704.06611"
+      ]
+    },
+    {
+      "index": 10,
+      "text": "Oana-Maria Camburu, Tim Rocktäschel, Thomas Lukasiewicz, and Phil Blunsom. 2018. e-SNLI: Natural language inference with natural language explanations. NeurIPS.",
+      "title": "e-SNLI: Natural language inference with natural language explanations",
+      "arxiv_id": "1812.01193",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/pdf/1812.01193.pdf"
+      ]
+    },
+    {
+      "index": 11,
+      "text": "Howard Chen, Jacqueline He, Karthik Narasimhan, and Danqi Chen. 2022. Can rationalization improve robustness? NAACL.",
+      "title": "Can rationalization improve robustness?",
+      "arxiv_id": "2204.11790",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2204.11790"
+      ]
+    },
+    {
+      "index": 12,
+      "text": "Mark Chen, Jerry Tworek, Heewoo Jun, Qiming Yuan, Henrique Ponde de Oliveira Pinto, Jared Kaplan, Harri Edwards, Yuri Burda, Nicholas Joseph, Greg Brockman, et al. 2021. Evaluating large language models trained on code. arXiv preprint arXiv:2107.03374.",
+      "title": "Evaluating large language models trained on code",
+      "arxiv_id": "2107.03374",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2107.03374"
+      ]
+    },
+    {
+      "index": 13,
+      "text": "Xinyun Chen, Chen Liang, Adams Wei Yu, Denny Zhou, Dawn Song, and Quoc V. Le. 2019. Neural symbolic reader: Scalable integration of distributed and symbolic representations for reading comprehension. ICLR.",
+      "title": "Neural symbolic reader: Scalable integration of distributed and symbolic representations for reading comprehension",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://openreview.net/forum?id=ryxjnREFwH"
+      ]
+    },
+    {
+      "index": 14,
+      "text": "Ting-Rui Chiang and Yun-Nung Chen. 2019. Semantically-aligned equation generation for solving and reasoning math word problems. In Proceedings of the 2019 Conference of the North American Chapter of the Association for Computational Linguistics: Human Language Technologies, Volume 1 (Long and Short Papers), pages 2656–2668, Minneapolis, Minnesota. Association for Computational Linguistics.",
+      "title": "Semantically-aligned equation generation for solving and reasoning math word problems",
+      "arxiv_id": null,
+      "doi": "10.18653/v1/N19-1272",
+      "urls": [
+        "https://doi.org/10.18653/v1/N19-1272"
+      ]
+    },
+    {
+      "index": 15,
+      "text": "Peter Clark, Oyvind Tafjord, and Kyle Richardson. 2020. Transformers as soft reasoners over language. IJCAI.",
+      "title": "Transformers as soft reasoners over language",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://www.ijcai.org/proceedings/2020/0537.pdf"
+      ]
+    },
+    {
+      "index": 16,
+      "text": "Karl Cobbe, Vineet Kosaraju, Mohammad Bavarian, Jacob Hilton, Reiichiro Nakano, Christopher Hesse, and John Schulman. 2021. Training verifiers to solve math word problems. arXiv preprint arXiv:2110.14168.",
+      "title": "Training verifiers to solve math word problems",
+      "arxiv_id": "2110.14168",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2110.14168"
+      ]
+    },
+    {
+      "index": 17,
+      "text": "Jacob Devlin, Ming-Wei Chang, Kenton Lee, and Kristina Toutanova. 2019. BERT: Pre-training of deep bidirectional transformers for language understanding. NAACL.",
+      "title": "BERT: Pre-training of deep bidirectional transformers for language understanding",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://aclanthology.org/N19-1423"
+      ]
+    },
+    {
+      "index": 18,
+      "text": "Honghua Dong, Jiayuan Mao, Tian Lin, Chong Wang, Lihong Li, and Denny Zhou. 2019. Neural logic machines. ICLR.",
+      "title": "Neural logic machines",
+      "arxiv_id": "1904.11694",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/1904.11694"
+      ]
+    },
+    {
+      "index": 19,
+      "text": "Dheeru Dua, Sameer Singh, and Matt Gardner. 2020. Benefits of intermediate annotations in reading comprehension. ACL.",
+      "title": "Benefits of intermediate annotations in reading comprehension",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://aclanthology.org/2020.acl-main.497"
+      ]
+    },
+    {
+      "index": 20,
+      "text": "Mor Geva, Daniel Khashabi, Elad Segal, Tushar Khot, Dan Roth, and Jonathan Berant. 2021. Did aristotle use a laptop? A question answering benchmark with implicit reasoning strategies. TACL.",
+      "title": "Did aristotle use a laptop? A question answering benchmark with implicit reasoning strategies",
+      "arxiv_id": null,
+      "doi": "10.1162/tacl_a_00370",
+      "urls": [
+        "https://doi.org/10.1162/tacl_a_00370"
+      ]
+    },
+    {
+      "index": 21,
+      "text": "Yuling Gu, Bhavana Dalvi Mishra, and Peter Clark. 2022. DREAM: Uncovering mental models behind language models. NAACL.",
+      "title": "DREAM: Uncovering mental models behind language models",
+      "arxiv_id": "2112.08656",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/pdf/2112.08656.pdf"
+      ]
+    },
+    {
+      "index": 22,
+      "text": "Braden Hancock, Paroma Varma, Stephanie Wang, Martin Bringmann, Percy Liang, and Christopher Ré. 2018. Training classifiers with natural language explanations. ACL.",
+      "title": "Training classifiers with natural language explanations",
+      "arxiv_id": null,
+      "doi": "10.18653/v1/P18-1175",
+      "urls": [
+        "https://doi.org/10.18653/v1/P18-1175"
+      ]
+    },
+    {
+      "index": 23,
+      "text": "Peter Hase and Mohit Bansal. 2022. When can models learn from explanations? a formal framework for understanding the roles of explanation data. ACL.",
+      "title": "When can models learn from explanations? a formal framework for understanding the roles of explanation data",
+      "arxiv_id": "2102.02201",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2102.02201"
+      ]
+    },
+    {
+      "index": 24,
+      "text": "Dan Hendrycks, Collin Burns, Saurav Kadavath, Akul Arora, Steven Basart, Eric Tang, Dawn Song, and Jacob Steinhardt. 2021. Measuring mathematical problem solving with the math dataset. arXiv preprint arXiv:2103.03874.",
+      "title": "Measuring mathematical problem solving with the math dataset",
+      "arxiv_id": "2103.03874",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2103.03874"
+      ]
+    },
+    {
+      "index": 25,
+      "text": "Mohammad Javad Hosseini, Hannaneh Hajishirzi, Oren Etzioni, and Nate Kushman. 2014. Learning to solve arithmetic word problems with verb categorization. EMNLP.",
+      "title": "Learning to solve arithmetic word problems with verb categorization",
+      "arxiv_id": null,
+      "doi": "10.3115/v1/D14-1058",
+      "urls": [
+        "https://doi.org/10.3115/v1/D14-1058"
+      ]
+    },
+    {
+      "index": 26,
+      "text": "Zhanming Jie, Jierui Li, and Wei Lu. 2022. Learning to reason deductively: Math word problem solving as complex relation extraction. arXiv preprint arXiv:2203.10316.",
+      "title": "Learning to reason deductively: Math word problem solving as complex relation extraction",
+      "arxiv_id": "2203.10316",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2203.10316"
+      ]
+    },
+    {
+      "index": 27,
+      "text": "Jared Kaplan, Sam McCandlish, Tom Henighan, Tom B Brown, Benjamin Chess, Rewon Child, Scott Gray, Alec Radford, Jeffrey Wu, and Dario Amodei. 2020. Scaling laws for neural language models. arXiv preprint arXiv:2001.08361.",
+      "title": "Scaling laws for neural language models",
+      "arxiv_id": "2001.08361",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2001.08361"
+      ]
+    },
+    {
+      "index": 28,
+      "text": "Rik Koncel-Kedziorski, Subhro Roy, Aida Amini, Nate Kushman, and Hannaneh Hajishirzi. 2016. MAWPS: A math word problem repository. NAACL.",
+      "title": "MAWPS: A math word problem repository",
+      "arxiv_id": null,
+      "doi": "10.18653/v1/N16-1136",
+      "urls": [
+        "https://doi.org/10.18653/v1/N16-1136"
+      ]
+    },
+    {
+      "index": 29,
+      "text": "Andrew K. Lampinen, Ishita Dasgupta, Stephanie C.Y. Chan, Kory Matthewson, Michael Henry Tessler, Antonia Creswell, James L. McClelland, Jane X. Wang, and Felix Hill. 2022. Can language models learn from explanations in context? arXiv preprint arXiv:2204.02329.",
+      "title": "Can language models learn from explanations in context?",
+      "arxiv_id": "2204.02329",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2204.02329"
+      ]
+    },
+    {
+      "index": 30,
+      "text": "Yihuai Lan, Lei Wang, Qiyuan Zhang, Yunshi Lan, Bing Tian Dai, Yan Wang, Dongxiang Zhang, and Ee-Peng Lim. 2021. MWPToolkit: An open-source framework for deep learning-based math word problem solvers. arXiv preprint arXiv:2109.00799.",
+      "title": "MWPToolkit: An open-source framework for deep learning-based math word problem solvers",
+      "arxiv_id": "2109.00799",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2109.00799"
+      ]
+    },
+    {
+      "index": 31,
+      "text": "Teven Le Scao and Alexander Rush. 2021. How many data points is a prompt worth? NAACL.",
+      "title": "How many data points is a prompt worth?",
+      "arxiv_id": null,
+      "doi": "10.18653/v1/2021.naacl-main.208",
+      "urls": [
+        "https://doi.org/10.18653/v1/2021.naacl-main.208"
+      ]
+    },
+    {
+      "index": 32,
+      "text": "Brian Lester, Rami Al-Rfou, and Noah Constant. 2021. The power of scale for parameter-efficient prompt tuning. EMNLP.",
+      "title": "The power of scale for parameter-efficient prompt tuning",
+      "arxiv_id": null,
+      "doi": "10.18653/v1/2021.emnlp-main.243",
+      "urls": [
+        "https://doi.org/10.18653/v1/2021.emnlp-main.243"
+      ]
+    },
+    {
+      "index": 33,
+      "text": "Iddo Lev, Bill MacCartney, Christopher Manning, and Roger Levy. 2004. Solving logic puzzles: From robust processing to precise semantics. Proceedings of the 2nd Workshop on Text Meaning and Interpretation.",
+      "title": "Solving logic puzzles: From robust processing to precise semantics",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://aclanthology.org/W04-0902"
+      ]
+    },
+    {
+      "index": 34,
+      "text": "Xiang Lisa Li and Percy Liang. 2021. Prefix-tuning: Optimizing continuous prompts for generation. ACL.",
+      "title": "Prefix-tuning: Optimizing continuous prompts for generation",
+      "arxiv_id": null,
+      "doi": "10.18653/v1/2021.acl-long.353",
+      "urls": [
+        "https://doi.org/10.18653/v1/2021.acl-long.353"
+      ]
+    },
+    {
+      "index": 35,
+      "text": "Zhengzhong Liang, Steven Bethard, and Mihai Surdeanu. 2021. Explainable multi-hop verbal reasoning through internal monologue. NAACL.",
+      "title": "Explainable multi-hop verbal reasoning through internal monologue",
+      "arxiv_id": null,
+      "doi": "10.18653/v1/2021.naacl-main.97",
+      "urls": [
+        "https://doi.org/10.18653/v1/2021.naacl-main.97"
+      ]
+    },
+    {
+      "index": 36,
+      "text": "Wang Ling, Dani Yogatama, Chris Dyer, and Phil Blunsom. 2017. Program induction by rationale generation: Learning to solve and explain algebraic word problems. ACL.",
+      "title": "Program induction by rationale generation: Learning to solve and explain algebraic word problems",
+      "arxiv_id": null,
+      "doi": "10.18653/v1/P17-1015",
+      "urls": [
+        "https://doi.org/10.18653/v1/P17-1015"
+      ]
+    },
+    {
+      "index": 37,
+      "text": "Pengfei Liu, Weizhe Yuan, Jinlan Fu, Zhengbao Jiang, Hiroaki Hayashi, and Graham Neubig. 2021. Pre-train, prompt, and predict: A systematic survey of prompting methods in natural language processing. arXiv preprint arXiv:2107.13586.",
+      "title": "Pre-train, prompt, and predict: A systematic survey of prompting methods in natural language processing",
+      "arxiv_id": "2107.13586",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2107.13586"
+      ]
+    },
+    {
+      "index": 38,
+      "text": "Bodhisattwa Prasad Majumder, Oana-Maria Camburu, Thomas Lukasiewicz, and Julian McAuley. 2021. Rationale-inspired natural language explanations with commonsense. arXiv preprint arXiv:2106.13876.",
+      "title": "Rationale-inspired natural language explanations with commonsense",
+      "arxiv_id": "2106.13876",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2106.13876"
+      ]
+    },
+    {
+      "index": 39,
+      "text": "Ana Marasović, Iz Beltagy, Doug Downey, and Matthew E Peters. 2022. Few-shot self-rationalization with natural language prompts. NAACL Findings.",
+      "title": "Few-shot self-rationalization with natural language prompts",
+      "arxiv_id": "2111.08284",
+      "doi": null,
+      "urls": [
+        "http://arxiv.org/abs/2111.08284"
+      ]
+    },
+    {
+      "index": 40,
+      "text": "Joshua Maynez, Shashi Narayan, Bernd Bohnet, and Ryan McDonald. 2020. On faithfulness and factuality in abstractive summarization. In ACL.",
+      "title": "On faithfulness and factuality in abstractive summarization",
+      "arxiv_id": null,
+      "doi": "10.18653/v1/2020.acl-main.173",
+      "urls": [
+        "https://doi.org/10.18653/v1/2020.acl-main.173"
+      ]
+    },
+    {
+      "index": 41,
+      "text": "Shen Yun Miao, Chao Chun Liang, and Keh Yih Su. 2020. A diverse corpus for evaluating and developing English math word problem solvers. ACL.",
+      "title": "A diverse corpus for evaluating and developing English math word problem solvers",
+      "arxiv_id": null,
+      "doi": "10.18653/v1/2020.acl-main.92",
+      "urls": [
+        "https://doi.org/10.18653/v1/2020.acl-main.92"
+      ]
+    },
+    {
+      "index": 42,
+      "text": "Sewon Min, Xinxi Lyu, Ari Holtzman, Mikel Artetxe, Mike Lewis, Hannaneh Hajishirzi, and Luke Zettlemoyer. 2022. Rethinking the role of demonstrations: What makes in-context learning work? arXiv preprint arXiv:2202.12837.",
+      "title": "Rethinking the role of demonstrations: What makes in-context learning work?",
+      "arxiv_id": "2202.12837",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2202.12837"
+      ]
+    },
+    {
+      "index": 43,
+      "text": "Sharan Narang, Colin Raffel, Katherine Lee, Adam Roberts, Noah Fiedel, and Karishma Malkan. 2020. WT5?! Training text-to-text models to explain their predictions. arXiv preprint arXiv:2004.14546.",
+      "title": "WT5?! Training text-to-text models to explain their predictions",
+      "arxiv_id": "2004.14546",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2004.14546"
+      ]
+    },
+    {
+      "index": 44,
+      "text": "Maxwell Nye, Anders Johan Andreassen, Guy Gur-Ari, Henryk Michalewski, Jacob Austin, David Bieber, David Dohan, Aitor Lewkowycz, Maarten Bosma, David Luan, et al. 2021. Show your work: Scratchpads for intermediate computation with language models. arXiv preprint arXiv:2112.00114.",
+      "title": "Show your work: Scratchpads for intermediate computation with language models",
+      "arxiv_id": "2112.00114",
+      "doi": null,
+      "urls": [
+        "http://arxiv.org/abs/2112.00114"
+      ]
+    },
+    {
+      "index": 45,
+      "text": "Long Ouyang, Jeff Wu, Xu Jiang, Diogo Almeida, Carroll L. Wainwright, Pamela Mishkin, Chong Zhang, Sandhini Agarwal, Katarina Slama, Alex Ray, et al. 2022. Training language models to follow instructions with human feedback. arXiv preprint arXiv:2203.02155.",
+      "title": "Training language models to follow instructions with human feedback",
+      "arxiv_id": "2203.02155",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2203.02155"
+      ]
+    },
+    {
+      "index": 46,
+      "text": "Arkil Patel, Satwik Bhattamishra, and Navin Goyal. 2021. Are NLP models really able to solve simple math word problems? NAACL.",
+      "title": "Are NLP models really able to solve simple math word problems?",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://aclanthology.org/2021.naacl-main.168.pdf"
+      ]
+    },
+    {
+      "index": 47,
+      "text": "Matthew E. Peters, Mark Neumann, Mohit Iyyer, Matt Gardner, Christopher Clark, Kenton Lee, and Luke Zettlemoyer. 2018. Deep contextualized word representations. NAACL.",
+      "title": "Deep contextualized word representations",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://aclanthology.org/N18-1202"
+      ]
+    },
+    {
+      "index": 48,
+      "text": "Xinyu Pi, Qian Liu, Bei Chen, Morteza Ziyadi, Zeqi Lin, Yan Gao, Qiang Fu, Jian-Guang Lou, and Weizhu Chen. 2022. Reasoning like program executors. arXiv preprint arXiv:2201.11473.",
+      "title": "Reasoning like program executors",
+      "arxiv_id": "2201.11473",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2201.11473"
+      ]
+    },
+    {
+      "index": 49,
+      "text": "Piotr Piękos, Mateusz Malinowski, and Henryk Michalewski. 2021. Measuring and improving BERT’s mathematical abilities by predicting the order of reasoning. ACL.",
+      "title": "Measuring and improving BERT’s mathematical abilities by predicting the order of reasoning",
+      "arxiv_id": null,
+      "doi": "10.18653/v1/2021.acl-short.49",
+      "urls": [
+        "https://doi.org/10.18653/v1/2021.acl-short.49"
+      ]
+    },
+    {
+      "index": 50,
+      "text": "Jack W. Rae, Sebastian Borgeaud, Trevor Cai, Katie Millican, Jordan Hoffmann, Francis Song, John Aslanides, Sarah Henderson, Roman Ring, Susannah Young, et al. 2021. Scaling language models: Methods, analysis & insights from training Gopher. arXiv preprint arXiv:2112.11446.",
+      "title": "Scaling language models: Methods, analysis & insights from training Gopher",
+      "arxiv_id": "2112.11446",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2112.11446"
+      ]
+    },
+    {
+      "index": 51,
+      "text": "Colin Raffel, Noam Shazeer, Adam Roberts, Katherine Lee, Sharan Narang, Michael Matena, Yanqi Zhou, Wei Li, and Peter J Liu. 2020. Exploring the limits of transfer learning with a unified text-to-text transformer. Journal of Machine Learning Research, 21:1–67.",
+      "title": "Exploring the limits of transfer learning with a unified text-to-text transformer",
+      "arxiv_id": "1910.10683",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/1910.10683"
+      ]
+    },
+    {
+      "index": 52,
+      "text": "Dheeraj Rajagopal, Vidhisha Balachandran, Eduard H. Hovy, and Yulia Tsvetkov. 2021. SelfExplain: A self-explaining architecture for neural text classifiers. EMNLP.",
+      "title": "SelfExplain: A self-explaining architecture for neural text classifiers",
+      "arxiv_id": null,
+      "doi": "10.18653/v1/2021.emnlp-main.64",
+      "urls": [
+        "https://doi.org/10.18653/v1/2021.emnlp-main.64"
+      ]
+    },
+    {
+      "index": 53,
+      "text": "Nazneen Fatema Rajani, Bryan McCann, Caiming Xiong, and Richard Socher. 2019. Explain yourself! Leveraging language models for commonsense reasoning. ACL.",
+      "title": "Explain yourself! Leveraging language models for commonsense reasoning",
+      "arxiv_id": null,
+      "doi": "10.18653/v1/P19-1487",
+      "urls": [
+        "https://doi.org/10.18653/v1/P19-1487"
+      ]
+    },
+    {
+      "index": 54,
+      "text": "Qiu Ran, Yankai Lin, Peng Li, Jie Zhou, and Zhiyuan Liu. 2019. NumNet: Machine reading comprehension with numerical reasoning. EMNLP.",
+      "title": "NumNet: Machine reading comprehension with numerical reasoning",
+      "arxiv_id": null,
+      "doi": "10.18653/v1/D19-1251",
+      "urls": [
+        "https://doi.org/10.18653/v1/D19-1251"
+      ]
+    },
+    {
+      "index": 55,
+      "text": "Hannah Rashkin, Vitaly Nikolaev, Matthew Lamm, Michael Collins, Dipanjan Das, Slav Petrov, Gaurav Singh Tomar, Iulia Turc, and David Reitter. 2021. Measuring attribution in natural language generation models. arXiv preprint arXiv:2112.12870.",
+      "title": "Measuring attribution in natural language generation models",
+      "arxiv_id": "2112.12870",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2112.12870"
+      ]
+    },
+    {
+      "index": 56,
+      "text": "Gabriel Recchia. 2021. Teaching autoregressive language models complex tasks by demonstration. arXiv preprint arXiv:2109.02102.",
+      "title": "Teaching autoregressive language models complex tasks by demonstration",
+      "arxiv_id": "2109.02102",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2109.02102"
+      ]
+    },
+    {
+      "index": 57,
+      "text": "Emily Reif, Daphne Ippolito, Ann Yuan, Andy Coenen, Chris Callison-Burch, and Jason Wei. 2022. A recipe for arbitrary text style transfer with large language models. ACL.",
+      "title": "A recipe for arbitrary text style transfer with large language models",
+      "arxiv_id": "2109.03910",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2109.03910"
+      ]
+    },
+    {
+      "index": 58,
+      "text": "Laria Reynolds and Kyle McDonell. 2021. Prompt programming for large language models: Beyond the few-shot paradigm. Extended Abstracts of the 2021 CHI Conference on Human Factors in Computing Systems.",
+      "title": "Prompt programming for large language models: Beyond the few-shot paradigm",
+      "arxiv_id": "2102.07350",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2102.07350"
+      ]
+    },
+    {
+      "index": 59,
+      "text": "Subhro Roy and Dan Roth. 2015. Solving general arithmetic word problems. EMNLP.",
+      "title": "Solving general arithmetic word problems",
+      "arxiv_id": null,
+      "doi": "10.18653/v1/D15-1202",
+      "urls": [
+        "https://doi.org/10.18653/v1/D15-1202"
+      ]
+    },
+    {
+      "index": 60,
+      "text": "Subhro Roy, Tim Vieira, and Dan Roth. 2015. Reasoning about Quantities in Natural Language. TACL.",
+      "title": "Reasoning about Quantities in Natural Language",
+      "arxiv_id": null,
+      "doi": "10.1162/tacl_a_00118",
+      "urls": [
+        "https://doi.org/10.1162/tacl_a_00118"
+      ]
+    },
+    {
+      "index": 61,
+      "text": "Mohammed Saeed, Naser Ahmadi, Preslav Nakov, and Paolo Papotti. 2021. RuleBERT: Teaching soft rules to pre-trained language models. EMNLP.",
+      "title": "RuleBERT: Teaching soft rules to pre-trained language models",
+      "arxiv_id": null,
+      "doi": "10.18653/v1/2021.emnlp-main.110",
+      "urls": [
+        "https://doi.org/10.18653/v1/2021.emnlp-main.110"
+      ]
+    },
+    {
+      "index": 62,
+      "text": "Victor Sanh, Albert Webson, Colin Raffel, Stephen H. Bach, Lintang Sutawika, Zaid Alyafeai, Antoine Chaffin, Arnaud Stiegler, Teven Le Scao, Arun Raja, et al. 2022. Multitask prompted training enables zero-shot task generalization. ICLR.",
+      "title": "Multitask prompted training enables zero-shot task generalization",
+      "arxiv_id": "2110.08207",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2110.08207"
+      ]
+    },
+    {
+      "index": 63,
+      "text": "Jianhao Shen, Yichun Yin, Lin Li, Lifeng Shang, Xin Jiang, Ming Zhang, and Qun Liu. 2021. Generate & rank: A multi-task framework for math word problems. In Findings of the Association for Computational Linguistics: EMNLP 2021.",
+      "title": "Generate & rank: A multi-task framework for math word problems",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://aclanthology.org/2021.findings-emnlp.195"
+      ]
+    },
+    {
+      "index": 64,
+      "text": "Alon Talmor, Jonathan Herzig, Nicholas Lourie, and Jonathan Berant. 2019. CommonsenseQA: A question answering challenge targeting commonsense knowledge. NAACL.",
+      "title": "CommonsenseQA: A question answering challenge targeting commonsense knowledge",
+      "arxiv_id": null,
+      "doi": "10.18653/v1/N19-1421",
+      "urls": [
+        "https://doi.org/10.18653/v1/N19-1421"
+      ]
+    },
+    {
+      "index": 65,
+      "text": "Alon Talmor, Oyvind Tafjord, Peter Clark, Yoav Goldberg, and Jonathan Berant. 2020. Leap-of-thought: Teaching pre-trained models to systematically reason over implicit knowledge. NeurIPS.",
+      "title": "Leap-of-thought: Teaching pre-trained models to systematically reason over implicit knowledge",
+      "arxiv_id": "2006.06609",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2006.06609"
+      ]
+    },
+    {
+      "index": 66,
+      "text": "Alon Talmor, Ori Yoran, Ronan Le Bras, Chandra Bhagavatula, Yoav Goldberg, Yejin Choi, and Jonathan Berant. 2021. CommonsenseQA 2.0: Exposing the limits of ai through gamification. NeurIPS Track on Datasets and Benchmarks.",
+      "title": "CommonsenseQA 2.0: Exposing the limits of ai through gamification",
+      "arxiv_id": "2201.05320",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2201.05320"
+      ]
+    },
+    {
+      "index": 67,
+      "text": "Yi Tay, Mostafa Dehghani, Vinh Q Tran, Xavier Garcia, Dara Bahri, Tal Schuster, Huaixiu Steven Zheng, Neil Houlsby, and Donald Metzler. 2022. Unifying language learning paradigms. arXiv preprint arXiv:2205.05131.",
+      "title": "Unifying language learning paradigms",
+      "arxiv_id": "2205.05131",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2205.05131"
+      ]
+    },
+    {
+      "index": 68,
+      "text": "Romal Thoppilan, Daniel De Freitas, Jamie Hall, Noam Shazeer, Apoorv Kulshreshtha, Heng-Tze Cheng, Alicia Jin, Taylor Bos, Leslie Baker, Yu Du, et al. 2022. LaMDA: Language models for dialog applications. arXiv preprint arXiv:2201.08239.",
+      "title": "LaMDA: Language models for dialog applications",
+      "arxiv_id": "2201.08239",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2201.08239"
+      ]
+    },
+    {
+      "index": 69,
+      "text": "Xuezhi Wang, Jason Wei, Dale Schuurmans, Quoc Le, Ed Chi, and Denny Zhou. 2022a. Self-consistency improves chain of thought reasoning in language models. arXiv preprint arXiv:2203.11171.",
+      "title": "Self-consistency improves chain of thought reasoning in language models",
+      "arxiv_id": "2203.11171",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2203.11171"
+      ]
+    },
+    {
+      "index": 70,
+      "text": "Yizhong Wang, Swaroop Mishra, Pegah Alipoormolabashi, Yeganeh Kordi, Amirreza Mirzaei, Anjana Arunkumar, Arjun Ashok, Arut Selvan Dhanasekaran, Atharva Naik, David Stap, et al. 2022b. Benchmarking generalization via in-context instructions on 1,600+ language tasks. arXiv preprint arXiv:2204.07705.",
+      "title": "Benchmarking generalization via in-context instructions on 1,600+ language tasks",
+      "arxiv_id": "2204.07705",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2204.07705"
+      ]
+    },
+    {
+      "index": 71,
+      "text": "Jason Wei, Maarten Bosma, Vincent Y. Zhao, Kelvin Guu, Adams Wei Yu, Brian Lester, Nan Du, Andrew M. Dai, and Quoc V. Le. 2022a. Finetuned language models are zero-shot learners. ICLR.",
+      "title": "Finetuned language models are zero-shot learners",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://openreview.net/forum?id=gEZrGCozdqR"
+      ]
+    },
+    {
+      "index": 72,
+      "text": "Jason Wei, Yi Tay, Rishi Bommasani, Colin Raffel, Barret Zoph, Sebastian Borgeaud, Dani Yogatama, Maarten Bosma, Denny Zhou, Donald Metzler, et al. 2022b. Emergent abilities of large language models. Transactions on Machine Learning Research.",
+      "title": "Emergent abilities of large language models",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://openreview.net/forum?id=yzkSU5zdwD"
+      ]
+    },
+    {
+      "index": 73,
+      "text": "Sarah Wiegreffe, Jack Hessel, Swabha Swayamdipta, Mark Riedl, and Yejin Choi. 2022. Reframing human-AI collaboration for generating free-text explanations. NAACL.",
+      "title": "Reframing human-AI collaboration for generating free-text explanations",
+      "arxiv_id": "2112.08674",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2112.08674"
+      ]
+    },
+    {
+      "index": 74,
+      "text": "Sarah Wiegreffe and Ana Marasović. 2021. Teach me to explain: A review of datasets for explainable NLP. NeurIPS.",
+      "title": "Teach me to explain: A review of datasets for explainable NLP",
+      "arxiv_id": "2102.12060",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2102.12060"
+      ]
+    },
+    {
+      "index": 75,
+      "text": "Sarah Wiegreffe, Ana Marasović, and Noah A. Smith. 2021. Measuring association between labels and free-text rationales. EMNLP.",
+      "title": "Measuring association between labels and free-text rationales",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://aclanthology.org/2021.emnlp-main.804"
+      ]
+    },
+    {
+      "index": 76,
+      "text": "Tongshuang Wu, Ellen Jiang, Aaron Donsbach, Jeff Gray, Alejandra Molina, Michael Terry, and Carrie J Cai. 2022a. PromptChainer: Chaining large language model prompts through visual programming. CHI Extended Abstracts.",
+      "title": "PromptChainer: Chaining large language model prompts through visual programming",
+      "arxiv_id": null,
+      "doi": "10.1145/3491101.3519729",
+      "urls": [
+        "https://dl.acm.org/doi/abs/10.1145/3491101.3519729"
+      ]
+    },
+    {
+      "index": 77,
+      "text": "Tongshuang Wu, Michael Terry, and Carrie Jun Cai. 2022b. AI chains: Transparent and controllable human-AI interaction by chaining large language model prompts. CHI.",
+      "title": "AI chains: Transparent and controllable human-AI interaction by chaining large language model prompts",
+      "arxiv_id": null,
+      "doi": "10.1145/3491102.3517582",
+      "urls": [
+        "https://dl.acm.org/doi/abs/10.1145/3491102.3517582"
+      ]
+    },
+    {
+      "index": 78,
+      "text": "Yujun Yan, Kevin Swersky, Danai Koutra, Parthasarathy Ranganathan, and Milad Hashemi. 2020. Neural execution engines: Learning to execute subroutines. NeurIPS.",
+      "title": "Neural execution engines: Learning to execute subroutines",
+      "arxiv_id": "2006.08084",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2006.08084"
+      ]
+    },
+    {
+      "index": 79,
+      "text": "Huihan Yao, Ying Chen, Qinyuan Ye, Xisen Jin, and Xiang Ren. 2021. Refining language models with compositional explanations. NeurIPS.",
+      "title": "Refining language models with compositional explanations",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://proceedings.neurips.cc/paper/2021/hash/4b26dc4663ccf960c8538d595d0a1d3a-Abstract.html"
+      ]
+    },
+    {
+      "index": 80,
+      "text": "Xi Ye and Greg Durrett. 2022. The unreliability of explanations in few-shot in-context learning. arXiv preprint arXiv:2205.03401.",
+      "title": "The unreliability of explanations in few-shot in-context learning",
+      "arxiv_id": "2205.03401",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2205.03401"
+      ]
+    },
+    {
+      "index": 81,
+      "text": "Yordan Yordanov, Vid Kocijan, Thomas Lukasiewicz, and Oana-Maria Camburu. 2021. Few-shot out-of-domain transfer learning of natural language explanations. arXiv preprint arXiv:2112.06204.",
+      "title": "Few-shot out-of-domain transfer learning of natural language explanations",
+      "arxiv_id": "2112.06204",
+      "doi": null,
+      "urls": [
+        "http://arxiv.org/abs/2112.06204"
+      ]
+    },
+    {
+      "index": 82,
+      "text": "Omar Zaidan, Jason Eisner, and Christine Piatko. 2007. Using “annotator rationales” to improve machine learning for text categorization. NAACL.",
+      "title": "annotator rationales",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://aclanthology.org/N07-1033"
+      ]
+    },
+    {
+      "index": 83,
+      "text": "Wojciech Zaremba and Ilya Sutskever. 2014. Learning to execute. arXiv preprint arXiv:1410.4615.",
+      "title": "Learning to execute",
+      "arxiv_id": "1410.4615",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/1410.4615"
+      ]
+    },
+    {
+      "index": 84,
+      "text": "Eric Zelikman, Yuhuai Wu, and Noah D. Goodman. 2022. STaR: Bootstrapping reasoning with reasoning. arXiv preprint arXiv:2203.14465.",
+      "title": "STaR: Bootstrapping reasoning with reasoning",
+      "arxiv_id": "2203.14465",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2203.14465"
+      ]
+    },
+    {
+      "index": 85,
+      "text": "Tony Z. Zhao, Eric Wallace, Shi Feng, Dan Klein, and Sameer Singh. 2021. Calibrate before use: Improving few-shot performance of language models. ICML.",
+      "title": "Calibrate before use: Improving few-shot performance of language models",
+      "arxiv_id": "2102.09690",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2102.09690"
+      ]
+    },
+    {
+      "index": 86,
+      "text": "Wangchunshu Zhou, Jinyi Hu, Hanlin Zhang, Xiaodan Liang, Maosong Sun, Chenyan Xiong, and Jian Tang. 2020. Towards interpretable natural language understanding with explanations as latent variables. NeurIPS.",
+      "title": "Towards interpretable natural language understanding with explanations as latent variables",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://proceedings.neurips.cc/paper/2020/file/4be2c8f27b8a420492f2d44463933eb6-Paper.pdf"
+      ]
+    }
+  ],
+  "repo_links": [
+    {
+      "url": "https://github.com/google/BIG-bench",
+      "kind": "github",
+      "context": "BIG-bench collaboration (2021) BIG-bench collaboration. 2021. Beyond the imitation game: Measuring and extrapolating th... . In preparation.",
+      "in_bibliography": false,
+      "is_primary_candidate": false
+    },
+    {
+      "url": "https://github.com/chaochun/nlu-asdiv-dataset",
+      "kind": "github",
+      "context": "• ASDiv (Miao et al. 2020): https://github.com/chaochun/nlu-asdiv-dataset .",
+      "in_bibliography": false,
+      "is_primary_candidate": false
+    },
+    {
+      "url": "https://github.com/deepmind/AQuA",
+      "kind": "github",
+      "context": "• AQuA (Ling et al. 2017): https://github.com/deepmind/AQuA , license: https://github.com/deepmind/AQuA/blob/master/LICENSE.",
+      "in_bibliography": false,
+      "is_primary_candidate": false
+    },
+    {
+      "url": "https://github.com/openai/grade-school-math",
+      "kind": "github",
+      "context": "• GSM8K (Cobbe et al. 2021): https://github.com/openai/grade-school-math , MIT license: https://github.com/openai/grade-school-math/blob/master/LICENSE.",
+      "in_bibliography": false,
+      "is_primary_candidate": false
+    },
+    {
+      "url": "https://github.com/arkilpatel/SVAMP",
+      "kind": "github",
+      "context": "• SVAMP (Patel et al. 2021): https://github.com/arkilpatel/SVAMP , MIT license: https://github.com/arkilpatel/SVAMP/blob/main/LICENSE.",
+      "in_bibliography": false,
+      "is_primary_candidate": false
+    },
+    {
+      "url": "https://github.com/jonathanherzig/commonsenseqa",
+      "kind": "github",
+      "context": "• CSQA (Talmor et al. 2019): https://www.tau-nlp.org/commonsenseqa, https://github.com/jonathanherzig/commonsenseqa .",
+      "in_bibliography": false,
+      "is_primary_candidate": false
+    },
+    {
+      "url": "https://github.com/eladsegal/strategyqa",
+      "kind": "github",
+      "context": "The original dataset is from https://github.com/eladsegal/strategyqa , MIT license: https://github.com/eladsegal/strategyqa/blob/main/LICENSE.",
+      "in_bibliography": false,
+      "is_primary_candidate": false
+    },
+    {
+      "url": "https://say-can.github.io",
+      "kind": "project_page",
+      "context": "• SayCan (Ahn et al. 2022): SayCan dataset can be accessed at https://say-can.github.io/ under CC BY 4.0 license.",
+      "in_bibliography": false,
+      "is_primary_candidate": false
+    }
+  ]
+}
