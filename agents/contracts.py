@@ -1,10 +1,37 @@
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import Field
+from pydantic import Field, StringConstraints
 
 from domain.base import Contract
 
 ConceptFacet=Literal["definition","components","data_flow","mechanism","variants"]
+
+
+class ChatAnswer(Contract):
+    answer: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=12000)]
+
+
+ExplanationText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=3500)]
+
+
+class ConceptExplanation(Contract):
+    definition: ExplanationText
+    components: list[ExplanationText] = Field(min_length=3, max_length=8)
+    workflow: ExplanationText
+    example: ExplanationText
+    applications: ExplanationText
+
+    def markdown(self, *, vietnamese: bool) -> str:
+        headings = (
+            ("Khái niệm", "Thành phần và vai trò", "Cách hoạt động", "Ví dụ thực tế", "Ứng dụng")
+            if vietnamese else
+            ("Definition", "Components and roles", "How it works", "Example", "Applications")
+        )
+        components = "\n".join("- " + item for item in self.components)
+        return "\n\n".join(
+            f"### {heading}\n\n{body}"
+            for heading, body in zip(headings, (self.definition, components, self.workflow, self.example, self.applications))
+        )
 
 
 class FoundationSource(Contract):

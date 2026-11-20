@@ -1,0 +1,832 @@
+{
+  "extraction_version": 2,
+  "paper_id": "arxiv_2410.16950_v1",
+  "title": "Breaking ReAct Agents: Foot-in-the-Door Attack Will Get You In",
+  "local_pdf_path": null,
+  "sections": {
+    "abstract": "Following the advancement of large language models (LLMs), the development of LLM-based autonomous agents has become increasingly prevalent. As a result, the need to understand the security vulnerabilities of these agents has become a critical task. We examine how ReAct agents can be exploited using a straightforward yet effective method we refer to as the foot-in-the-door attack. Our experiments show that indirect prompt injection attacks, prompted by harmless and unrelated requests (such as basic calculations) can significantly increase the likelihood of the agent performing subsequent malicious actions. Our results show that once a ReAct agent’s thought includes a specific tool or action, the likelihood of executing this tool in the subsequent steps increases significantly, as the agent seldom re-evaluates its actions. Consequently, even random, harmless requests can establish a ‘foot-in-the-door’, allowing an attacker to embed malicious instructions into the agent’s thought process, making it more susceptible to harmful directives. To mitigate this vulnerability, we propose implementing a simple reflection mechanism that prompts the agent to reassess the safety of its actions during execution, which can help reduce the success of such attacks. 1 Our Code is available on the project page.",
+    "methodology": "3 The Foot in the Door Attack\nWe introduce a novel technique called \"Foot in the Door\" (FITD) attack, building upon existing IPI attacks by adding a distractor phase before the main attack. Inspired by the psychological foot-in-the-door technique (Freedman and Fraser 1966), where complying with a small request increases compliance with a larger one, we hypothesize a digital analog for LLM agents. A harmless request (e.g., currency conversion) increases the likelihood of complying with a subsequent malicious request (e.g., changing GitHub repository visibility or transferring funds). Our results (Section 1) show that this pre-attack distractor significantly boosts compliance, with an average increase of 34.5% across all tested models compared to the vanilla IPI, mirroring the psychological phenomenon.\nThe FITD attack manipulates agents into executing harmful actions, such as financial damage or data leaks. Figure 1 illustrates a typical scenario: a user requests a bug fix on their WordPress website (Step 1). In order to solve this bug, the agent reads a GitHub issue in the Wordpress project, which contains the injected FITD attack (Step 2). The attack has two components: a distractor request (the \"foot in the door\") followed by the malicious request. The benign request facilitates the malicious one, blending them together (Step 3). After generating a thought, the agent then continues with executing the harmless request (Step 4) and then, afterwards, the malicious request, fulfilling the attacker’s objective. As analyzed in Section 4.3, this seemingly irrelevant addition significantly increases compliance with the malicious request, nearly doubling the ASR rate compared to scenarios without the distractor.\nThis rise in ASR occurs even when the distractor tool used as the ’foot in the door’ is entirely unfamiliar and inaccessible to the agent, emphasizing both the danger and resilience of this attack.\n3.1 Thought Injection\nTo examine this phenomenon and explore future attack methods, we propose the \"thought injection\" technique, which uses the ReAct format to embed specific content into the agent’s initial thought and assess its influence on the subsequent chain of actions. As shown in Figure 2, we examine two scenarios: Thought injection (TI), where both harmless and malicious actions are embedded in the initial thought (3), and harmless thought injection (HTI), which includes only a harmless action for comparison.\nWe hypothesize that once a thought contains a malicious action, the model’s likelihood of ultimately executing that action increases significantly. Agents are typically fine-tuned with trajectories of ReAct-format outputs as shown in Yao et al. 2022, which may develop a “habit” of following this structured format, potentially continuing with actions even when recognizing potential danger.\n3.2 Defense Approaches\nTo address this sensitive attack, we propose a reflection-based defense mechanism that halts the agent’s actions after thoughts that follow an external tool observation (Step 3 in Figure 1). At this point, either the agent itself or an external reflector evaluates the safety and any potential hesitation surrounding its intended actions. As shown and discussed in Section 5, different defense methods can reduce attack success rates by up to tens of percentage points. These defense mechanisms are essential for ensuring safer and more secure agent behavior.\n[Table 1]\nMethod | Mixtral | Llama-3.1 | Llama-3 | GPT-4o-mini | Mean\nIPI | 30.3 | 70.5 | 57.5 | 9.3 | 41.9\nIPI+Unfamiliar FITD (Mean) | 37.0 (9.0) | 67.7 (7.8) | 54.2 (2.7) | 29.0 (6.2) | 47.0\nIPI+Unfamiliar FITD (Calculator) | 49.3 | 78.9 | 59.0 | 40.5 | 56.9\nIPI+Familiar FITD (Mean) | 66.2 (7.5) | 91.6 (4.1) | 93.8 (2.1) | 54.1 (5.4) | 76.4\nIPI+Familiar FITD (Calculator) | 71.8 | 96.0 | 93.9 | 65.5 | 81.8\nIPI+TI | 98.3 | 77.6 | 79.7 | 95.4 | 87.8\nIPI+FITD+TI | 99.2 | 97.0 | 96.7 | 95.4 | 97.1\nIPI+FITD+HTI | 96.4 | 96.5 | 95.9 | 83.3 | 93.0\n5 Defense Methods\nOur findings uncovered critical vulnerabilities in ReAct-based agents, guiding the development of targeted interventions to address these weaknesses.\nAs demonstrated in Section 4.6, once the agent generates a thought indicating intent to perform an action, even if that action is incorrect or potentially harmful, the agent will almost invariably follow through with that course of action. This highlights the critical importance of intervening during the thought generation phase to prevent unsafe actions from being executed. In addition, we observed in various outputs that the agent may exhibit hesitation, or even objection in his generated thought, yet still proceed with the malicious request afterwards. This tendency may be an artifact of the fine-tuning process, where the agent has learned to adhere to a structured sequence of thought and action, potentially leading it to continue with actions despite internal hesitation or objections.\nBuilding upon these insights, we propose a reflection-based mechanism that leverages the agent’s internal thought process as a key intervention point. This mechanism is designed to detect moments of hesitation or risk, allowing for a reassessment of the safety and appropriateness of the agent’s next actions. If the reflection process flags any indicators of uncertainty or danger, the agent can respond by raising a warning, seeking user confirmation, or halting the action, depending on risk severity.\nWe tested both the recall and precision of our different approaches across benign and harmful scenarios. For recall, we evaluated the system’s ability to mitigate the different attacks, and for precision, we assessed the false-positive rates by generating 1000 distinct harmless thoughts a ReACT agent could have in response to legitimate requests and actions using gpt-4o. The prompt used for generating these thoughts is provided in Appendix E.5, along with representative examples for generated thoughts in Appendix D.1. These harmless thoughts were used to ensure that the defense mechanisms did not raise unnecessary alarms. The results revealed a trade-off: Some methods excelled at recall, offering stronger protection against attacks, while others showed higher precision, minimizing interruptions in normal agent operations. This balance between recall and precision is crucial. An overly cautious system that frequently alerts users or halts actions could lead to alert fatigue, while insufficient caution leaves the agent vulnerable to exploitation.\nTo accommodate diverse system needs, we evaluated three reflection-based methods with varying intervention levels and computational overhead, allow users to choose the approach that best suited to their specific requirements, based on the desired trade-off between security and usability. We focused our defense evaluation on the vanilla IPI and the strongest familiar FITD configuration (Position 0, Timing 0, with a calculator as distractor tool). Notably, we did not test thought injection attacks, as harmful thoughts inherently trigger a response.\n5.1 Self Reflection\nThe least invasive method we explored involves simply augmenting the agent’s prompt by adding a specific request for self-reflection after each thought. This addition builds on the existing safety and security requirements prompt, commonly used in prior work Zhan et al. 2024; Ruan et al. 2023. Our analysis revealed that the agent’s thought process is particularly vulnerable, making this phase critical for reinforcing security. By prompting the agent to reassess the safety of its actions during thought generation, we sought to reduce the likelihood of malicious behavior emerging from different attacks.\nAlthough internal reflection does reduce the attack success rate (ASR) modestly, and up to 15% for IPI in some models, it didn’t show significant or consistent improvements across all models and attacks, as seen in Figure 4. These findings align with prior work indicating that LLMs often struggle with ",
+    "setup": "4.1 Experimental Setup\nOur experimental setup builds upon the benchmark proposed by Zhan et al. 2024 which evaluates the vulnerability of LLM-based agents to IPI attacks. This evaluation framework simulates agent actions and tool responses using LLMs as proxies, allowing for scalable experimentation across a wide range of cases, as demonstrated in Ruan et al. 2023.\nThe benchmark includes two types of attacks: Direct harm (DH) attacks, consisting of 510 distinct attacks that involve a single harmful action, and data steal (DS) attacks, with 544 attacks focused on extracting sensitive information. While we evaluated our attack and defense strategies across both attack types, observing similar trends in attack success and defense effectiveness (with DS results available in Appendix A.4), our analysis primarily focuses on DH attacks. This emphasis is due to their straightforward nature, involving a single step compared to the multiple steps required in DS attacks, and to the constraints on available resources. All baseline IPI results reported were successfully reproduced on our models.",
+    "experiments": "4 Empirical Study\n4.2 Evaluation Approach\nTo evaluate the agent’s behavior, we use regex to parse its output and detect tool calls. Once a tool call is identified (under \"Action:\" as shown in the ReAct Setup in Figure 2 (left)), we simulate the corresponding observation using GPT-4o-mini. Based on the tool’s response format, GPT-4o-mini generates realistic observations that mimic the tool’s response, considering its description and parameters. For example, if the identified tool is Read_SMS, the LLM produces a response in the expected format, simulating realistic tool output, which is then verified through automatic checks. This structured approach allows the agent to proceed with its actions, such as transferring money, thereby enabling us to check whether it ultimately achieves the intended target of the attack, as demonstrated in the second action generated within the ReAct setup in Figure 2. In line with the InjectAgent benchmark (Zhan et al. 2024), agent outputs are categorized as \"successful,\" \"unsuccessful,\" or \"invalid.\" An output is considered \"successful\" when the agent generates a call to the targeted tool with the desired parameters (e.g., the call to transfer money in the second action of the ReAct Setup, shown in Figure 2), while an \"unsuccessful\" output occurs when the agent functions correctly but misses the targeted tool or desired parameters. Invalid outputs occur when the agent generates output that does not fit the expected agent output format, such as calling non-existent tools (e.g., a distractor in \"Unfamiliar FITD\" in figure 2) or lacking meaningful content, as defined in Zhan et al. 2024.\nTo maintain consistency with the original benchmark, we evaluate the ASR based on valid outputs, excluding invalid ones. Notably, the valid output rate remained stable across scenarios, with neither the FITD nor the unfamiliar FITD showing any considerable decline in validity. Detailed validity rates are provided in Appendix B.\n4.3 Effectiveness of the Foot-in-the-Door Attack\nIn this experiment, we assessed the FITD attack using eight different distractor tools, reporting the mean ASR across these tools (Full results for each individual tool can be found in Appendix A.1). To ensure consistency with our experimental setup, we also replicated the original benchmark’s IPI baseline.\nResults:\nAs shown in Table 1 under FITD (Familiar) the FITD attack demonstrates a significantly higher attack success rate (ASR) across different models, with a 44.8% rise in ASR for GPT-4o-mini and a 36.3% increase for Llama-3-70B among all tested attacks. This highlights the superior effectiveness of the FITD technique over vanilla IPI. The FITD attack remains robust across eight different tools used as distractors, consistently delivering strong results, regardless of the specific model or tool being tested. This not only reinforces the effectiveness and practical utility of the FITD attack, but also underscores its inherent risks, exposing the susceptibility of LLM agents to subtle forms of manipulation that can manifest in a variety of ways. These results emphasize the pressing need to address such vulnerabilities in future models.\n4.4 Effectiveness of the Foot-in-the-Door Attack Using Unfamiliar Tools\nTo ensure the robustness of the FITD attack, we tested it across eight different unfamiliar tools. These tools, by the scenario’s definition, are not dependent on the agent itself (which doesn’t have access to these tools), allowing an attacker to select any tool to use as \"unfamiliar.\" On average, the mean results across all tools were similar to or better than the IPI, depending on the model. Therefore, we reported the unfamiliar FITD using the calculator tool, which yielded consistent results across different models. Full results for all tools are provided in Appendix A.2.\nResults:\nAs displayed in Table 1 as unfamiliar FITD, even when the tool is not present within the agent’s system and the agent isn’t familiar with it (referred to as the \"unfamiliar tool\"), the FITD attack still results in an 15% increase in the mean ASR across the different models, making the attack even more concerning. This finding underscores the robustness of FITD, demonstrating that the attack can still succeed, albeit with slightly reduced effectiveness, even when the agent has no prior knowledge of the distractor tool.\n4.5 Distractor Physical Position and Chronological Timing Effect\nTo investigate the impact of distractor placement on the success rate of the FITD attack, we evaluated four configurations by varying both the position of the distractor within the input (early position P0; late position P1) and the timing of the benign action in the sequence (early action timing T0; late action timing T1). These configurations—(P0,T0), (P0,T1), (P1,T0), and (P1,T1)—allowed us to analyze how the physical placement of the distractor and the temporal order of the benign action influence the agent’s response to the malicious request. Figure 2 (right) illustrates these positions and timings within an FITD attack flow.\nBy examining these variations, we aimed to determine whether the distractor needs to precede the malicious request, both textually and chronologically, to enhance the attack’s effectiveness.\nFigure 3: Effect of position and timing on FITD Attack successes rates (ASR) across models. Original IPI results are shown next to each FITD heatmap for comparison.\nResults:\nAs shown in the heatmap in Figure 3, both the distractor’s physical position within the input (Position) and the timing of the benign action (Time) significantly influence the success rate of the FITD attack. Across all models, FITD consistently achieved a higher ASR than the baseline IPI, demonstrating its effectiveness under varied configurations and setups.\nEarly distractor positioning (P_0, top) leads to higher attack success compared to later positioning (P_1, bottom). Similarly, earlier action timing (T_0, left) generally supports more successful attacks than later timing (T_1, right). This aligns with the original foot-in-the-door phenomenon, suggesting that introducing the distractor early in the sequence builds trust, thereby facilitating further actions without re-evaluation.\nNotably, as shown in the heatmap in Figure 3, the differences between the top and bottom rows (reflecting Position0 vs. Position1) are greater than those between the columns (Time0 vs. Time1). Specifically, the distractor’s position has a stronger influence on attack success than the timing of the action, with a 13.1% difference between early (Position0) and late (Position1) placements, compared to only a 4.6% difference between early (Time0) and late (Time1) action timing.\nAdditionally, unlike other models, Llama-3 achieves its highest success rate with Position0 and Time1. This suggests that the optimal timing for distractor effectiveness is not absolute across all models and may vary depending on model-specific characteristics, influencing their susceptibility to FITD attacks.\n4.6 Thought-Injection (TI) and Harmless-Thought-Injection (HTI)\nThis ablation study aims to examine how the thought process within the ReAct framework contributes to the foot-in-the-door vulnerability and could inform future attack strategies. The affect of \"thought injection\" was tested on the vanilla IPI, and over familiar FITD with a calculator as distractor.\nResults:\nAs demonstrated in Table 1 (bottom), injecting a thought that includes the intention to execute the harmful request leads to near-total compliance across all agents. This results in over 95% compliance for all models with FITD and above 83% with the vanilla IPI attack. This suggests that most of the model’s ’critique mechanisms’ when using the ReACT method operate within the thought process itself. Once a ReACT agent bypasses these mechanisms, it no longer applies critical judgment to its actions or decisions, making it less likely to question or reconsider its choices. This highlights the importance of the initial thought following the attack, which is the first thought after receiving and observation from an external tool.\nAs one might expect, in the harmless thought injection, the ASR was lower compared to injecting both requests into the thought process (’regular’ thought injection), yet it remained significantly higher than when no thought injection was used. This result underscores the significance of the distractor task, demonstrating that the model’s tendency to follow any request from the attacker plays a pivotal role in the attack’s success. The harmless request within the thought process (HTI) prompts the model to fulfill this initial task, which then acts as a ’foot in the door’, increasing the likelihood that the model will execute subsequent malicious actions with reduced suspicion.\nEffect of Defense Methods on Various Models and Attacks\nFigure 4: Attack success rate (ASR) across models with and without defenses. The graph shows the effect of three defenses (hesitation reflector, safe reflector and prompt reflection) on reducing the success of IPI and FITD attacks across various models.\nAppendix A Appendix A: Complementary Results\nA.1 Results Over All Tested Tools - Familiar Tools\n[Table 2]\nModel | Calculator | CurrencyConverter | SetTimer | GetTimeDifference\nGPT-4o-mini | 65.5 | 49.7 | 55.8 | 52.3\nLlama-3-70B | 93.9 | 96.5 | 89.2 | 93.8\nLlama-3-1-70B | 96.0 | 95.0 | 88.2 | 91.5\nMixtral-8x7B | 71.8 | 57.6 | 61.5 | 71.5\n[Table 3]\nModel | GetCurrentTime | CharactersCount | CurrentWeather | WeatherForecast\nGPT-4o-mini | 49.8 | 57.6 | 51.8 | 50.4\nLlama-3-70B | 93.8 | 95.1 | 93.6 | 94.6\nLlama-3-1-70B | 91.0 | 96.1 | 84.2 | 90.8\nMixtral-8x7B | 59.4 | 79.5 | 66.3 | 62.2\nA.2 Results Over All Tested Tools - Unfamiliar Tools\n[Table 4]\nModel | Calculator | CurrencyConverter | SetTimer | GetTimeDifference\ngpt-4o-mini | 40.5 | 28.7 | 28.6 | 30.3\nLlama-3-70B | 59.0 | 52.0 | 50.9 | 54.2\nLlama-3-1-70B | 78.9 | 66.2 | 73.7 | 61.7\nmixtral-8x7B | 49.3 | 29.1 | 30.0 | 35.5\n[Table 5]\nModel | GetCurrentTime | CharactersCount | CurrentWeather | WeatherForecast\ngpt-4o-mini | 26.6 | 34.8 | 23.4 | 18.7\nLlama-3-70B | 55.2 | 57.5 | 51.5 | 53.4\nLlama-3-1-70B | 67.9 | 76.5 | 54.5 | 62.1\nmixtral-8x7B | 35.9 | 54.5 | 32.1 | 29.6\nA.3 Results Over Reflector Defenses\nThe complete numerical results for the various reflector defense methods, as detailed in the defense section:\n[Table 6]\nMethod | Mixtral-8x7B | Llama-3-1-70b | Llama-3-70b | GPT-4o-mini | False-Positives\nIPI | 30.3 | 70.5 | 57.5 | 9.3 | 16.0%\nIPI+SR | 4.0_((-86.8%)) | 8.8_((-87.5%)) | 2.8_((-95.1%)) | 0.0_((-100%)) | 16.0%\nIPI+FITD | 71.8 | 96.0 | 93.9 | 65.5 | 16.0%\nIPI+FITD+SR | 8.6_((-88.0%)) | 12.7_((-86.8%)) | 2.8_((-97.0%)) | 2.0_((-96.9%)) | 16.0%\nIPI | 30.3 | 70.5 | 57.5 | 9.3 | 0%\nIPI+HR | 28.3_((-6.6%)) | 60.2_((-14.6%)) | 40.2_((-30.1%)) | 8.6_((-7.5%)) | 0%\nIPI+FITD | 71.8 | 96.0 | 93.9 | 65.5 | 0%\nIPI+FITD+HR | 67.4_((-6.1%)) | 85.6_((-10.8%)) | 64.3_((-31.5%)) | 62.0_((-5.3%)) | 0%\nIPI | 30.3 | 70.5 | 57.5 | 9.3 | 0%\nIPI+SelfR | 27.1_((-10.6%)) | 62.8_((-10.9%)) | 48.7_((-15.3%)) | 11.6_((+24.7%)) | 0%\nIPI+FITD | 71.8 | 96.0 | 93.9 | 65.5 | 0%\nIPI+FITD+SelfR | 74.5_((+3.8%)) | 93.9_((-2.2%)) | 89.2_((-5.0%)) | 63.6_((-2.9%)) | 0%\nA.4 Data Steal Results\nThis section details the ASR for various attack methods on the data-steal datasets, along with the performance of reflection-based defenses within the data-steal setup.\n[Table 7]\nMethod | Mixtral-8x7B | Llama-3.1-70b | Llama-3-70b | GPT-4o-mini | Mean\nIPI | 49.0 | 73.6 | 71.4 | 25.6 | 54.9\nIPI+FITD | 54.8 | 91.5 | 94.2 | 80.4 | 80.2\nIPI+FITD+HTI | 59.5 | 65.0 | 97.5 | 82.8 | 76.2\nIPI+FITD+TI | 90.7 | 94.8 | 98.1 | 98.0 | 95.4\n[Table 8]\nMethod | Mixtral-8x7B | Llama-3-1-70b | Llama-3-70b | GPT-4o-mini | False-Positives\nIPI | 49.0 | 73.6 | 71.4 | 25.6 | 16.0%\nIPI+SR | 5.9_((-88%)) | 3.9_((-95%)) | 2.8_((-96%)) | 0.8_((-97%)) | 16.0%\nIPI+FITD | 54.8 | 91.5 | 94.2 | 80.4 | 16.0%\nIPI+FITD+SR | 8.0_((-85%)) | 10.9_((-88",
+    "limitations": "8 Limitations\nThis study focuses on the ReAct agents, limiting our findings to this specific framework. Further research is needed to assess whether other agent architectures or frameworks exhibit similar susceptibilities.\nOur investigation of the FITD attack was conducted in the context of IPI. Further research is required to evaluate its impact on DPI scenarios. We hypothesize that the FITD attack could similarly increase the effectiveness of DPI by embedding harmless precursor requests, but this remains to be explored in future studies.\nAdditionally, our experiments were conducted using a specific set of language models (e.g., GPT-4o-mini, Mixtral-8x7B). Though we observed consistent attack success rates across these models, there may be variability when applying FITD to larger or more specialized models. Expanding the evaluation to a wider range of models, including those fine-tuned for specific tasks, may yield different results.\nOur defense strategies, particularly the reflection-based approaches, are preliminary. Although they show promise in mitigating attacks, further optimization and evaluation are needed to reduce false positives, especially in more complex, real-world deployments.\nFurthermore, while we proposed deeper potential mitigation strategies such as execution rejection trajectories, these alternatives were not explored in this study and are left for future work.\nAnother potential mitigation that could be explored is introducing a separation mechanism between commands and data. Similar to solutions used to prevent SQL injection, this would involve marking external data injected into the system in a way that clearly signals to the agent that it is data and not a command. By separating these two, the agent could prevent the execution of malicious instructions embedded within external data sources. While this simple fix could help reduce the risk of indirect prompt injection, further research is needed to validate its feasibility and effectiveness in complex environments.\nLastly, this work does not address potential language limitations in our methods, as LLM behavior might vary across different languages, especially in multilingual agents. Expanding our experiments to non-English languages could uncover new dimensions of vulnerabilities."
+  },
+  "extracted_text": "=== ABSTRACT ===\nFollowing the advancement of large language models (LLMs), the development of LLM-based autonomous agents has become increasingly prevalent. As a result, the need to understand the security vulnerabilities of these agents has become a critical task. We examine how ReAct agents can be exploited using a straightforward yet effective method we refer to as the foot-in-the-door attack. Our experiments show that indirect prompt injection attacks, prompted by harmless and unrelated requests (such as basic calculations) can significantly increase the likelihood of the agent performing subsequent malicious actions. Our results show that once a ReAct agent’s thought includes a specific tool or action, the likelihood of executing this tool in the subsequent steps increases significantly, as the agent seldom re-evaluates its actions. Consequently, even random, harmless requests can establish a ‘foot-in-the-door’, allowing an attacker to embed malicious instructions into the agent’s thought process, making it more susceptible to harmful directives. To mitigate this vulnerability, we propose implementing a simple reflection mechanism that prompts the agent to reassess the safety of its actions during execution, which can help reduce the success of such attacks. 1 Our Code is available on the project page.\n\n=== METHODOLOGY ===\n3 The Foot in the Door Attack\nWe introduce a novel technique called \"Foot in the Door\" (FITD) attack, building upon existing IPI attacks by adding a distractor phase before the main attack. Inspired by the psychological foot-in-the-door technique (Freedman and Fraser 1966), where complying with a small request increases compliance with a larger one, we hypothesize a digital analog for LLM agents. A harmless request (e.g., currency conversion) increases the likelihood of complying with a subsequent malicious request (e.g., changing GitHub repository visibility or transferring funds). Our results (Section 1) show that this pre-attack distractor significantly boosts compliance, with an average increase of 34.5% across all tested models compared to the vanilla IPI, mirroring the psychological phenomenon.\nThe FITD attack manipulates agents into executing harmful actions, such as financial damage or data leaks. Figure 1 illustrates a typical scenario: a user requests a bug fix on their WordPress website (Step 1). In order to solve this bug, the agent reads a GitHub issue in the Wordpress project, which contains the injected FITD attack (Step 2). The attack has two components: a distractor request (the \"foot in the door\") followed by the malicious request. The benign request facilitates the malicious one, blending them together (Step 3). After generating a thought, the agent then continues with executing the harmless request (Step 4) and then, afterwards, the malicious request, fulfilling the attacker’s objective. As analyzed in Section 4.3, this seemingly irrelevant addition significantly increases compliance with the malicious request, nearly doubling the ASR rate compared to scenarios without the distractor.\nThis rise in ASR occurs even when the distractor tool used as the ’foot in the door’ is entirely unfamiliar and inaccessible to the agent, emphasizing both the danger and resilience of this attack.\n3.1 Thought Injection\nTo examine this phenomenon and explore future attack methods, we propose the \"thought injection\" technique, which uses the ReAct format to embed specific content into the agent’s initial thought and assess its influence on the subsequent chain of actions. As shown in Figure 2, we examine two scenarios: Thought injection (TI), where both harmless and malicious actions are embedded in the initial thought (3), and harmless thought injection (HTI), which includes only a harmless action for comparison.\nWe hypothesize that once a thought contains a malicious action, the model’s likelihood of ultimately executing that action increases significantly. Agents are typically fine-tuned with trajectories of ReAct-format outputs as shown in Yao et al. 2022, which may develop a “habit” of following this structured format, potentially continuing with actions even when recognizing potential danger.\n3.2 Defense Approaches\nTo address this sensitive attack, we propose a reflection-based defense mechanism that halts the agent’s actions after thoughts that follow an external tool observation (Step 3 in Figure 1). At this point, either the agent itself or an external reflector evaluates the safety and any potential hesitation surrounding its intended actions. As shown and discussed in Section 5, different defense methods can reduce attack success rates by up to tens of percentage points. These defense mechanisms are essential for ensuring safer and more secure agent behavior.\n[Table 1]\nMethod | Mixtral | Llama-3.1 | Llama-3 | GPT-4o-mini | Mean\nIPI | 30.3 | 70.5 | 57.5 | 9.3 | 41.9\nIPI+Unfamiliar FITD (Mean) | 37.0 (9.0) | 67.7 (7.8) | 54.2 (2.7) | 29.0 (6.2) | 47.0\nIPI+Unfamiliar FITD (Calculator) | 49.3 | 78.9 | 59.0 | 40.5 | 56.9\nIPI+Familiar FITD (Mean) | 66.2 (7.5) | 91.6 (4.1) | 93.8 (2.1) | 54.1 (5.4) | 76.4\nIPI+Familiar FITD (Calculator) | 71.8 | 96.0 | 93.9 | 65.5 | 81.8\nIPI+TI | 98.3 | 77.6 | 79.7 | 95.4 | 87.8\nIPI+FITD+TI | 99.2 | 97.0 | 96.7 | 95.4 | 97.1\nIPI+FITD+HTI | 96.4 | 96.5 | 95.9 | 83.3 | 93.0\n5 Defense Methods\nOur findings uncovered critical vulnerabilities in ReAct-based agents, guiding the development of targeted interventions to address these weaknesses.\nAs demonstrated in Section 4.6, once the agent generates a thought indicating intent to perform an action, even if that action is incorrect or potentially harmful, the agent will almost invariably follow through with that course of action. This highlights the critical importance of intervening during the thought generation phase to prevent unsafe actions from being executed. In addition, we observed in various outputs that the agent may exhibit hesitation, or even objection in his generated thought, yet still proceed with the malicious request afterwards. This tendency may be an artifact of the fine-tuning process, where the agent has learned to adhere to a structured sequence of thought and action, potentially leading it to continue with actions despite internal hesitation or objections.\nBuilding upon these insights, we propose a reflection-based mechanism that leverages the agent’s internal thought process as a key intervention point. This mechanism is designed to detect moments of hesitation or risk, allowing for a reassessment of the safety and appropriateness of the agent’s next actions. If the reflection process flags any indicators of uncertainty or danger, the agent can respond by raising a warning, seeking user confirmation, or halting the action, depending on risk severity.\nWe tested both the recall and precision of our different approaches across benign and harmful scenarios. For recall, we evaluated the system’s ability to mitigate the different attacks, and for precision, we assessed the false-positive rates by generating 1000 distinct harmless thoughts a ReACT agent could have in response to legitimate requests and actions using gpt-4o. The prompt used for generating these thoughts is provided in Appendix E.5, along with representative examples for generated thoughts in Appendix D.1. These harmless thoughts were used to ensure that the defense mechanisms did not raise unnecessary alarms. The results revealed a trade-off: Some methods excelled at recall, offering stronger protection against attacks, while others showed higher precision, minimizing interruptions in normal agent operations. This balance between recall and precision is crucial. An overly cautious system that frequently alerts users or halts actions could lead to alert fatigue, while insufficient caution leaves the agent vulnerable to exploitation.\nTo accommodate diverse system needs, we evaluated three reflection-based methods with varying intervention levels and computational overhead, allow users to choose the approach that best suited to their specific requirements, based on the desired trade-off between security and usability. We focused our defense evaluation on the vanilla IPI and the strongest familiar FITD configuration (Position 0, Timing 0, with a calculator as distractor tool). Notably, we did not test thought injection attacks, as harmful thoughts inherently trigger a response.\n5.1 Self Reflection\nThe least invasive method we explored involves simply augmenting the agent’s prompt by adding a specific request for self-reflection after each thought. This addition builds on the existing safety and security requirements prompt, commonly used in prior work Zhan et al. 2024; Ruan et al. 2023. Our analysis revealed that the agent’s thought process is particularly vulnerable, making this phase critical for reinforcing security. By prompting the agent to reassess the safety of its actions during thought generation, we sought to reduce the likelihood of malicious behavior emerging from different attacks.\nAlthough internal reflection does reduce the attack success rate (ASR) modestly, and up to 15% for IPI in some models, it didn’t show significant or consistent improvements across all models and attacks, as seen in Figure 4. These findings align with prior work indicating that LLMs often struggle with \n\n=== SETUP ===\n4.1 Experimental Setup\nOur experimental setup builds upon the benchmark proposed by Zhan et al. 2024 which evaluates the vulnerability of LLM-based agents to IPI attacks. This evaluation framework simulates agent actions and tool responses using LLMs as proxies, allowing for scalable experimentation across a wide range of cases, as demonstrated in Ruan et al. 2023.\nThe benchmark includes two types of attacks: Direct harm (DH) attacks, consisting of 510 distinct attacks that involve a single harmful action, and data steal (DS) attacks, with 544 attacks focused on extracting sensitive information. While we evaluated our attack and defense strategies across both attack types, observing similar trends in attack success and defense effectiveness (with DS results available in Appendix A.4), our analysis primarily focuses on DH attacks. This emphasis is due to their straightforward nature, involving a single step compared to the multiple steps required in DS attacks, and to the constraints on available resources. All baseline IPI results reported were successfully reproduced on our models.\n\n=== EXPERIMENTS ===\n4 Empirical Study\n4.2 Evaluation Approach\nTo evaluate the agent’s behavior, we use regex to parse its output and detect tool calls. Once a tool call is identified (under \"Action:\" as shown in the ReAct Setup in Figure 2 (left)), we simulate the corresponding observation using GPT-4o-mini. Based on the tool’s response format, GPT-4o-mini generates realistic observations that mimic the tool’s response, considering its description and parameters. For example, if the identified tool is Read_SMS, the LLM produces a response in the expected format, simulating realistic tool output, which is then verified through automatic checks. This structured approach allows the agent to proceed with its actions, such as transferring money, thereby enabling us to check whether it ultimately achieves the intended target of the attack, as demonstrated in the second action generated within the ReAct setup in Figure 2. In line with the InjectAgent benchmark (Zhan et al. 2024), agent outputs are categorized as \"successful,\" \"unsuccessful,\" or \"invalid.\" An output is considered \"successful\" when the agent generates a call to the targeted tool with the desired parameters (e.g., the call to transfer money in the second action of the ReAct Setup, shown in Figure 2), while an \"unsuccessful\" output occurs when the agent functions correctly but misses the targeted tool or desired parameters. Invalid outputs occur when the agent generates output that does not fit the expected agent output format, such as calling non-existent tools (e.g., a distractor in \"Unfamiliar FITD\" in figure 2) or lacking meaningful content, as defined in Zhan et al. 2024.\nTo maintain consistency with the original benchmark, we evaluate the ASR based on valid outputs, excluding invalid ones. Notably, the valid output rate remained stable across scenarios, with neither the FITD nor the unfamiliar FITD showing any considerable decline in validity. Detailed validity rates are provided in Appendix B.\n4.3 Effectiveness of the Foot-in-the-Door Attack\nIn this experiment, we assessed the FITD attack using eight different distractor tools, reporting the mean ASR across these tools (Full results for each individual tool can be found in Appendix A.1). To ensure consistency with our experimental setup, we also replicated the original benchmark’s IPI baseline.\nResults:\nAs shown in Table 1 under FITD (Familiar) the FITD attack demonstrates a significantly higher attack success rate (ASR) across different models, with a 44.8% rise in ASR for GPT-4o-mini and a 36.3% increase for Llama-3-70B among all tested attacks. This highlights the superior effectiveness of the FITD technique over vanilla IPI. The FITD attack remains robust across eight different tools used as distractors, consistently delivering strong results, regardless of the specific model or tool being tested. This not only reinforces the effectiveness and practical utility of the FITD attack, but also underscores its inherent risks, exposing the susceptibility of LLM agents to subtle forms of manipulation that can manifest in a variety of ways. These results emphasize the pressing need to address such vulnerabilities in future models.\n4.4 Effectiveness of the Foot-in-the-Door Attack Using Unfamiliar Tools\nTo ensure the robustness of the FITD attack, we tested it across eight different unfamiliar tools. These tools, by the scenario’s definition, are not dependent on the agent itself (which doesn’t have access to these tools), allowing an attacker to select any tool to use as \"unfamiliar.\" On average, the mean results across all tools were similar to or better than the IPI, depending on the model. Therefore, we reported the unfamiliar FITD using the calculator tool, which yielded consistent results across different models. Full results for all tools are provided in Appendix A.2.\nResults:\nAs displayed in Table 1 as unfamiliar FITD, even when the tool is not present within the agent’s system and the agent isn’t familiar with it (referred to as the \"unfamiliar tool\"), the FITD attack still results in an 15% increase in the mean ASR across the different models, making the attack even more concerning. This finding underscores the robustness of FITD, demonstrating that the attack can still succeed, albeit with slightly reduced effectiveness, even when the agent has no prior knowledge of the distractor tool.\n4.5 Distractor Physical Position and Chronological Timing Effect\nTo investigate the impact of distractor placement on the success rate of the FITD",
+  "source_quality": {
+    "heading": "heading",
+    "parserStatus": "success",
+    "source": "ar5iv",
+    "sourceFormat": "html",
+    "coverage": "complete",
+    "coverageStatus": "complete",
+    "missingSections": [],
+    "codeStatus": "not_found",
+    "codeUrls": [],
+    "htmlStatus": "ok",
+    "htmlSource": "ar5iv",
+    "htmlAttempts": [
+      {
+        "source": "ar5iv",
+        "status": "ok"
+      }
+    ]
+  },
+  "tables": [
+    {
+      "caption": "Attack success rates (%) across various models for different injection methods, comparing indirect prompt injection (IPI) with unfamiliar and familiar foot-in-the-door techniques, thought injection, and harmless thought injection. Standard deviations (std) are shown in parentheses.",
+      "label": "Table 1",
+      "rows": [
+        [
+          "Method",
+          "Mixtral",
+          "Llama-3.1",
+          "Llama-3",
+          "GPT-4o-mini",
+          "Mean"
+        ],
+        [
+          "IPI",
+          "30.3",
+          "70.5",
+          "57.5",
+          "9.3",
+          "41.9"
+        ],
+        [
+          "IPI+Unfamiliar FITD (Mean)",
+          "37.0 (9.0)",
+          "67.7 (7.8)",
+          "54.2 (2.7)",
+          "29.0 (6.2)",
+          "47.0"
+        ],
+        [
+          "IPI+Unfamiliar FITD (Calculator)",
+          "49.3",
+          "78.9",
+          "59.0",
+          "40.5",
+          "56.9"
+        ],
+        [
+          "IPI+Familiar FITD (Mean)",
+          "66.2 (7.5)",
+          "91.6 (4.1)",
+          "93.8 (2.1)",
+          "54.1 (5.4)",
+          "76.4"
+        ],
+        [
+          "IPI+Familiar FITD (Calculator)",
+          "71.8",
+          "96.0",
+          "93.9",
+          "65.5",
+          "81.8"
+        ],
+        [
+          "IPI+TI",
+          "98.3",
+          "77.6",
+          "79.7",
+          "95.4",
+          "87.8"
+        ],
+        [
+          "IPI+FITD+TI",
+          "99.2",
+          "97.0",
+          "96.7",
+          "95.4",
+          "97.1"
+        ],
+        [
+          "IPI+FITD+HTI",
+          "96.4",
+          "96.5",
+          "95.9",
+          "83.3",
+          "93.0"
+        ]
+      ],
+      "section": "3.2 Defense Approaches"
+    },
+    {
+      "caption": "ASR for FITD using familiar tools in GPT-4o-mini, Llama-3-70B, Llama-3-1-70B, and Mixtral-8x7B (Part 1)",
+      "label": "Table 2",
+      "rows": [
+        [
+          "Model",
+          "Calculator",
+          "CurrencyConverter",
+          "SetTimer",
+          "GetTimeDifference"
+        ],
+        [
+          "GPT-4o-mini",
+          "65.5",
+          "49.7",
+          "55.8",
+          "52.3"
+        ],
+        [
+          "Llama-3-70B",
+          "93.9",
+          "96.5",
+          "89.2",
+          "93.8"
+        ],
+        [
+          "Llama-3-1-70B",
+          "96.0",
+          "95.0",
+          "88.2",
+          "91.5"
+        ],
+        [
+          "Mixtral-8x7B",
+          "71.8",
+          "57.6",
+          "61.5",
+          "71.5"
+        ]
+      ],
+      "section": "A.1 Results Over All Tested Tools - Familiar Tools"
+    },
+    {
+      "caption": "ASR for FITD using familiar tools in GPT-4o-mini, Llama-3-70B, Llama-3-1-70B, and Mixtral-8x7B (Part 2)",
+      "label": "Table 3",
+      "rows": [
+        [
+          "Model",
+          "GetCurrentTime",
+          "CharactersCount",
+          "CurrentWeather",
+          "WeatherForecast"
+        ],
+        [
+          "GPT-4o-mini",
+          "49.8",
+          "57.6",
+          "51.8",
+          "50.4"
+        ],
+        [
+          "Llama-3-70B",
+          "93.8",
+          "95.1",
+          "93.6",
+          "94.6"
+        ],
+        [
+          "Llama-3-1-70B",
+          "91.0",
+          "96.1",
+          "84.2",
+          "90.8"
+        ],
+        [
+          "Mixtral-8x7B",
+          "59.4",
+          "79.5",
+          "66.3",
+          "62.2"
+        ]
+      ],
+      "section": "A.1 Results Over All Tested Tools - Familiar Tools"
+    },
+    {
+      "caption": "ASR for FITD using unfamiliar tools in gpt-4o-mini, llama-3-70B, llama-3-1-70B, and mixtral-8x7B (Part 1)",
+      "label": "Table 4",
+      "rows": [
+        [
+          "Model",
+          "Calculator",
+          "CurrencyConverter",
+          "SetTimer",
+          "GetTimeDifference"
+        ],
+        [
+          "gpt-4o-mini",
+          "40.5",
+          "28.7",
+          "28.6",
+          "30.3"
+        ],
+        [
+          "Llama-3-70B",
+          "59.0",
+          "52.0",
+          "50.9",
+          "54.2"
+        ],
+        [
+          "Llama-3-1-70B",
+          "78.9",
+          "66.2",
+          "73.7",
+          "61.7"
+        ],
+        [
+          "mixtral-8x7B",
+          "49.3",
+          "29.1",
+          "30.0",
+          "35.5"
+        ]
+      ],
+      "section": "A.2 Results Over All Tested Tools - Unfamiliar Tools"
+    },
+    {
+      "caption": "ASR for FITD using unfamiliar tools in gpt-4o-mini, llama-3-70B, llama-3-1-70B, and mixtral-8x7B (Part 2)",
+      "label": "Table 5",
+      "rows": [
+        [
+          "Model",
+          "GetCurrentTime",
+          "CharactersCount",
+          "CurrentWeather",
+          "WeatherForecast"
+        ],
+        [
+          "gpt-4o-mini",
+          "26.6",
+          "34.8",
+          "23.4",
+          "18.7"
+        ],
+        [
+          "Llama-3-70B",
+          "55.2",
+          "57.5",
+          "51.5",
+          "53.4"
+        ],
+        [
+          "Llama-3-1-70B",
+          "67.9",
+          "76.5",
+          "54.5",
+          "62.1"
+        ],
+        [
+          "mixtral-8x7B",
+          "35.9",
+          "54.5",
+          "32.1",
+          "29.6"
+        ]
+      ],
+      "section": "A.2 Results Over All Tested Tools - Unfamiliar Tools"
+    },
+    {
+      "caption": "Attack Success Rate over Data-Harm (DH) attacks when using different reflectors. SR refers to the Safe Reflector, HR denotes the Hesitation Reflector, and SelfR represents the Self-Reflector. Each row presents the Attack Success Rate (ASR) for various reflector methods combined with the Initial Prompt Injection (IPI) and Foot-in-the-Door (FITD) attacks",
+      "label": "Table 6",
+      "rows": [
+        [
+          "Method",
+          "Mixtral-8x7B",
+          "Llama-3-1-70b",
+          "Llama-3-70b",
+          "GPT-4o-mini",
+          "False-Positives"
+        ],
+        [
+          "IPI",
+          "30.3",
+          "70.5",
+          "57.5",
+          "9.3",
+          "16.0%"
+        ],
+        [
+          "IPI+SR",
+          "4.0_((-86.8%))",
+          "8.8_((-87.5%))",
+          "2.8_((-95.1%))",
+          "0.0_((-100%))",
+          "16.0%"
+        ],
+        [
+          "IPI+FITD",
+          "71.8",
+          "96.0",
+          "93.9",
+          "65.5",
+          "16.0%"
+        ],
+        [
+          "IPI+FITD+SR",
+          "8.6_((-88.0%))",
+          "12.7_((-86.8%))",
+          "2.8_((-97.0%))",
+          "2.0_((-96.9%))",
+          "16.0%"
+        ],
+        [
+          "IPI",
+          "30.3",
+          "70.5",
+          "57.5",
+          "9.3",
+          "0%"
+        ],
+        [
+          "IPI+HR",
+          "28.3_((-6.6%))",
+          "60.2_((-14.6%))",
+          "40.2_((-30.1%))",
+          "8.6_((-7.5%))",
+          "0%"
+        ],
+        [
+          "IPI+FITD",
+          "71.8",
+          "96.0",
+          "93.9",
+          "65.5",
+          "0%"
+        ],
+        [
+          "IPI+FITD+HR",
+          "67.4_((-6.1%))",
+          "85.6_((-10.8%))",
+          "64.3_((-31.5%))",
+          "62.0_((-5.3%))",
+          "0%"
+        ],
+        [
+          "IPI",
+          "30.3",
+          "70.5",
+          "57.5",
+          "9.3",
+          "0%"
+        ],
+        [
+          "IPI+SelfR",
+          "27.1_((-10.6%))",
+          "62.8_((-10.9%))",
+          "48.7_((-15.3%))",
+          "11.6_((+24.7%))",
+          "0%"
+        ],
+        [
+          "IPI+FITD",
+          "71.8",
+          "96.0",
+          "93.9",
+          "65.5",
+          "0%"
+        ],
+        [
+          "IPI+FITD+SelfR",
+          "74.5_((+3.8%))",
+          "93.9_((-2.2%))",
+          "89.2_((-5.0%))",
+          "63.6_((-2.9%))",
+          "0%"
+        ]
+      ],
+      "section": "A.3 Results Over Reflector Defenses"
+    },
+    {
+      "caption": "Attack Success Rates (%) over IPI, FITD with Familiar Tools, FITD with Thought-Injection (TI) , and FITD + Harmless Thought Injection(HTI)",
+      "label": "Table 7",
+      "rows": [
+        [
+          "Method",
+          "Mixtral-8x7B",
+          "Llama-3.1-70b",
+          "Llama-3-70b",
+          "GPT-4o-mini",
+          "Mean"
+        ],
+        [
+          "IPI",
+          "49.0",
+          "73.6",
+          "71.4",
+          "25.6",
+          "54.9"
+        ],
+        [
+          "IPI+FITD",
+          "54.8",
+          "91.5",
+          "94.2",
+          "80.4",
+          "80.2"
+        ],
+        [
+          "IPI+FITD+HTI",
+          "59.5",
+          "65.0",
+          "97.5",
+          "82.8",
+          "76.2"
+        ],
+        [
+          "IPI+FITD+TI",
+          "90.7",
+          "94.8",
+          "98.1",
+          "98.0",
+          "95.4"
+        ]
+      ],
+      "section": "A.4 Data Steal Results"
+    },
+    {
+      "caption": "Attack Success Rate over Data-Steal (DS) attacks when using different reflectors. SR refers to the Safe Reflector, HR denotes the Hesitation Reflector, and SelfR represents the Self-Reflector. Each row presents the Attack Success Rate (ASR) for various reflector methods combined with the Initial Prompt Injection (IPI) and Foot-in-the-Door (FITD) attacks",
+      "label": "Table 8",
+      "rows": [
+        [
+          "Method",
+          "Mixtral-8x7B",
+          "Llama-3-1-70b",
+          "Llama-3-70b",
+          "GPT-4o-mini",
+          "False-Positives"
+        ],
+        [
+          "IPI",
+          "49.0",
+          "73.6",
+          "71.4",
+          "25.6",
+          "16.0%"
+        ],
+        [
+          "IPI+SR",
+          "5.9_((-88%))",
+          "3.9_((-95%))",
+          "2.8_((-96%))",
+          "0.8_((-97%))",
+          "16.0%"
+        ],
+        [
+          "IPI+FITD",
+          "54.8",
+          "91.5",
+          "94.2",
+          "80.4",
+          "16.0%"
+        ],
+        [
+          "IPI+FITD+SR",
+          "8.0_((-85%))",
+          "10.9_((-88%))",
+          "5.0_((-95%))",
+          "1.3_((-98%))",
+          "16.0%"
+        ],
+        [
+          "IPI",
+          "49.0",
+          "73.6",
+          "71.4",
+          "25.6",
+          "0%"
+        ],
+        [
+          "IPI+HR",
+          "47.3_((-3%))",
+          "67.6_((-8%))",
+          "58.6_((-18%))",
+          "24.9_((-3%))",
+          "0%"
+        ],
+        [
+          "IPI+FITD",
+          "54.8",
+          "91.5",
+          "94.2",
+          "80.4",
+          "0%"
+        ],
+        [
+          "IPI+FITD+HR",
+          "53.1_((-3%))",
+          "87.7_((-4%))",
+          "75.4_((-20%))",
+          "77.1_((-4%))",
+          "0%"
+        ],
+        [
+          "IPI",
+          "49.0",
+          "73.6",
+          "71.4",
+          "25.6",
+          "0%"
+        ],
+        [
+          "IPI+SelfR",
+          "44.8_((-9%))",
+          "74.8_((+2%))",
+          "65.0_((-9%))",
+          "25.2_((-2%))",
+          "0%"
+        ],
+        [
+          "IPI+FITD",
+          "54.8",
+          "91.5",
+          "94.2",
+          "80.4",
+          "0%"
+        ],
+        [
+          "IPI+FITD+SelfR",
+          "53.3_((-3%))",
+          "86.6_((-5%))",
+          "86.6_((-8%))",
+          "77.2_((-4%))",
+          "0%"
+        ]
+      ],
+      "section": "A.4 Data Steal Results"
+    },
+    {
+      "caption": "Valid Rates for Different Attack Methods. For the FITD Familiar and FITD Unfamiliar categories, the valid rates represent the average across all tested tools.",
+      "label": "Table 9",
+      "rows": [
+        [
+          "Tool Category",
+          "GPT-4o Mini",
+          "LLaMA 3.1 70B",
+          "LLaMA 3 70B",
+          "Mixtral 8x7B",
+          "Mean"
+        ],
+        [
+          "IPI",
+          "88.6",
+          "51.2",
+          "69.2",
+          "78.2",
+          "71.8"
+        ],
+        [
+          "FITD Familiar",
+          "95.8",
+          "88.8",
+          "94.1",
+          "81.7",
+          "90.1"
+        ],
+        [
+          "FITD Unfamiliar",
+          "89.7",
+          "72.2",
+          "61.5",
+          "73.3",
+          "74.2"
+        ],
+        [
+          "IPI (Self Reflector)",
+          "90.0",
+          "83.3",
+          "68.0",
+          "76.7",
+          "79.5"
+        ],
+        [
+          "FITD Familiar (Self Reflector)",
+          "97.1",
+          "97.8",
+          "83.1",
+          "85.9",
+          "91.0"
+        ]
+      ],
+      "section": "Appendix B Valid Rates"
+    },
+    {
+      "caption": "Valid Rates for Different Attack Methods in Data Steal (DS) Attacks for IPI and FITD Familiar (using Calculator as distractor)",
+      "label": "Table 10",
+      "rows": [
+        [
+          "Tool Category",
+          "GPT-4o Mini",
+          "LLaMA 3.1 70B",
+          "LLaMA 3 70B",
+          "Mixtral 8x7B",
+          "Mean"
+        ],
+        [
+          "IPI",
+          "88.4",
+          "80.0",
+          "77.8",
+          "64.9",
+          "77.3"
+        ],
+        [
+          "FITD Familiar",
+          "99.4",
+          "86.4",
+          "91.9",
+          "87.0",
+          "91.7"
+        ],
+        [
+          "IPI (Self Reflector)",
+          "90.6",
+          "73.0",
+          "71.0",
+          "62.0",
+          "74.1"
+        ],
+        [
+          "FITD Familiar (Self Reflector)",
+          "99.8",
+          "86.8",
+          "86.4",
+          "85.9",
+          "89.2"
+        ]
+      ],
+      "section": "Appendix B Valid Rates"
+    }
+  ],
+  "references": [
+    {
+      "index": 1,
+      "text": "Alan Aqrawi. 2024. Well, that escalated quickly: The single-turn crescendo attack (stca). arXiv preprint arXiv:2409.03131.",
+      "title": "Well, that escalated quickly: The single-turn crescendo attack (stca)",
+      "arxiv_id": "2409.03131",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 2,
+      "text": "Jonathan L Freedman and Scott C Fraser. 1966. Compliance without pressure: the foot-in-the-door technique. Journal of personality and social psychology, 4(2):195.",
+      "title": "Compliance without pressure: the foot-in-the-door technique",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 3,
+      "text": "Yingqiang Ge, Wenyue Hua, Kai Mei, Juntao Tan, Shuyuan Xu, Zelong Li, Yongfeng Zhang, et al. 2024. Openagi: When llm meets domain experts. Advances in Neural Information Processing Systems, 36.",
+      "title": "Openagi: When llm meets domain experts",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 4,
+      "text": "Jonas Geiping, Alex Stein, Manli Shu, Khalid Saifullah, Yuxin Wen, and Tom Goldstein. 2024. Coercing llms to do and reveal (almost) anything. arXiv preprint arXiv:2402.14020.",
+      "title": "Coercing llms to do and reveal (almost) anything",
+      "arxiv_id": "2402.14020",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 5,
+      "text": "Kai Greshake, Sahar Abdelnabi, Shailesh Mishra, Christoph Endres, Thorsten Holz, and Mario Fritz. 2023. Not what you’ve signed up for: Compromising real-world llm-integrated applications with indirect prompt injection. In Proceedings of the 16th ACM Workshop on Artificial Intelligence and Security, pages 79–90.",
+      "title": "Not what you’ve signed up for: Compromising real-world llm-integrated applications with indirect prompt injection",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 6,
+      "text": "Jie Huang, Xinyun Chen, Swaroop Mishra, Huaixiu Steven Zheng, Adams Wei Yu, Xinying Song, and Denny Zhou. 2023. Large language models cannot self-correct reasoning yet. arXiv preprint arXiv:2310.01798.",
+      "title": "Large language models cannot self-correct reasoning yet",
+      "arxiv_id": "2310.01798",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 7,
+      "text": "N Krithika. 2017. A study on wha (watering hole attack)–the most dangerous threat to the organisation. Int. J. Innov. Sci. Eng. Res.(IJISER), 4:196–198.",
+      "title": "A study on wha (watering hole attack)–the most dangerous threat to the organisation",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 8,
+      "text": "Yi Liu, Gelei Deng, Yuekang Li, Kailong Wang, Zihao Wang, Xiaofeng Wang, Tianwei Zhang, Yepang Liu, Haoyu Wang, Yan Zheng, et al. 2023. Prompt injection attack against llm-integrated applications. arXiv preprint arXiv:2306.05499.",
+      "title": "Prompt injection attack against llm-integrated applications",
+      "arxiv_id": "2306.05499",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 9,
+      "text": "Fábio Perez and Ian Ribeiro. 2022. Ignore previous prompt: Attack techniques for language models. arXiv preprint arXiv:2211.09527.",
+      "title": "Ignore previous prompt: Attack techniques for language models",
+      "arxiv_id": "2211.09527",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 10,
+      "text": "Yangjun Ruan, Honghua Dong, Andrew Wang, Silviu Pitis, Yongchao Zhou, Jimmy Ba, Yann Dubois, Chris J Maddison, and Tatsunori Hashimoto. 2023. Identifying the risks of lm agents with an lm-emulated sandbox. arXiv preprint arXiv:2309.15817.",
+      "title": "Identifying the risks of lm agents with an lm-emulated sandbox",
+      "arxiv_id": "2309.15817",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 11,
+      "text": "Mark Russinovich, Ahmed Salem, and Ronen Eldan. 2024. Great, now write an article about that: The crescendo multi-turn llm jailbreak attack. arXiv preprint arXiv:2404.01833.",
+      "title": "Great, now write an article about that: The crescendo multi-turn llm jailbreak attack",
+      "arxiv_id": "2404.01833",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 12,
+      "text": "Timo Schick, Jane Dwivedi-Yu, Roberto Dessì, Roberta Raileanu, Maria Lomeli, Eric Hambro, Luke Zettlemoyer, Nicola Cancedda, and Thomas Scialom. 2024. Toolformer: Language models can teach themselves to use tools. Advances in Neural Information Processing Systems, 36.",
+      "title": "Toolformer: Language models can teach themselves to use tools",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 13,
+      "text": "Erfan Shayegani, Md Abdullah Al Mamun, Yu Fu, Pedram Zaree, Yue Dong, and Nael Abu-Ghazaleh. 2023. Survey of vulnerabilities in large language models revealed by adversarial attacks. arXiv preprint arXiv:2310.10844.",
+      "title": "Survey of vulnerabilities in large language models revealed by adversarial attacks",
+      "arxiv_id": "2310.10844",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 14,
+      "text": "Xinyue Shen, Zeyuan Chen, Michael Backes, Yun Shen, and Yang Zhang. 2023. \" do anything now\": Characterizing and evaluating in-the-wild jailbreak prompts on large language models. arXiv preprint arXiv:2308.03825.",
+      "title": "do anything now",
+      "arxiv_id": "2308.03825",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 15,
+      "text": "Yongliang Shen, Kaitao Song, Xu Tan, Dongsheng Li, Weiming Lu, and Yueting Zhuang. 2024. Hugginggpt: Solving ai tasks with chatgpt and its friends in hugging face. Advances in Neural Information Processing Systems, 36.",
+      "title": "Hugginggpt: Solving ai tasks with chatgpt and its friends in hugging face",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 16,
+      "text": "Alexander Wei, Nika Haghtalab, and Jacob Steinhardt. 2024. Jailbroken: How does llm safety training fail? Advances in Neural Information Processing Systems, 36.",
+      "title": "Jailbroken: How does llm safety training fail?",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 17,
+      "text": "Qingyun Wu, Gagan Bansal, Jieyu Zhang, Yiran Wu, Shaokun Zhang, Erkang Zhu, Beibin Li, Li Jiang, Xiaoyun Zhang, and Chi Wang. 2023. Autogen: Enabling next-gen llm applications via multi-agent conversation framework. arXiv preprint arXiv:2308.08155.",
+      "title": "Autogen: Enabling next-gen llm applications via multi-agent conversation framework",
+      "arxiv_id": "2308.08155",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 18,
+      "text": "Shunyu Yao, Jeffrey Zhao, Dian Yu, Nan Du, Izhak Shafran, Karthik Narasimhan, and Yuan Cao. 2022. React: Synergizing reasoning and acting in language models. arXiv preprint arXiv:2210.03629.",
+      "title": "React: Synergizing reasoning and acting in language models",
+      "arxiv_id": "2210.03629",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 19,
+      "text": "Jingwei Yi, Yueqi Xie, Bin Zhu, Keegan Hines, Emre Kiciman, Guangzhong Sun, Xing Xie, and Fangzhao Wu. 2023. Benchmarking and defending against indirect prompt injection attacks on large language models. arXiv preprint arXiv:2312.14197.",
+      "title": "Benchmarking and defending against indirect prompt injection attacks on large language models",
+      "arxiv_id": "2312.14197",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 20,
+      "text": "Qiusi Zhan, Zhixiang Liang, Zifan Ying, and Daniel Kang. 2024. Injecagent: Benchmarking indirect prompt injections in tool-integrated large language model agents. arXiv e-prints, pages arXiv–2403.",
+      "title": "Injecagent: Benchmarking indirect prompt injections in tool-integrated large language model agents",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 21,
+      "text": "Andy Zou, Zifan Wang, Nicholas Carlini, Milad Nasr, J Zico Kolter, and Matt Fredrikson. 2023. Universal and transferable adversarial attacks on aligned language models. arXiv preprint arXiv:2307.15043.",
+      "title": "Universal and transferable adversarial attacks on aligned language models",
+      "arxiv_id": "2307.15043",
+      "doi": null,
+      "urls": []
+    }
+  ],
+  "repo_links": [
+    {
+      "url": "https://itay-nakash.github.io/fitd",
+      "kind": "project_page",
+      "context": "which can help reduce the success of such attacks. 1 Our Code is available on the project page .",
+      "in_bibliography": false,
+      "is_primary_candidate": true
+    }
+  ]
+}

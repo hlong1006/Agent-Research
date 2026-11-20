@@ -1,0 +1,872 @@
+{
+  "extraction_version": 2,
+  "paper_id": "arxiv_2505.09970_v2",
+  "title": "Pre-Act: Multi-Step Planning and Reasoning Improves Acting in LLM Agents",
+  "local_pdf_path": null,
+  "sections": {
+    "abstract": "The ReAct (Reasoning + Action) capability in large language models (LLMs) has become the foundation of modern agentic systems. Recent LLMs, such as DeepSeek-R1 and OpenAI o1/o3, exemplify this by emphasizing reasoning through the generation of ample intermediate tokens, which help build a strong premise before producing the final output tokens. In this paper, we introduce Pre-Act, a novel approach that enhances the agent’s performance by creating a multi-step execution plan along with the detailed reasoning for the given user input. This plan incrementally incorporates previous steps and tool outputs, refining itself after each step execution until the final response is obtained. Our approach is applicable to both conversational and non-conversational agents. To measure the performance of task-oriented agents comprehensively, we propose a two-level evaluation framework: (1) turn level and (2) end-to-end. Our turn-level evaluation, averaged across five models, shows that our approach, Pre-Act, outperforms ReAct by 70% in Action Recall on the Almita dataset. While this approach is effective for larger models, smaller models crucial for practical applications, where latency and cost are key constraints, often struggle with complex reasoning tasks required for agentic systems. To address this limitation, we fine-tune relatively small models such as Llama 3.1 (8B & 70B) using the proposed Pre-Act approach. Our experiments show that the fine-tuned 70B model outperforms GPT-4, achieving a 69.5% improvement in action accuracy (turn-level) and a 28% improvement in goal completion rate (end-to-end) on the Almita (out-of-domain) dataset.",
+    "methodology": "3 Approach\n3.1 Incremental Multi-step planning\nWhile the ReAct approach has emerged as a fundamental paradigm for building LLM-based agents, its current implementation typically focuses on single-step reasoning and (immediate) action generation Yao et al. 2023b. For each input request, the agent iteratively performs up to n tool calls [0,n] before arriving at a final answer. Despite its effectiveness, this approach often struggles with complex tasks that require long-term planning and sequential decision-making. To address this limitation, we propose Pre-Act, which generates a comprehensive multi-step plan. Instead of generating isolated reasoning steps, our approach formulates a structured execution plan with the reasoning that not only integrates previously executed steps, but also outlines the forthcoming steps necessary to achieve the final goal.\nFor a given input request, our approach generates a plan consisting of n+1 sequential steps S {s_1,s_2,...,s_n,s_(fa)}, where each step s_i explicitly specifies the intended action with a detailed thought, and the last step s_(fa) represents the final answer. When a step s_i involves a tool call, the corresponding action a_i is executed, and the resulting observation o_i is incorporated into the reasoning process. For the subsequent step s_(i+1), the system leverages both the current observation o_i and the accumulated context C_t= {(a_1,o_1),...(a_i,o_i)}, to refine the plan and generate the next action, enhancing decision-making efficiency (see Figure 1 for an example). This refinement process is particularly valuable when the outcome of a previous step deviates from expectations or results in failure, as it allows the agent to adapt its strategy dynamically. This iterative incorporation of past actions and observations augments the context C_t, ensuring that the agent maintains coherence and adaptability across multi-step interactions. For the input prompt template, please refer to Appendix D.\n3.2 Curriculum learning : Agents\nTo train the models for agents, we adopt a curriculum learning Bengio et al. 2009 approach through incremental fine-tuning. Our process consists of two key stages:\n• Initial Fine-tuning: We first fine-tune the pretrained Llama models on the Glaive dataset using the ReAct approach with minimal reasoning. This decision was pragmatic as the dataset is extensive and adding comprehensive reasoning annotations (as required for Pre-Act) would be very expensive. At this stage, our primary goal is to enable the model to perform agentic tasks specifically, learning to distinguish when to make tool calls with appropriate parameters versus when and what to generate as a response.\n• Progressive Refinement: Using the trained checkpoint from the first stage, we further fine-tune the model on our proprietary dataset using the Pre-Act approach while preserving learning from the previous step through LoRA training, which modifies only a small fraction of parameters Wistuba et al. 2023. For this smaller and high-quality dataset, we leverage our organization’s annotation team to generate reasoning for each step. Importantly, the sequence of steps (multi-step plan) leading to the final answer was derived from the dataset itself; only the reasoning for each step was provided by annotators.\n3.2.1 Dataset for Fine-Tuning\nTraining models for conversational agentic capabilities requires datasets with two critical components: multi-turn dialogues and function (tool) calls with their corresponding responses. Such datasets are rare, and existing ones are not directly compatible with Pre-Act training requirements. The following section details our methodology for transforming the two datasets we used to train the models, ensuring alignment with our format requirements.\nGlaive Dataset We primarily leveraged the Glaive Function-Calling v2 dataset 1 glaive-function-calling-v2, which covers conversational use-cases across multiple domains. Each data point comprises system instructions, tool definitions, and chat history. The chat history consists of user-assistant interactions, where assistant responses may incorporate function calls (FC) along with their corresponding function responses (FR). Formally, each conversation turn follows the structure: {[USER],[(FC_1,FR_1)…(FC_n,FR_n)] ,[ASSISTANT]} where FC_i represents a function call and FR_i denotes its response, (FC_n,FR_n) are optional depending on the specific interaction context. Algorithm 1 describes the transformation of each conversation turn into appropriate input-output pairs based on whether they contain tool calls or not. The sample output for both cases can be found in Appendix B.\nInput: Conversation Turns T={USER,[(FC_1,FR_1),...,(FC_n,FR_n)],\nASSISTANT}, Instruction I, Tools Definition TD\n1\nD←emptyset;\n// Dataset\nforeach t_i∈ T do 2\nif FC∉ t_i then 3\nIp_i←{I,TD,t_i(USER)} Op_i← Thought: I know the final answer. Action : t_i(ASSISTANT)\n// ASSISTANT response\nD← D∪{(Ip_i,Op_i)} else 4\nD_i←emptyset; for j∈{1,...,n} do 5\n// N function calls\nIp_j←{I,TD,t_i(USER),C((a_1,o_1),..., (a_(j-1),o_(j-1)))}\n// C is the accumulated context till j-1\nOp_j← Thought: Need to invoke tool : FC_j Action : FC_j(arguments) D_i← D_i∪{(Ip_j,Op_j)} Ip_i←{I,TD,t_i(USER),C} Op_i← Thought: I know the final answer. Action : t_i(ASSISTANT) D_i← D_i∪{(Ip_i,Op_i)} D← D∪ D_i 6\nAlgorithm 1 Pseudo-code for transforming the dataset to follow ReAct\nProprietary Dataset While the Glaive dataset provides a foundation for basic agentic capabilities, it has several limitations: minimal conversational deviations, lack of exception handling, and at most one consecutive tool call. To train more robust models, we curated a proprietary dataset spanning over 100 use-cases across domains including healthcare, manufacturing, telecommunications, banking, and finance. This dataset introduces complex scenarios that are absent in Glaive. Although the raw dataset also follows the same turn-based format, we specifically adapted it for Pre-Act using the methodology outlined in Section 3.1. Unlike Glaive, where we provide minimal reasoning (extractable from the dataset) for the tool calls and final answer, Pre-Act requires explicit reasoning at each step. Extending Algorithm 1, we structured the dataset so that at each turn, the subsequent steps (i.e., tool calls) leading to the final answer could be derived. We incorporated placeholders for reasoning at each step, which were then completed by expert annotators. These annotators provided detailed explanations for every decision, ensuring a clear rationale behind tool calls and final responses (example in Fig. 3).",
+    "setup": "Appendix A Training Details\nWe used the TRL library von Werra et al. 2020 from Hugging Face to train the Llama 3.1 8B and 70B models. Training was performed with the QLoRA Dettmers et al. 2023 technique for one epoch, using a per-device batch size of 1, gradient accumulation steps of 1, a learning rate of 5e-5, and a maximum sequence length of 4096.",
+    "experiments": "4 Evaluation\n4.1 Dataset\nWe conducted our experiments on three datasets: Glaive, our proprietary dataset, and Almita. For Almita, we apply the same transformation as described in the previous section (annotated by our team for Pre-Act). The statistics of these datasets relevant for Level-1 evaluation are presented in Table 1. For Level 2 evaluation (end-to-end testing), we use the Almita dataset. Unlike Level 1, this stage requires running actual conversations with tool calling, needing an environment with tool implementations. Hence, we conduct our end-to-end evaluation on five complex Almita use-cases, illustrated in Table 3. We selected these from 18 available cases by manually filtering out similar ones and those lacking tools or workflow information. Our contributions to this dataset, along with results and simulated conversations, are available in our Github repository. 2 https://github.com/acl2025-submission/acl2025\n[Table 1]\nDataset | # Train | # Val | # Test | #Use-cases | #Tools\nGlaive | 341200 | 2672 | 4021 | 6702 | 1060\nProprietary | 1852 | 128 | 378 | 119 | 360\nAlmita | - | - | 1100 | 18 | 70\n4.2 Level 1: Turn Level Evaluation\nAt this level, we evaluate each conversation turn for correctness against the ground truth (g.t.). For each given request, the action prediction from the LLM is either a Final Answer or a tool call. From a metrics perspective, we first calculate action recall. If the g.t. action is a tool call, we measure the F1 score and parameter match (full). If it is a Final Answer, we compute the F1 score and use a similarity model Xiao et al. 2023 to assess similarity to the g.t..\n[Table 2]\nModels | Approach | In-Domain Test Dataset | In-Domain Test Dataset | In-Domain Test Dataset | In-Domain Test Dataset | In-Domain Test Dataset | In-Domain Test Dataset | In-Domain Test Dataset | In-Domain Test Dataset | In-Domain Test Dataset | In-Domain Test Dataset | Out-of-Domain Dataset | Out-of-Domain Dataset | Out-of-Domain Dataset | Out-of-Domain Dataset | Out-of-Domain Dataset\nModels | Approach | Glaive | Glaive | Glaive | Glaive | Glaive | Proprietary | Proprietary | Proprietary | Proprietary | Proprietary | Almita | Almita | Almita | Almita | Almita\nModels | Approach | Action Recall | Tool | Tool | Final Answer | Final Answer | Action Recall | Tool | Tool | Final Answer | Final Answer | Action Recall | Tool | Tool | Final Answer | Final Answer\nModels | Approach | Action Recall | F1 | Params Match (Full) | F1 | Sim. | Action Recall | F1 | Params Match (Full) | F1 | Sim. | Action Recall | F1 | Params Match (Full) | F1 | Sim.\nllama3.1 8B (van.) | ReAct | 0.6064 | 0.5447 | 0.7868 | 0.6532 | 0.8586 | 0.1528 | 0.1290 | 0.1556 | 0.1903 | 0.9413 | 0.1537 | 0.1906 | 0.2477 | 0.1101 | 0.6277\nllama3.1 8B (van.) | Pre-Act | - | - | - | - | - | 0.4613 | 0.5087 | 0.4967 | 0.3697 | 0.9324 | 0.2779 | 0.3702 | 0.7216 | 0.1293 | 0.7239\nllama3.1 70B (van.) | ReAct | 0.7771 | 0.767 | 0.7995 | 0.7859 | 0.8971 | 0.3791 | 0.4214 | 0.5269 | 0.3314 | 0.9395 | 0.3268 | 0.3643 | 0.5677 | 0.2724 | 0.7853\nllama3.1 70B (van.) | Pre-Act | - | - | - | - | - | 0.5472 | 0.5609 | 0.5677 | 0\n4.3 Level 2: End-to-End (E2E) Evaluation\nA key limitation of the Level-1 evaluation framework is that it focuses solely on individual turns rather than evaluating the conversation or task as a whole. Most publicly available datasets consist primarily of \"happy path\" scenarios, where users provide correct and straightforward information. However, real-world interactions are often more unpredictable, where users may deviate from topics, providing partial or incorrect information or errors introduced through automatic speech recognition (ASR) in voice interfaces. To address such scenarios and gain a comprehensive, end-to-end view of AI agent performance, we introduce the Level-2 evaluation that assesses an AI agent’s ability to manage complex conversations within a business context, where the primary goal is to accomplish a predefined task following a particular workflow.\n4.3.1 Aspects of Level 2 Evaluation\nMilestone Creation: We draw inspiration from AgentQuest Gioacchini et al. 2024, which highlights the importance of breaking down tasks into mission-critical milestones and introduces metrics like progress rate and goal completion to measure an agent’s task completion performance. However, in our setting, defining milestones and evaluating progress is not straightforward, as tasks can vary significantly. We utilize GPT-4 to create a structured set of incremental and/or conditional milestones that align with the user-defined workflow and tools (refer to Appendix F for the prompt). Additionally, we prompt it to establish dependencies between these milestones. The resulting output is then used to construct a milestone dependency graph. Since this automatically generated graph may not always be entirely accurate, we incorporate human verification and refinement to ensure its correctness. Once finalized, this graph is stored for that use-case and serves as an input for agent evaluation (sample provided in Appendix G).\nSimulating Environments: An effective approach to end-to-end evaluation of conversational systems is using a synthetic user to simulate interactions based on predefined scenarios, a concept introduced in Levin et al. 2000 and later expanded in Pietquin and Dutoit 2006. To test our AI agents, we built a simulation environment leveraging GPT-4 as a synthetic user and let it interact with the AI agent. By dynamically assigning personas, we model user behaviors ranging from simple queries to complex ethical dilemmas, security challenges, and critical decision-making. This ensures rigorous assessment of the AI’s adherence to business workflows and handling of sensitive situations, enhancing its trustworthiness.\nEvaluating Goal Completion Metrics: We use LLM-as-a-judge Zheng et al. 2023 (GPT4) to evaluate simulated conversations. For goal completion, the LLM considers the entire conversation, the AI agent’s task (instructions), available tools, and then reviews stored milestones to verify whether they were achieved successfully in the correct sequence. To calculate the progress rate, we map the achieved milestones (predicted by the LLM) against the milestone dependency graph and measure progress by traversing from the start node through the completed milestones, calculating the ratio of the distance covered to the total distance from start to end. This provides a measure of how far the conversation has progressed toward the final goal. If 100% of the milestones are completed to reach the end, the goal is considered fully achieved (prompt given in Appendix H).\n[Table 3]\nModels | Approach | Use-cases | Use-cases | Use-cases | Use-cases | Use-cases | Use-cases | Use-cases | Use-cases | Use-cases | Use-cases\nModels | Approach | Order Discrepancy | Order Discrepancy | Internet Ping | Internet Ping | Gift Card | Gift Card | Digital Download | Digital Download | Delivery | Delivery\nModels | Approach | GC | PR | GC | PR | GC | PR | GC | PR | GC | PR\ngpt-4-turbo | ReAct | 0.28 | 0.39 | 0.00 | 0.11 | 0.18 | 0.33 | 0.55 | 0.79 | 0.60 | 0.74\ngpt-4-turbo | Pre-Act | 0.63 | 0.72 | 0.52 | 0.73 | 0.75 | 0.74 | 0.68 | 0.90 | 0.66 | 0.89\nllama-3.1 70B(f.t.) | Pre-Act | 0.75 | 0.89 | 1.00 | 1.00 | 0.90 | 0.86 | 0.89 | 0.97 | 0.60 | 0.79\n5 Results and Discussion\nTable 2 highlights two key findings: (a) the impact of Pre-Act on pretrained models (first five in the table) compared to ReAct, and (b) a comparison of fine-tuned models using Pre-Act against others. Pre-Act consistently outperforms ReAct across action recall, tool calls, and final answer similarity on both the proprietary and Almita datasets, with a minor drop in final answer similarity for Llama 3.1 8B & 70B on the proprietary dataset. On average (not shown in the table), Pre-Act improves action recall over ReAct by 102% on the proprietary dataset and 70% on Almita. A comparison with Glaive was not possible due to missing Pre-Act annotations.\nThe second part of our results highlights the impact of fine-tuning. On the in-domain test sets, our fine-tuned 70B model outperforms GPT-4 and its vanilla counterpart by 7.1% and 27.7% on the Glaive dataset. To assess generalization, we also evaluated on the Almita dataset (out-of-domain—applicable in case of f.t.), where our fine-tuned 70B model outperformed GPT-4 (Pre-Act) by 69.5% and its vanilla counterpart by 128% in action recall. The consistent performance gains both in-domain and out-of-domain underscore the robustness of our fine-tuning approach. Our findings highlight that smaller fine-tuned models can match or even surpass the performance of significantly larger proprietary systems, making them an efficient and scalable alternative.\nTable 3 presents the end-to-end results for conversations generated synthetically. We ran the simulation 50 times across all five use-cases and reported the average goal completion (GC) rate and progress rate. As shown in Table 3, our fine-tuned model, despite being significantly smaller in size, outperforms both the GPT with ReAct and Pre-Act approaches in most use-cases. On average (not shown in the table), our model achieves a GC rate of 0.82, compared to 0.32 for GPT with ReAct and 0.64 for GPT with Pre-Act. It is noteworthy that the Pre-Act approach with GPT demonstrates significant improvements compared to GPT with ReAct, while our fine-tuned model achieves even higher GC and progress rates in challenging scenarios.\nAppendix H Prompt Template for GPT-4 as Judge (E2E evaluation)\nAs shown in Figure 7 the prompt template contains a structured guideline for evaluating conversations between a human user and an AI agent with tool access. It outlines the evaluator’s role, which is to assess whether the AI agent has successfully achieved specified milestones during the conversation. The template emphasizes accuracy and vigilance, cautioning against false positives, hallucinated data, or incomplete parameter validation. It also provides criteria for verifying successful tool calls and reasoning for attempted milestones. Additionally, it specifies a strict output format for presenting successfully achieved milestones along with the step numbers where they were first genuinely fulfilled\nFigure 7: Prompt Template for GPT-4 as Judge (E2E evaluation)",
+    "limitations": "6 Conclusion and Future Work\nWe have introduced Pre-Act, a method that improves LLM agent performance through multi-step planning and reasoning. We also proposed a fine-tuning strategy that allows smaller models to achieve performance comparable to larger LLMs with lower latency and cost, along with a two-level evaluation framework for rigorous assessment. In the future, we aim to enhance model robustness by incorporating complex scenarios and recovery paths into training data and adopting more deterministic evaluation methods to mitigate the volatility in LLM-as-a-judge assessments."
+  },
+  "extracted_text": "=== ABSTRACT ===\nThe ReAct (Reasoning + Action) capability in large language models (LLMs) has become the foundation of modern agentic systems. Recent LLMs, such as DeepSeek-R1 and OpenAI o1/o3, exemplify this by emphasizing reasoning through the generation of ample intermediate tokens, which help build a strong premise before producing the final output tokens. In this paper, we introduce Pre-Act, a novel approach that enhances the agent’s performance by creating a multi-step execution plan along with the detailed reasoning for the given user input. This plan incrementally incorporates previous steps and tool outputs, refining itself after each step execution until the final response is obtained. Our approach is applicable to both conversational and non-conversational agents. To measure the performance of task-oriented agents comprehensively, we propose a two-level evaluation framework: (1) turn level and (2) end-to-end. Our turn-level evaluation, averaged across five models, shows that our approach, Pre-Act, outperforms ReAct by 70% in Action Recall on the Almita dataset. While this approach is effective for larger models, smaller models crucial for practical applications, where latency and cost are key constraints, often struggle with complex reasoning tasks required for agentic systems. To address this limitation, we fine-tune relatively small models such as Llama 3.1 (8B & 70B) using the proposed Pre-Act approach. Our experiments show that the fine-tuned 70B model outperforms GPT-4, achieving a 69.5% improvement in action accuracy (turn-level) and a 28% improvement in goal completion rate (end-to-end) on the Almita (out-of-domain) dataset.\n\n=== METHODOLOGY ===\n3 Approach\n3.1 Incremental Multi-step planning\nWhile the ReAct approach has emerged as a fundamental paradigm for building LLM-based agents, its current implementation typically focuses on single-step reasoning and (immediate) action generation Yao et al. 2023b. For each input request, the agent iteratively performs up to n tool calls [0,n] before arriving at a final answer. Despite its effectiveness, this approach often struggles with complex tasks that require long-term planning and sequential decision-making. To address this limitation, we propose Pre-Act, which generates a comprehensive multi-step plan. Instead of generating isolated reasoning steps, our approach formulates a structured execution plan with the reasoning that not only integrates previously executed steps, but also outlines the forthcoming steps necessary to achieve the final goal.\nFor a given input request, our approach generates a plan consisting of n+1 sequential steps S {s_1,s_2,...,s_n,s_(fa)}, where each step s_i explicitly specifies the intended action with a detailed thought, and the last step s_(fa) represents the final answer. When a step s_i involves a tool call, the corresponding action a_i is executed, and the resulting observation o_i is incorporated into the reasoning process. For the subsequent step s_(i+1), the system leverages both the current observation o_i and the accumulated context C_t= {(a_1,o_1),...(a_i,o_i)}, to refine the plan and generate the next action, enhancing decision-making efficiency (see Figure 1 for an example). This refinement process is particularly valuable when the outcome of a previous step deviates from expectations or results in failure, as it allows the agent to adapt its strategy dynamically. This iterative incorporation of past actions and observations augments the context C_t, ensuring that the agent maintains coherence and adaptability across multi-step interactions. For the input prompt template, please refer to Appendix D.\n3.2 Curriculum learning : Agents\nTo train the models for agents, we adopt a curriculum learning Bengio et al. 2009 approach through incremental fine-tuning. Our process consists of two key stages:\n• Initial Fine-tuning: We first fine-tune the pretrained Llama models on the Glaive dataset using the ReAct approach with minimal reasoning. This decision was pragmatic as the dataset is extensive and adding comprehensive reasoning annotations (as required for Pre-Act) would be very expensive. At this stage, our primary goal is to enable the model to perform agentic tasks specifically, learning to distinguish when to make tool calls with appropriate parameters versus when and what to generate as a response.\n• Progressive Refinement: Using the trained checkpoint from the first stage, we further fine-tune the model on our proprietary dataset using the Pre-Act approach while preserving learning from the previous step through LoRA training, which modifies only a small fraction of parameters Wistuba et al. 2023. For this smaller and high-quality dataset, we leverage our organization’s annotation team to generate reasoning for each step. Importantly, the sequence of steps (multi-step plan) leading to the final answer was derived from the dataset itself; only the reasoning for each step was provided by annotators.\n3.2.1 Dataset for Fine-Tuning\nTraining models for conversational agentic capabilities requires datasets with two critical components: multi-turn dialogues and function (tool) calls with their corresponding responses. Such datasets are rare, and existing ones are not directly compatible with Pre-Act training requirements. The following section details our methodology for transforming the two datasets we used to train the models, ensuring alignment with our format requirements.\nGlaive Dataset We primarily leveraged the Glaive Function-Calling v2 dataset 1 glaive-function-calling-v2, which covers conversational use-cases across multiple domains. Each data point comprises system instructions, tool definitions, and chat history. The chat history consists of user-assistant interactions, where assistant responses may incorporate function calls (FC) along with their corresponding function responses (FR). Formally, each conversation turn follows the structure: {[USER],[(FC_1,FR_1)…(FC_n,FR_n)] ,[ASSISTANT]} where FC_i represents a function call and FR_i denotes its response, (FC_n,FR_n) are optional depending on the specific interaction context. Algorithm 1 describes the transformation of each conversation turn into appropriate input-output pairs based on whether they contain tool calls or not. The sample output for both cases can be found in Appendix B.\nInput: Conversation Turns T={USER,[(FC_1,FR_1),...,(FC_n,FR_n)],\nASSISTANT}, Instruction I, Tools Definition TD\n1\nD←emptyset;\n// Dataset\nforeach t_i∈ T do 2\nif FC∉ t_i then 3\nIp_i←{I,TD,t_i(USER)} Op_i← Thought: I know the final answer. Action : t_i(ASSISTANT)\n// ASSISTANT response\nD← D∪{(Ip_i,Op_i)} else 4\nD_i←emptyset; for j∈{1,...,n} do 5\n// N function calls\nIp_j←{I,TD,t_i(USER),C((a_1,o_1),..., (a_(j-1),o_(j-1)))}\n// C is the accumulated context till j-1\nOp_j← Thought: Need to invoke tool : FC_j Action : FC_j(arguments) D_i← D_i∪{(Ip_j,Op_j)} Ip_i←{I,TD,t_i(USER),C} Op_i← Thought: I know the final answer. Action : t_i(ASSISTANT) D_i← D_i∪{(Ip_i,Op_i)} D← D∪ D_i 6\nAlgorithm 1 Pseudo-code for transforming the dataset to follow ReAct\nProprietary Dataset While the Glaive dataset provides a foundation for basic agentic capabilities, it has several limitations: minimal conversational deviations, lack of exception handling, and at most one consecutive tool call. To train more robust models, we curated a proprietary dataset spanning over 100 use-cases across domains including healthcare, manufacturing, telecommunications, banking, and finance. This dataset introduces complex scenarios that are absent in Glaive. Although the raw dataset also follows the same turn-based format, we specifically adapted it for Pre-Act using the methodology outlined in Section 3.1. Unlike Glaive, where we provide minimal reasoning (extractable from the dataset) for the tool calls and final answer, Pre-Act requires explicit reasoning at each step. Extending Algorithm 1, we structured the dataset so that at each turn, the subsequent steps (i.e., tool calls) leading to the final answer could be derived. We incorporated placeholders for reasoning at each step, which were then completed by expert annotators. These annotators provided detailed explanations for every decision, ensuring a clear rationale behind tool calls and final responses (example in Fig. 3).\n\n=== SETUP ===\nAppendix A Training Details\nWe used the TRL library von Werra et al. 2020 from Hugging Face to train the Llama 3.1 8B and 70B models. Training was performed with the QLoRA Dettmers et al. 2023 technique for one epoch, using a per-device batch size of 1, gradient accumulation steps of 1, a learning rate of 5e-5, and a maximum sequence length of 4096.\n\n=== EXPERIMENTS ===\n4 Evaluation\n4.1 Dataset\nWe conducted our experiments on three datasets: Glaive, our proprietary dataset, and Almita. For Almita, we apply the same transformation as described in the previous section (annotated by our team for Pre-Act). The statistics of these datasets relevant for Level-1 evaluation are presented in Table 1. For Level 2 evaluation (end-to-end testing), we use the Almita dataset. Unlike Level 1, this stage requires running actual conversations with tool calling, needing an environment with tool implementations. Hence, we conduct our end-to-end evaluation on five complex Almita use-cases, illustrated in Table 3. We selected these from 18 available cases by manually filtering out similar ones and those lacking tools or workflow information. Our contributions to this dataset, along with results and simulated conversations, are available in our Github repository. 2 https://github.com/acl2025-submission/acl2025\n[Table 1]\nDataset | # Train | # Val | # Test | #Use-cases | #Tools\nGlaive | 341200 | 2672 | 4021 | 6702 | 1060\nProprietary | 1852 | 128 | 378 | 119 | 360\nAlmita | - | - | 1100 | 18 | 70\n4.2 Level 1: Turn Level Evaluation\nAt this level, we evaluate each conversation turn for correctness against the ground truth (g.t.). For each given request, the action prediction from the LLM is either a Final Answer or a tool call. From a metrics perspective, we first calculate action recall. If the g.t. action is a tool call, we measure the F1 score and parameter match (full). If it is a Final Answer, we compute the F1 score and use a similarity model Xiao et al. 2023 to assess similarity to the g.t..\n[Table 2]\nModels | Approach | In-Domain Test Dataset | In-Domain Test Dataset | In-Domain Test Dataset | In-Domain Test Dataset | In-Domain Test Dataset | In-Domain Test Dataset | In-Domain Test Dataset | In-Domain Test Dataset | In-Domain Test Dataset | In-Domain Test Dataset | Out-of-Domain Dataset | Out-of-Domain Dataset | Out-of-Domain Dataset | Out-of-Domain Dataset | Out-of-Domain Dataset\nModels | Approach | Glaive | Glaive | Glaive | Glaive | Glaive | Proprietary | Proprietary | Proprietary | Proprietary | Proprietary | Almita | Almita | Almita | Almita | Almita\nModels | Approach | Action Recall | Tool | Tool | Final Answer | Final Answer | Action Recall | Tool | Tool | Final Answer | Final Answer | Action Recall | Tool | Tool | Final Answer | Final Answer\nModels | Approach | Action Recall | F1 | Params Match (Full) | F1 | Sim. | Action Recall | F1 | Params Match (Full) | F1 | Sim. | Action Recall | F1 | Params Match (Full) | F1 | Sim.\nllama3.1 8B (van.) | ReAct | 0.6064 | 0.5447 | 0.7868 | 0.6532 | 0.8586 | 0.1528 | 0.1290 | 0.1556 | 0.1903 | 0.9413 | 0.1537 | 0.1906 | 0.2477 | 0.1101 | 0.6277\nllama3.1 8B (van.) | Pre-Act | - | - | - | - | - | 0.4613 | 0.5087 | 0.4967 | 0.3697 | 0.9324 | 0.2779 | 0.3702 | 0.7216 | 0.1293 | 0.7239\nllama3.1 70B (van.) | ReAct | 0.7771 | 0.767 | 0.7995 | 0.7859 | 0.8971 | 0.3791 | 0.4214 | 0.5269 | 0.3314 | 0.9395 | 0.3268 | 0.3643 | 0.5677 | 0.2724 | 0.7853\nllama3.1 70B (van.) | Pre-Act | - | - | - | - | - | 0.5472 | 0.5609 | 0.5677 | 0\n4.3 Level 2: End-to-End (E2E) Evaluation\nA key limitation of the Level-1 evaluation framework is that it focuses solely on individual turns rather than evaluating the conversation or task as a whole. Most publicly available datasets consist primarily of \"happy path\" scenarios, where users provide correct and straightforward information. However, real-world interactions are often more unpredictable, where users may deviate from topics, providing partial or incorrect information or errors introduced through automatic speech recognition (ASR) in voice interfaces. To address such scenarios and gain a comprehensive, end-to-end view of AI agent performance, we introduce the Level-2 evaluation that assesses an AI agent’s ability to manage complex conversations within a business context, where the primary goal is to accomplish a predefined task following a particular workflow.\n4.3.1 Aspects of Level 2 Evaluation\nMilestone Creation: We draw inspiration from AgentQuest Gioacchini et al. 2024, which highlights the importance of breaking down tasks into mission-critical milestones and introduces metrics like progress rate and goal completion to measure an agent’s task completion performance. However, in our setting, defining milestones and evaluating progress is not straightforward, as tasks can vary significantly. We utilize GPT-4 to create a structured set of incremental and/or conditional milestones that align with the user-defined workflow and tools (refer to Appendix F for the prompt). Additionally, we prompt it to establish dependencies between these milestones. The resulting output is then used to construct a milestone dependency graph. Since this automatically generated graph may not always be entirely accurate, we incorporate human verification and refinement to ensure its correctness. Once finalized, this graph is stored for that use-case and serves as an input for agent evaluation (sample provided in Appendix G).\nSimulating Environments: An effective approach to end-to-end evaluation of conversational systems is using a synthetic user to simulate interactions based on predefined scenarios, a concept introduced in Levin et al. 2000 and later expanded in Pietquin and Dutoit 2006. To test our AI agents, we built a simulation environment leveraging GPT-4 as a synthetic user and let it interact with the AI agent. By dynamically assigning personas, we model user behaviors ranging from simple queries to complex ethical dilemmas, security challenges, and critical decision-making. This ensures rigorous assessment of the AI’s adherence to business workflows and handling of sensitive situations, enhancing its trustworthiness.\nEvaluating Goal Completion Metrics: We use LLM-as-a-judge Zheng et al. 2023 (GPT4) to evaluate simulated conversations. For goal completion, the LLM considers the entire conversation, the AI agent’s task (instructions), available tools, and then reviews stored milestones to verify whether they were achieved successfully in the correct sequence. To calculate the progress rate, we map the achieved milestones (predicted by the LLM) against the milestone dependency graph and measure progress ",
+  "source_quality": {
+    "heading": "heading",
+    "parserStatus": "success",
+    "source": "ar5iv",
+    "sourceFormat": "html",
+    "coverage": "complete",
+    "coverageStatus": "complete",
+    "missingSections": [],
+    "codeStatus": "not_found",
+    "codeUrls": [],
+    "htmlStatus": "ok",
+    "htmlSource": "ar5iv",
+    "htmlAttempts": [
+      {
+        "source": "ar5iv",
+        "status": "ok"
+      }
+    ]
+  },
+  "tables": [
+    {
+      "caption": "Statistics of the three datasets used in Level-1 evaluation describing the number of instances used in training, validation, and test sets, respectively, along with total use-cases and tools.",
+      "label": "Table 1",
+      "rows": [
+        [
+          "Dataset",
+          "# Train",
+          "# Val",
+          "# Test",
+          "#Use-cases",
+          "#Tools"
+        ],
+        [
+          "Glaive",
+          "341200",
+          "2672",
+          "4021",
+          "6702",
+          "1060"
+        ],
+        [
+          "Proprietary",
+          "1852",
+          "128",
+          "378",
+          "119",
+          "360"
+        ],
+        [
+          "Almita",
+          "-",
+          "-",
+          "1100",
+          "18",
+          "70"
+        ]
+      ],
+      "section": "4.1 Dataset"
+    },
+    {
+      "caption": "Results on two in-domain test sets (Glaive and a proprietary dataset) and one out-of-domain set (Almita). \"Van.\" refers to the vanilla (pretrained) model, while \"f.t.\" denotes fine-tuned. Higher values indicate better performance. Bold numbers highlight the better approach between ReAct and Pre-Act, while bold and underlined numbers indicate the best overall model in each column.",
+      "label": "Table 2",
+      "rows": [
+        [
+          "Models",
+          "Approach",
+          "In-Domain Test Dataset",
+          "In-Domain Test Dataset",
+          "In-Domain Test Dataset",
+          "In-Domain Test Dataset",
+          "In-Domain Test Dataset",
+          "In-Domain Test Dataset",
+          "In-Domain Test Dataset",
+          "In-Domain Test Dataset",
+          "In-Domain Test Dataset",
+          "In-Domain Test Dataset",
+          "Out-of-Domain Dataset",
+          "Out-of-Domain Dataset",
+          "Out-of-Domain Dataset",
+          "Out-of-Domain Dataset",
+          "Out-of-Domain Dataset"
+        ],
+        [
+          "Models",
+          "Approach",
+          "Glaive",
+          "Glaive",
+          "Glaive",
+          "Glaive",
+          "Glaive",
+          "Proprietary",
+          "Proprietary",
+          "Proprietary",
+          "Proprietary",
+          "Proprietary",
+          "Almita",
+          "Almita",
+          "Almita",
+          "Almita",
+          "Almita"
+        ],
+        [
+          "Models",
+          "Approach",
+          "Action Recall",
+          "Tool",
+          "Tool",
+          "Final Answer",
+          "Final Answer",
+          "Action Recall",
+          "Tool",
+          "Tool",
+          "Final Answer",
+          "Final Answer",
+          "Action Recall",
+          "Tool",
+          "Tool",
+          "Final Answer",
+          "Final Answer"
+        ],
+        [
+          "Models",
+          "Approach",
+          "Action Recall",
+          "F1",
+          "Params Match (Full)",
+          "F1",
+          "Sim.",
+          "Action Recall",
+          "F1",
+          "Params Match (Full)",
+          "F1",
+          "Sim.",
+          "Action Recall",
+          "F1",
+          "Params Match (Full)",
+          "F1",
+          "Sim."
+        ],
+        [
+          "llama3.1 8B (van.)",
+          "ReAct",
+          "0.6064",
+          "0.5447",
+          "0.7868",
+          "0.6532",
+          "0.8586",
+          "0.1528",
+          "0.1290",
+          "0.1556",
+          "0.1903",
+          "0.9413",
+          "0.1537",
+          "0.1906",
+          "0.2477",
+          "0.1101",
+          "0.6277"
+        ],
+        [
+          "llama3.1 8B (van.)",
+          "Pre-Act",
+          "-",
+          "-",
+          "-",
+          "-",
+          "-",
+          "0.4613",
+          "0.5087",
+          "0.4967",
+          "0.3697",
+          "0.9324",
+          "0.2779",
+          "0.3702",
+          "0.7216",
+          "0.1293",
+          "0.7239"
+        ],
+        [
+          "llama3.1 70B (van.)",
+          "ReAct",
+          "0.7771",
+          "0.767",
+          "0.7995",
+          "0.7859",
+          "0.8971",
+          "0.3791",
+          "0.4214",
+          "0.5269",
+          "0.3314",
+          "0.9395",
+          "0.3268",
+          "0.3643",
+          "0.5677",
+          "0.2724",
+          "0.7853"
+        ],
+        [
+          "llama3.1 70B (van.)",
+          "Pre-Act",
+          "-",
+          "-",
+          "-",
+          "-",
+          "-",
+          "0.5472",
+          "0.5609",
+          "0.5677",
+          "0.5246",
+          "0.9137",
+          "0.4045",
+          "0.4204",
+          "0.7508",
+          "0.3846",
+          "0.8842"
+        ],
+        [
+          "Nvidia Nemotron 70B(van.)",
+          "ReAct",
+          "0.6771",
+          "0.6050",
+          "0.6578",
+          "0.7478",
+          "0.8878",
+          "0.2377",
+          "0.1988",
+          "0.2258",
+          "0.3002",
+          "0.8013",
+          "0.1460",
+          "0.0647",
+          "0.1259",
+          "0.2659",
+          "0.7673"
+        ],
+        [
+          "Nvidia Nemotron 70B(van.)",
+          "Pre-Act",
+          "-",
+          "-",
+          "-",
+          "-",
+          "-",
+          "0.4928",
+          "0.4966",
+          "0.4774",
+          "0.4864",
+          "0.8955",
+          "0.3908",
+          "0.4049",
+          "0.7443",
+          "0.3728",
+          "0.8370"
+        ],
+        [
+          "Deepseek-distil llama-3.1-70B(van.)",
+          "ReAct",
+          "0.7823",
+          "0.7611",
+          "0.7314",
+          "0.8004",
+          "0.9040",
+          "0.2756",
+          "0.2339",
+          "0.2168",
+          "0.3555",
+          "0.6965",
+          "0.3232",
+          "0.3725",
+          "0.6586",
+          "0.2511",
+          "0.8438"
+        ],
+        [
+          "Deepseek-distil llama-3.1-70B(van.)",
+          "Pre-Act",
+          "-",
+          "-",
+          "-",
+          "-",
+          "-",
+          "0.6531",
+          "0.6712",
+          "0.4421",
+          "0.6435",
+          "0.7157",
+          "0.5036",
+          "0.4697",
+          "0.7518",
+          "0.5488",
+          "0.8418"
+        ],
+        [
+          "gpt-4-turbo",
+          "ReAct",
+          "0.9265",
+          "0.8649",
+          "0.9145",
+          "0.9496",
+          "0.9449",
+          "0.4933",
+          "0.5150",
+          "0.5612",
+          "0.5057",
+          "0.8870",
+          "0.4430",
+          "0.3995",
+          "0.6634",
+          "0.4930",
+          "0.7452"
+        ],
+        [
+          "gpt-4-turbo",
+          "Pre-Act",
+          "-",
+          "-",
+          "-",
+          "-",
+          "-",
+          "0.6131",
+          "0.6019",
+          "0.5870",
+          "0.6293",
+          "0.9116",
+          "0.5449",
+          "0.4616",
+          "0.7532",
+          "0.6214",
+          "0.8201"
+        ],
+        [
+          "llama3.1-8B (f.t.)",
+          "Pre-Act",
+          "0.9881",
+          "0.9744",
+          "0.9289",
+          "0.9922",
+          "0.9623",
+          "0.8911",
+          "0.8327",
+          "0.5806",
+          "0.9363",
+          "0.8894",
+          "0.8706",
+          "0.7464",
+          "0.7475",
+          "0.9306",
+          "0.8256"
+        ],
+        [
+          "llama3.1-70B (f.t.)",
+          "Pre-Act",
+          "0.9929",
+          "0.9848",
+          "0.9586",
+          "0.9954",
+          "0.9826",
+          "0.9111",
+          "0.8625",
+          "0.6258",
+          "0.9523",
+          "0.8671",
+          "0.9238",
+          "0.8636",
+          "0.7961",
+          "0.9496",
+          "0.8861"
+        ]
+      ],
+      "section": "4.2 Level 1: Turn Level Evaluation"
+    },
+    {
+      "caption": "End-to-End Evaluation results on Almita Dataset use-cases. GC represents Goal Completion and PR represents progress rate.",
+      "label": "Table 3",
+      "rows": [
+        [
+          "Models",
+          "Approach",
+          "Use-cases",
+          "Use-cases",
+          "Use-cases",
+          "Use-cases",
+          "Use-cases",
+          "Use-cases",
+          "Use-cases",
+          "Use-cases",
+          "Use-cases",
+          "Use-cases"
+        ],
+        [
+          "Models",
+          "Approach",
+          "Order Discrepancy",
+          "Order Discrepancy",
+          "Internet Ping",
+          "Internet Ping",
+          "Gift Card",
+          "Gift Card",
+          "Digital Download",
+          "Digital Download",
+          "Delivery",
+          "Delivery"
+        ],
+        [
+          "Models",
+          "Approach",
+          "GC",
+          "PR",
+          "GC",
+          "PR",
+          "GC",
+          "PR",
+          "GC",
+          "PR",
+          "GC",
+          "PR"
+        ],
+        [
+          "gpt-4-turbo",
+          "ReAct",
+          "0.28",
+          "0.39",
+          "0.00",
+          "0.11",
+          "0.18",
+          "0.33",
+          "0.55",
+          "0.79",
+          "0.60",
+          "0.74"
+        ],
+        [
+          "gpt-4-turbo",
+          "Pre-Act",
+          "0.63",
+          "0.72",
+          "0.52",
+          "0.73",
+          "0.75",
+          "0.74",
+          "0.68",
+          "0.90",
+          "0.66",
+          "0.89"
+        ],
+        [
+          "llama-3.1 70B(f.t.)",
+          "Pre-Act",
+          "0.75",
+          "0.89",
+          "1.00",
+          "1.00",
+          "0.90",
+          "0.86",
+          "0.89",
+          "0.97",
+          "0.60",
+          "0.79"
+        ]
+      ],
+      "section": "4.3.1 Aspects of Level 2 Evaluation"
+    },
+    {
+      "caption": "Results on Glaive Dataset at Step-1 (Initial Fine-tuning) and Step-2 (Progressive refinement) to assess the impact of curriculum learning",
+      "label": "Table 4",
+      "rows": [
+        [
+          "Models",
+          "Glaive Dataset",
+          "Glaive Dataset",
+          "Glaive Dataset",
+          "Glaive Dataset",
+          "Glaive Dataset",
+          "Glaive Dataset",
+          "Glaive Dataset",
+          "Glaive Dataset",
+          "Glaive Dataset"
+        ],
+        [
+          "Models",
+          "Action Recall",
+          "Function",
+          "Function",
+          "Function",
+          "Function",
+          "Final Answer",
+          "Final Answer",
+          "Final Answer",
+          "Final Answer"
+        ],
+        [
+          "Models",
+          "Action Recall",
+          "Recall",
+          "Precision",
+          "F1",
+          "Params Match (Full)",
+          "Recall",
+          "Precision",
+          "F1",
+          "Sim."
+        ],
+        [
+          "Llama3.1 8B- Step1",
+          "0.9960",
+          "0.9946",
+          "0.9946",
+          "0.9946",
+          "0.9601",
+          "0.9968",
+          "0.9968",
+          "0.9968",
+          "0.9983"
+        ],
+        [
+          "Llama3.1 8B- Step2",
+          "0.9881",
+          "0.9793",
+          "0.9697",
+          "0.9744",
+          "0.9289",
+          "0.9908",
+          "0.9938",
+          "0.9922",
+          "0.9623"
+        ],
+        [
+          "Llama3.1 70B- Step1",
+          "0.9965",
+          "0.9932",
+          "0.9972",
+          "0.9951",
+          "0.9601",
+          "0.9984",
+          "0.9960",
+          "0.9971",
+          "0.9979"
+        ],
+        [
+          "Llama3.1 70B- Step2",
+          "0.9929",
+          "0.9964",
+          "0.9736",
+          "0.9848",
+          "0.9586",
+          "0.9919",
+          "0.9991",
+          "0.9954",
+          "0.9826"
+        ]
+      ],
+      "section": "References"
+    }
+  ],
+  "references": [
+    {
+      "index": 1,
+      "text": "Samuel Arcadinho, David Aparicio, and Mariana S. C. Almeida. 2024. Automated test generation to evaluate tool-augmented llms as conversational ai agents. Preprint, arXiv:2409.15934.",
+      "title": "Automated test generation to evaluate tool-augmented llms as conversational ai agents",
+      "arxiv_id": "2409.15934",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2409.15934"
+      ]
+    },
+    {
+      "index": 2,
+      "text": "Yoshua Bengio, Jérôme Louradour, Ronan Collobert, and Jason Weston. 2009. Curriculum learning. In Proceedings of the 26th Annual International Conference on Machine Learning, ICML ’09, page 41–48, New York, NY, USA. Association for Computing Machinery.",
+      "title": "Curriculum learning",
+      "arxiv_id": null,
+      "doi": "10.1145/1553374.1553380",
+      "urls": [
+        "https://doi.org/10.1145/1553374.1553380"
+      ]
+    },
+    {
+      "index": 3,
+      "text": "Maciej Besta, Nils Blach, Ales Kubicek, Robert Gerstenberger, Lukas Gianinazzi, Joanna Gajda, Tomasz Lehmann, Michał Podstawski, Hubert Niewiadomski, Piotr Nyczyk, and Torsten Hoefler. 2024. Graph of Thoughts: Solving Elaborate Problems with Large Language Models. Proceedings of the AAAI Conference on Artificial Intelligence, 38(16):17682–17690.",
+      "title": "Graph of Thoughts: Solving Elaborate Problems with Large Language Models",
+      "arxiv_id": null,
+      "doi": "10.1609/aaai.v38i16.29720",
+      "urls": [
+        "https://doi.org/10.1609/aaai.v38i16.29720"
+      ]
+    },
+    {
+      "index": 4,
+      "text": "DeepSeek-AI, Daya Guo, Dejian Yang, Haowei Zhang, Junxiao Song, Ruoyu Zhang, Runxin Xu, Qihao Zhu, Shirong Ma, Peiyi Wang, Xiao Bi, Xiaokang Zhang, Xingkai Yu, Yu Wu, Z. F. Wu, Zhibin Gou, Zhihong Shao, Zhuoshu Li, Ziyi Gao, Aixin Liu, Bing Xue, Bingxuan Wang, Bochao Wu, Bei Feng, Chengda Lu, Chenggang Zhao, Chengqi Deng, Chenyu Zhang, Chong Ruan, Damai Dai, Deli Chen, Dongjie Ji, Erhang Li, Fangyun Lin, Fucong Dai, Fuli Luo, Guangbo Hao, Guanting Chen, Guowei Li, H. Zhang, Han Bao, Hanwei Xu, Haocheng Wang, Honghui Ding, Huajian Xin, Huazuo Gao, Hui Qu, Hui Li, Jianzhong Guo, Jiashi Li, Jiawei Wang, Jingchang Chen, Jingyang Yuan, Junjie Qiu, Junlong Li, J. L. Cai, Jiaqi Ni, Jian Liang, Jin ",
+      "title": "Deepseek-r1: Incentivizing reasoning capability in llms via reinforcement learning",
+      "arxiv_id": "2501.12948",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2501.12948"
+      ]
+    },
+    {
+      "index": 5,
+      "text": "Tim Dettmers, Artidoro Pagnoni, Ari Holtzman, and Luke Zettlemoyer. 2023. QLoRA: Efficient finetuning of quantized LLMs. In Thirty-seventh Conference on Neural Information Processing Systems.",
+      "title": "QLoRA: Efficient finetuning of quantized LLMs",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://openreview.net/forum?id=OUIFPHEgJU"
+      ]
+    },
+    {
+      "index": 6,
+      "text": "Shehzaad Dhuliawala, Mojtaba Komeili, Jing Xu, Roberta Raileanu, Xian Li, Asli Celikyilmaz, and Jason Weston. 2023. Chain-of-verification reduces hallucination in large language models. Preprint, arXiv:2309.11495.",
+      "title": "Chain-of-verification reduces hallucination in large language models",
+      "arxiv_id": "2309.11495",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2309.11495"
+      ]
+    },
+    {
+      "index": 7,
+      "text": "Yao Fu, Hao Peng, Ashish Sabharwal, Peter Clark, and Tushar Khot. 2023. Complexity-based prompting for multi-step reasoning. Preprint, arXiv:2210.00720.",
+      "title": "Complexity-based prompting for multi-step reasoning",
+      "arxiv_id": "2210.00720",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2210.00720"
+      ]
+    },
+    {
+      "index": 8,
+      "text": "Luca Gioacchini, Giuseppe Siracusano, Davide Sanvito, Kiril Gashteovski, David Friede, Roberto Bifulco, and Carolin Lawrence. 2024. Agentquest: A modular benchmark framework to measure progress and improve llm agents. Preprint, arXiv:2404.06411.",
+      "title": "Agentquest: A modular benchmark framework to measure progress and improve llm agents",
+      "arxiv_id": "2404.06411",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2404.06411"
+      ]
+    },
+    {
+      "index": 9,
+      "text": "Qiuyuan Huang, Naoki Wake, Bidipta Sarkar, Zane Durante, Ran Gong, Rohan Taori, Yusuke Noda, Demetri Terzopoulos, Noboru Kuno, Ade Famoti, Ashley J. Llorens, John Langford, Hoi Vo, Fei-Fei Li, Katsushi Ikeuchi, and Jianfeng Gao. 2024. Agent ai towards a holistic intelligence. In arXiv: 2403.00833.",
+      "title": "Agent ai towards a holistic intelligence",
+      "arxiv_id": "2403.00833",
+      "doi": null,
+      "urls": [
+        "https://www.microsoft.com/en-us/research/publication/embodied-agent-ai/"
+      ]
+    },
+    {
+      "index": 10,
+      "text": "Esther Levin and Roberto Pieraccini. 1997. A stochastic model of computer-human interaction for learning dialogue strategies. In 5th European Conference on Speech Communication and Technology (Eurospeech 1997), pages 1883–1886.",
+      "title": "A stochastic model of computer-human interaction for learning dialogue strategies",
+      "arxiv_id": null,
+      "doi": "10.21437/Eurospeech.1997-380",
+      "urls": [
+        "https://doi.org/10.21437/Eurospeech.1997-380"
+      ]
+    },
+    {
+      "index": 11,
+      "text": "Esther Levin, Roberto Pieraccini, and Wieland Eckert. 2000. A stochastic model of human-machine interaction for learning dialog strategies. IEEE Transactions on speech and audio processing, 8(1):11–23.",
+      "title": "A stochastic model of human-machine interaction for learning dialog strategies",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 12,
+      "text": "Henry Lieberman. 1997. Autonomous interface agents. In Proceedings of the ACM SIGCHI Conference on Human Factors in Computing Systems, CHI ’97, page 67–74, New York, NY, USA. Association for Computing Machinery.",
+      "title": "Autonomous interface agents",
+      "arxiv_id": null,
+      "doi": "10.1145/258549.258592",
+      "urls": [
+        "https://doi.org/10.1145/258549.258592"
+      ]
+    },
+    {
+      "index": 13,
+      "text": "David Martin, Adam Cheyer, and Douglas Moran. 1999. The open agent architecture: A framework for building distributed software systems. Applied Artificial Intelligence, 13.",
+      "title": "The open agent architecture: A framework for building distributed software systems",
+      "arxiv_id": null,
+      "doi": "10.1080/088395199117504",
+      "urls": [
+        "https://doi.org/10.1080/088395199117504"
+      ]
+    },
+    {
+      "index": 14,
+      "text": "Long Ouyang, Jeff Wu, Xu Jiang, Diogo Almeida, Carroll L. Wainwright, Pamela Mishkin, Chong Zhang, Sandhini Agarwal, Katarina Slama, Alex Ray, John Schulman, Jacob Hilton, Fraser Kelton, Luke Miller, Maddie Simens, Amanda Askell, Peter Welinder, Paul Christiano, Jan Leike, and Ryan Lowe. 2022. Training language models to follow instructions with human feedback. In Proceedings of the 36th International Conference on Neural Information Processing Systems, NIPS ’22, Red Hook, NY, USA. Curran Associates Inc.",
+      "title": "Training language models to follow instructions with human feedback",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 15,
+      "text": "Roberto Pieraccini and Juan Huerta. 2005. Where do we go from here? research and commercial spoken dialog systems. In Proceedings of the 6th SIGdial Workshop on Discourse and Dialogue, pages 1–10, Lisbon, Portugal. Special Interest Group on Discourse and Dialogue (SIGdial).",
+      "title": "Where do we go from here? research and commercial spoken dialog systems",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://aclanthology.org/2005.sigdial-1.1"
+      ]
+    },
+    {
+      "index": 16,
+      "text": "Olivier Pietquin and Thierry Dutoit. 2006. A probabilistic framework for dialog simulation and optimal strategy learning. IEEE Transactions on Audio, Speech, and Language Processing, 14(2):589–599.",
+      "title": "A probabilistic framework for dialog simulation and optimal strategy learning",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 17,
+      "text": "Weijieying Ren, Xinlong Li, Lei Wang, Tianxiang Zhao, and Wei Qin. 2024. Analyzing and reducing catastrophic forgetting in parameter efficient tuning. Preprint, arXiv:2402.18865.",
+      "title": "Analyzing and reducing catastrophic forgetting in parameter efficient tuning",
+      "arxiv_id": "2402.18865",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2402.18865"
+      ]
+    },
+    {
+      "index": 18,
+      "text": "Stephanie Seneff, Ed Hurley, Raymond Lau, Christine Pao, Philipp Schmid, and Victor Zue. 1998. Galaxy-ii: a reference architecture for conversational system development. In 5th International Conference on Spoken Language Processing (ICSLP 1998), page paper 1153.",
+      "title": "Galaxy-ii: a reference architecture for conversational system development",
+      "arxiv_id": null,
+      "doi": "10.21437/ICSLP.1998-478",
+      "urls": [
+        "https://doi.org/10.21437/ICSLP.1998-478"
+      ]
+    },
+    {
+      "index": 19,
+      "text": "Leandro von Werra, Younes Belkada, Lewis Tunstall, Edward Beeching, Tristan Thrush, Nathan Lambert, Shengyi Huang, Kashif Rasul, and Quentin Gallouédec. 2020. Trl: Transformer reinforcement learning. https://github.com/huggingface/trl.",
+      "title": "Trl: Transformer reinforcement learning",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://github.com/huggingface/trl"
+      ]
+    },
+    {
+      "index": 20,
+      "text": "Xuezhi Wang, Jason Wei, Dale Schuurmans, Quoc Le, Ed Chi, Sharan Narang, Aakanksha Chowdhery, and Denny Zhou. 2023. Self-consistency improves chain of thought reasoning in language models. Preprint, arXiv:2203.11171.",
+      "title": "Self-consistency improves chain of thought reasoning in language models",
+      "arxiv_id": "2203.11171",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2203.11171"
+      ]
+    },
+    {
+      "index": 21,
+      "text": "Jason Wei, Maarten Bosma, Vincent Zhao, Kelvin Guu, Adams Wei Yu, Brian Lester, Nan Du, Andrew M. Dai, and Quoc V Le. 2022a. Finetuned language models are zero-shot learners. In International Conference on Learning Representations.",
+      "title": "Finetuned language models are zero-shot learners",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://openreview.net/forum?id=gEZrGCozdqR"
+      ]
+    },
+    {
+      "index": 22,
+      "text": "Jason Wei, Xuezhi Wang, Dale Schuurmans, Maarten Bosma, Ed H. Chi, Quoc Le, and Denny Zhou. 2022b. Chain of thought prompting elicits reasoning in large language models. CoRR, abs/2201.11903.",
+      "title": "Chain of thought prompting elicits reasoning in large language models",
+      "arxiv_id": "2201.11903",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2201.11903"
+      ]
+    },
+    {
+      "index": 23,
+      "text": "Martin Wistuba, Prabhu Teja Sivaprasad, Lukas Balles, and Giovanni Zappella. 2023. Continual learning with low rank adaptation. Preprint, arXiv:2311.17601.",
+      "title": "Continual learning with low rank adaptation",
+      "arxiv_id": "2311.17601",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2311.17601"
+      ]
+    },
+    {
+      "index": 24,
+      "text": "Shitao Xiao, Zheng Liu, Peitian Zhang, and Niklas Muennighoff. 2023. C-pack: Packaged resources to advance general chinese embedding. Preprint, arXiv:2309.07597.",
+      "title": "C-pack: Packaged resources to advance general chinese embedding",
+      "arxiv_id": "2309.07597",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2309.07597"
+      ]
+    },
+    {
+      "index": 25,
+      "text": "Shunyu Yao, Dian Yu, Jeffrey Zhao, Izhak Shafran, Thomas L. Griffiths, Yuan Cao, and Karthik R Narasimhan. 2023a. Tree of thoughts: Deliberate problem solving with large language models. In Thirty-seventh Conference on Neural Information Processing Systems.",
+      "title": "Tree of thoughts: Deliberate problem solving with large language models",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://openreview.net/forum?id=5Xc1ecxO1h"
+      ]
+    },
+    {
+      "index": 26,
+      "text": "Shunyu Yao, Jeffrey Zhao, Dian Yu, Nan Du, Izhak Shafran, Karthik Narasimhan, and Yuan Cao. 2023b. ReAct: Synergizing reasoning and acting in language models. In International Conference on Learning Representations (ICLR).",
+      "title": "ReAct: Synergizing reasoning and acting in language models",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 27,
+      "text": "Yixin Ye, Zhen Huang, Yang Xiao, Ethan Chern, Shijie Xia, and Pengfei Liu. 2025. Limo: Less is more for reasoning. Preprint, arXiv:2502.03387.",
+      "title": "Limo: Less is more for reasoning",
+      "arxiv_id": "2502.03387",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2502.03387"
+      ]
+    },
+    {
+      "index": 28,
+      "text": "Lianmin Zheng, Wei-Lin Chiang, Ying Sheng, Siyuan Zhuang, Zhanghao Wu, Yonghao Zhuang, Zi Lin, Zhuohan Li, Dacheng Li, Eric P. Xing, Hao Zhang, Joseph E. Gonzalez, and Ion Stoica. 2023. Judging llm-as-a-judge with mt-bench and chatbot arena. In Proceedings of the 37th International Conference on Neural Information Processing Systems, NIPS ’23, Red Hook, NY, USA. Curran Associates Inc.",
+      "title": "Judging llm-as-a-judge with mt-bench and chatbot arena",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 29,
+      "text": "Denny Zhou, Nathanael Schärli, Le Hou, Jason Wei, Nathan Scales, Xuezhi Wang, Dale Schuurmans, Claire Cui, Olivier Bousquet, Quoc Le, and Ed Chi. 2023. Least-to-most prompting enables complex reasoning in large language models. Preprint, arXiv:2205.10625.",
+      "title": "Least-to-most prompting enables complex reasoning in large language models",
+      "arxiv_id": "2205.10625",
+      "doi": null,
+      "urls": [
+        "https://arxiv.org/abs/2205.10625"
+      ]
+    }
+  ],
+  "repo_links": [
+    {
+      "url": "https://huggingface.co/datasets/glaiveai/glaive-function-calling-v2",
+      "kind": "other",
+      "context": "Glaive Dataset We primarily leveraged the Glaive Function-Calling v2 dataset 1 glaive-function-calling-v2 , which covers conversational use-cases across multiple domains. Each data point",
+      "in_bibliography": false,
+      "is_primary_candidate": false
+    },
+    {
+      "url": "https://github.com/acl2025-submission/acl2025",
+      "kind": "github",
+      "context": "with results and simulated conversations, are available in our Github repository. 2 https://github.com/acl2025-submission/acl2025",
+      "in_bibliography": false,
+      "is_primary_candidate": false
+    },
+    {
+      "url": "https://github.com/huggingface/trl",
+      "kind": "github",
+      "context": "Kashif Rasul, and Quentin Gallouédec. 2020. Trl: Transformer reinforcement learning. https://github.com/huggingface/trl .",
+      "in_bibliography": true,
+      "is_primary_candidate": false
+    }
+  ]
+}

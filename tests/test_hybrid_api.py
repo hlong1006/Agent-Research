@@ -9,7 +9,7 @@ from services.durable_registry import DurableRunRegistry
 from services.hybrid_api import allowed_claims
 from storage.blobs import FileBlobStore
 from storage.sqlite import SQLiteStore
-from tests.test_hybrid_research import FixtureModel,FixtureReader,engine,paper
+from tests.test_hybrid_research import FixtureModel,FixtureReader,SearchFixture,engine,paper
 
 
 @pytest.fixture
@@ -22,7 +22,7 @@ def service(tmp_path,monkeypatch):
     def factory():
         reader=FixtureReader(store)
         reader.acquire=lambda value:reader.ingest(paper().model_copy(update={"paper_id":value.paper_id}))
-        return HybridGraph(HybridEngine(store,FixtureModel(),reader=reader,max_tokens=300000))
+        return HybridGraph(HybridEngine(store,FixtureModel(),reader=reader,search_tools=[SearchFixture(fail=True)],max_tokens=300000))
     return api.create_app(graph_factory=factory,registry_instance=registry),registry,store
 
 
@@ -32,6 +32,50 @@ async def wait_run(client,run_id):
         if data["status"]!="running":return data
         await asyncio.sleep(.02)
     raise AssertionError("Run did not finish")
+
+
+@pytest.mark.asyncio
+async def test_harness_question_returns_a_chat_answer_without_a_research_report(service):
+    app, _, store = service
+    async with AsyncClient(transport=ASGITransport(app=app),base_url="http://test") as client:
+        thread = (await client.post("/api/threads")).json()["threadId"]
+        question = "giải thích cho tôi harness là gì và nó gồm những thành phần nào ? các ứng dụng nó như thế nào cho LLM để tạo lên các Agent tốt ?"
+        response = await client.post(f"/api/threads/{thread}/messages",data={"query":question})
+        run_id = response.json()["runId"]
+        snapshot = await wait_run(client,run_id)
+        assert snapshot["status"] == "success"
+        assert "Harness điều phối" in snapshot["answer"]
+        for heading in ("Khái niệm", "Thành phần và vai trò", "Cách hoạt động", "Ví dụ thực tế", "Ứng dụng"):
+            assert f"### {heading}\n" in snapshot["answer"]
+        assert "`get_order`" in snapshot["answer"]
+        assert not snapshot["result"]["reportReady"]
+        assert not snapshot["result"]["papers"]
+        assert snapshot["result"]["answerSummary"] is None
+        assert store.run_status(run_id) == "completed"
+        assert [store.get_task(t["id"]).task_kind for t in store.tasks(run_id)] == ["chat_answer"]
+        assert any(event["type"] == "assistant.completed" and event["node"] == "answer_chat"
+                   for event in snapshot["traceEvents"])
+        history = (await client.get(f"/api/threads/{thread}")).json()
+        assert any(message["role"] == "assistant" and "Harness điều phối" in message["content"]
+                   for message in history["messages"])
+
+
+@pytest.mark.asyncio
+async def test_mixed_react_request_keeps_the_explanation_when_search_fails(service):
+    app, _, store = service
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        question = "giải thích cho tôi ReAct là gì? ứng dụng của nó trong Agent như thế nào ? cho tôi các paper liên quan đến ReAct"
+        response = await client.post("/api/runs", data={"query": question})
+        snapshot = await wait_run(client, response.json()["runId"])
+
+    assert snapshot["status"] == "degraded"
+    assert "ReAct đan xen suy luận và hành động" in snapshot["answer"]
+    assert "### Ứng dụng" in snapshot["answer"]
+    assert "### Paper liên quan" in snapshot["answer"]
+    assert "Có lỗi khi truy cập nguồn tìm kiếm" in snapshot["answer"]
+    assert not snapshot["result"]["reportReady"]
+    assert not snapshot["result"]["papers"]
+    assert store.run_status(snapshot["runId"]) == "partial"
 
 
 @pytest.mark.asyncio

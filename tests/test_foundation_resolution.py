@@ -110,7 +110,7 @@ def test_canonical_scope_proposal_still_requires_independent_review(setup):
 
 
 @pytest.mark.parametrize("query,expected_id", [
-    ("kiến trúc coordinated research systems", "2401.00001"),
+    ("tìm paper về kiến trúc coordinated research systems", "2401.00001"),
     ("paper about chain of thought", "2201.11903v6"),
 ])
 def test_topic_plan_resolves_foundation_even_when_query_search_is_down(setup,query,expected_id):

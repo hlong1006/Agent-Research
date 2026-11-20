@@ -194,9 +194,16 @@ class Discovery:
         self.engine,self.tools=engine,list(tools)
 
     def run(self,query,questions,queries,*,rounds=3,limit=15,select=3,foundations=(),preferred_foundation_id=None):
+        from services.research_scope import is_agent_harness, matches_agent_harness
+
         e=self.engine
+        scoped_harness = is_agent_harness(query)
+        def relevant(candidate):
+            return not scoped_harness or matches_agent_harness(candidate.title, candidate.abstract)
+
         old=e.store.binding("discovery:"+e.run_id) or {}
         candidates={p["paper_id"]:Candidate.model_validate(p) for p in old.get("candidates",[])}
+        candidates={key: paper for key, paper in candidates.items() if relevant(paper)}
         scores=dict(old.get("scores",{})); used=set(old.get("used",[])); warnings=list(old.get("warnings",[]))
         if old.get("objective")!=query:scores={}
         for hint in list(foundations)[:2]:
@@ -210,6 +217,7 @@ class Discovery:
                 if result.error:warnings.append(f"{tool.name} foundation: {result.error.code.value}");continue
                 for raw in result.data or []:
                     candidate=Candidate.model_validate(raw)
+                    if not relevant(candidate):continue
                     match=next((p for p in candidates.values() if aliases(p)&aliases(candidate)),None)
                     if match:
                         candidates[match.paper_id]=match.model_copy(update={"provenance":{**match.provenance,**candidate.provenance}})
@@ -229,7 +237,7 @@ class Discovery:
                     successful=True
                     for raw in result.data or []:
                         candidate=Candidate.model_validate(raw)
-                        if not candidate.title: continue
+                        if not candidate.title or not relevant(candidate): continue
                         match=next((p for p in candidates.values() if aliases(p)&aliases(candidate)),None)
                         if match:
                             updates={k:getattr(candidate,k) for k in ("abstract","doi","arxiv_id","openalex_id","url") if not getattr(match,k) and getattr(candidate,k)}
@@ -272,11 +280,13 @@ class Discovery:
             if len(selected)>=select and len(covered)==len(questions) and not state["foundation_missing"]: break
             no_progress=no_progress+1 if len(candidates)==before else 0
             if no_progress>=2 or not successful: break  # network failure is not query irrelevance
-            if round_no+1<rounds:
+            if round_no+1<rounds and not scoped_harness:
                 from agents.contracts import PlanPatch
                 patch=e.model_task(f"refine-{digest(canonical_json([pending,sorted(covered)]).encode())[:16]}","discovery",PlanPatch,
                     "Propose new search queries for uncovered questions. Avoid used queries. Do not change research scope.",
                     {"query":query,"questions":questions,"covered":sorted(covered),"previous":pending})
                 pending=patch.queries if patch else []
                 if not pending: break
+            else:
+                break
         return selected,state if 'state' in locals() else old

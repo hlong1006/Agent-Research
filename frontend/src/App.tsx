@@ -42,6 +42,7 @@ function followUps(run: RunView | undefined, graph: SimilarityGraph | undefined)
 
 function TurnView({ turn, graphNodes, actions, onResume }: { turn: Turn; graphNodes: number; actions: AnswerActions; onResume: (id: string) => Promise<void> }) {
   const run = turn.run
+  const directChat = !!run?.steps.some((step) => step.node === 'answer_chat')
   const quick = !!run && run.status !== 'error' && isQuick(run) && !run.summary?.blocks?.length
   return (
     <>
@@ -68,8 +69,9 @@ function TurnView({ turn, graphNodes, actions, onResume }: { turn: Turn; graphNo
           </>
         ) : (
           <>
-            <ProgressLine run={run} />
-            <ExecutionPanel run={run} onResume={onResume} />
+            {!directChat && <ProgressLine run={run} />}
+            {!directChat && <ExecutionPanel run={run} onResume={onResume} />}
+            {directChat && run.status === 'running' && <p role="status">Đang trả lời…</p>}
             {run.status === 'error' && <div className="banner err">{run.error ?? 'Run thất bại.'}</div>}
             {/* The answer appears as soon as the quick summary arrives; the progress line keeps running for the report. */}
             {(run.summary || (run.status !== 'running' && run.status !== 'error' && run.result)) && <AnswerView run={run} graphNodes={graphNodes} actions={actions} />}

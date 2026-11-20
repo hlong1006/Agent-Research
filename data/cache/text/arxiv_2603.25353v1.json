@@ -1,0 +1,449 @@
+{
+  "extraction_version": 2,
+  "paper_id": "arxiv_2603.25353_v1",
+  "title": "SafeGuard ASF: SR Agentic Humanoid Robot System for Autonomous Industrial Safety",
+  "local_pdf_path": null,
+  "sections": {
+    "abstract": "The rise of unmanned “dark factories” operating without human presence demands autonomous safety systems capable of detecting and responding to multiple hazard types. We present SafeGuard ASF (Agentic Security Fleet), a comprehensive framework deploying humanoid robots for autonomous hazard detection in industrial environments. Our system integrates multi-modal perception (RGB-D imaging), a ReAct-based agentic reasoning framework, and learned locomotion policies on the Unitree G1 humanoid platform. We address three critical hazard scenarios: fire and smoke detection, abnormal temperature monitoring in pipelines, and intruder detection in restricted zones. Our perception pipeline achieves 94.2% mAP for fire/smoke detection with 127ms latency. We train multiple locomotion policies, including dance motion tracking and velocity control, using Unitree RL Lab with PPO, demonstrating stable convergence within 80,000 training iterations. We validate our system in both simulation and real-world environments, demonstrating autonomous patrol, human detection with visual perception, and obstacle avoidance capabilities. The proposed ToolOrchestra action framework enables structured decision-making through perception, reasoning, and actuation tools.",
+    "methodology": "III System Architecture\nIII-A System Overview\nSafeGuard ASF employs a hierarchical six-layer architecture (Fig. 1) processing sensor data through perception, understanding, memory, decision, planning, and action layers. This design separates concerns while enabling information flow between layers for coordinated response.\nFig. 1: Six-layer hierarchical architecture of SafeGuard ASF. Sensor data flows through perception (L1) and understanding (L2) layers to inform decision-making (L4), which coordinates planning (L5) and action (L6) for hazard response.\nIII-C Locomotion Policy Training\nWe train locomotion policies using the Unitree RL Lab framework [14] built on IsaacLab and RSL-RL. The training employs Proximal Policy Optimization (PPO) [12] with massively parallel simulation in Isaac Sim.\nIII-C1 MDP Formulation\nThe locomotion task is formulated as a Markov Decision Process (MDP) where the policy π_θ(a_t|o_t) maps observations to actions. At each timestep t, the observation vector o_t∈R^(235) comprises:\no_t=[v_(cmd),q,q,g,a_(t-1),a_(t-2),...,a_(t-6)]\nwhere v_(cmd)∈R^3 is the velocity command (v_x,v_y,ω_z), q∈R^(29) represents joint positions, q∈R^(29) denotes joint velocities, g∈R^3 is projected gravity, and a_(t-k) is action history over 6 timesteps.\nThe action a_t∈R^(29) specifies target joint positions, converted to torques via PD control:\nτ=K_p(a_t· s_(action)+q_(default)-q)-K_dq\nwhere K_p, K_d are stiffness and damping gains, s_(action) is action scale, and q_(default) is default pose.\nIII-C2 Reward Function\nThe policy is trained to maximize expected cumulative reward:\nJ(θ)=E_(π_θ)[Σ_(t=0)^Tγ^tr_t]\nwhere γ=0.99 is the discount factor. The reward function combines tracking objectives and regularization terms:\nr_t=r_(track)+r_(reg)+r_(style)\nThe tracking reward encourages velocity command following:\nr_(track)=w_v exp(-\\|v_(xy)-v_(cmd,xy)\\|^2/σ_v)+w_ω (5)\nexp(-(ω_z-ω_(cmd))^2/σ_ω)\nwhere w_v=1.5, w_ω=0.5 are weights, and σ_v=0.25, σ_ω=0.25 control reward sharpness.\nRegularization terms penalize undesirable behaviors:\nr_(reg)=-w_τ\\|τ\\|^2-w_q\\|q\\|^2-w_(slip)\\|v_(foot)\\|^2·1_(contact)\npenalizing torque magnitude, joint acceleration, and foot slip during contact.\nStyle rewards promote natural humanoid motion:\nr_(style)=w_(upright)(g_z+1)+w_(feet)exp(-\\|h_(feet)-h_(target)\\|^2)\nencouraging upright posture and appropriate foot clearance.\nIII-D Perception Pipeline (L1)\nThe perception layer processes multi-modal sensor streams to detect hazards and localize them in 3D space.\nIII-D1 Fire and Smoke Detection\nWe fine-tune YOLOv8-m on the D-Fire dataset [6] augmented with industrial-specific imagery. The model outputs bounding boxes with class probabilities for {fire, smoke} and estimates severity based on detection area ratio:\nS_(fire)=fracA_(detection)A_(frame)× C_(confidence)\nwhere S_(fire) is severity score, A denotes area, and C is detection confidence.\nIII-D2 Thermal Anomaly Detection\nFor pipeline temperature monitoring, we employ baseline comparison against stored thermal signatures:\nΔ T(x,y)=T_(current)(x,y)-T_(baseline)(x,y)\nRegions where Δ T>τ_(warning) (default 15°C) trigger anomaly alerts. We track temperature trends over time to distinguish transient variations from developing faults:\n(dT)/(dt)=(T(t)-T(t-δ))/(δ)\nIII-D3 3D Localization\nDetected hazards are localized using depth information and camera intrinsics:\nbeginbmatrixX Y Zendbmatrix=Z· K^(-1)beginbmatrixu v 1endbmatrix\nwhere (u,v) is pixel location, Z is depth, and K is the camera intrinsic matrix.\nIII-E Understanding Layer (L2)\nThe understanding layer fuses perception outputs to assess overall situation severity and predict hazard evolution.\nIII-E1 Severity Assessment\nFire severity follows the four-stage model: incipient (thermal only), growth (visible flame), fully developed, and decay. We estimate stage based on detection metrics:\nStage=f(S_(fire),S_(smoke),(dS)/(dt),t_(duration))\nIII-E2 Thermal Trend Analysis\nFor pipeline anomalies, we project temperature evolution:\nT_(projected)(t+Δ t)=T(t)+(dT)/(dt)·Δ t\nenabling prediction of time-to-critical-threshold.\nIII-F Memory Layer (L3)\nThe memory layer maintains:\n• Facility Map: 2D map with equipment locations, valve positions, and zone boundaries\n• Thermal Baselines: Reference thermal images for each inspection point under normal operating conditions\n• Personnel Database: Visual embeddings for authorized personnel (Re-ID using OSNet [18])\nIII-G Decision Layer (L4) - ToolOrchestra\nThe decision layer implements our ToolOrchestra framework, adapting ReAct [16] for real-time robotic hazard response. The system maintains a reasoning loop:\n1. Thought: Analyze current observations and determine required actions\n2. Action: Execute tool call from available toolkit\n3. Observation: Process tool output and update state\nOur toolkit comprises 23 specialized tools across four categories (Table I):\n[TABLE I ToolOrchestra Tool Categories]\nCategory | Count | Examples\nPerception | 8 | fire_smoke, thermal_scan, depth_localize\nReasoning | 5 | fire_severity, thermal_hazard, spill_hazard\nKnowledge | 4 | facility_map, thermal_baselines, personnel_db\nActuation | 6 | remote_valve, fire_suppression, locomotion\nIII-H Planning Layer (L5)\nNavigation planning employs a hierarchical approach:\n• Global Planner: D* Lite on occupancy grid for waypoint generation\n• Local Planner: MPPI (Model Predictive Path Integral) for real-time trajectory optimization\nIII-I Action Layer (L6)\nThe action layer interfaces with G1 hardware through:\n• Locomotion Controller: Policies accepting velocity commands [v_x,v_y,ω]\n• Manipulation Controller: Joint-space control for valve operation (future work)\n• Communication Interface: Alerts to control center, verbal warnings via speakers\nIV Hazard Detection Methods\nIV-A Scenario 1: Fire and Smoke Detection\nFire detection follows a structured response protocol implemented through ToolOrchestra (Fig. 3).\nIV-A1 Detection Phase\nThe perception_fire_smoke tool processes RGB frames through our fine-tuned YOLOv8 model. Upon detection, we localize the fire source using depth information and query the facility map to identify affected equipment.\nIV-A2 Severity Assessment\nThe reasoning_fire_severity tool estimates fire stage based on:\n• Fire area ratio (percentage of frame)\n• Smoke density (light/medium/dense)\n• Fire color (indicator of temperature)\n• Spread rate (change over time)\nIV-A3 Response Execution\nBased on severity, the system executes graduated response:\n• Stage 1-2: Alert control center, request power isolation, prepare suppression\n• Stage 3-4: Immediate suppression activation, emergency services notification\nThe robot retreats to safe distance before suppression discharge, then monitors effectiveness through continuous fire confidence tracking.\nFig. 3: Fire detection and response scenario. The robot detects fire via visual perception, assesses severity, coordinates suppression activation, and monitors until extinguishment. Timeline shows detection at T=0, alert at T+3s, suppression at T+18s, and confirmation at T+48s.\nIV-B Scenario 2: Abnormal Temperature in Pipeline\nThermal anomaly detection addresses equipment overheating before catastrophic failure.\nIV-B1 Baseline Comparison\nDuring regular patrols, perception_thermal_scan compares current thermal images against stored baselines:\nAnomaly={(x,y):Δ T(x,y)>τ_(warning)}\nIV-B2 Thermal Profiling\nUpon anomaly detection, we perform detailed thermal mapping along the pipe axis using perception_thermal_mapping. This generates a temperature profile identifying the precise location of maximum deviation, often corresponding to faulty components (valves, pumps, blockages).\nIV-B3 Trend Monitoring\nThe perception_thermal_trend tool tracks temperature evolution:\nt_(critical)=fracT_(limit)-T_(current)dT/dt\nThis enables prediction of time-to-critical, informing urgency of response.\nIV-B4 Root Cause Identification\nBy correlating thermal profile peaks with facility map equipment locations, the system identifies probable ",
+    "setup": "Hardware and compute mentions found elsewhere in the paper:\nThe ReAct reasoning module executes on CPU with average latency of 850ms per decision cycle.\nIII-B Hardware Platform\nWe deploy on the Unitree G1 humanoid robot with the following sensor configuration:\n• RGB-D Camera: Intel RealSense D455 (1280×720 @ 30fps RGB, 640×480 depth)\n• Compute: NVIDIA Jetson Orin (275 TOPS AI performance)\nThe G1 platform provides 29 degrees of freedom (23 lower body + 6 upper body) enabling stable locomotion across industrial environments including stairs and uneven surfaces.\nIII-C3 Training Configuration\nTraining uses 4096 parallel environments in Isaac Sim at 200Hz simulation frequency with 50Hz policy frequency (decimation=4). Domain randomization perturbs friction (μ∈[0.5,1.25]), base mass (± 15%), and motor strength (± 10%) for sim-to-real transfer. External push disturbances (F_(max)=50N) are applied randomly during training.\nThe policy network consists of an MLP with hidden layers [512, 256, 128] and ELU activations. Training converges in approximately 2000 iterations (~8M samples) on an RTX 4090, requiring 30-45 minutes. The trained policy achieves velocity tracking RMSE of 0.08 m/s and supports gaits including walking (0-1.0 m/s), fast walking (1.0-1.5 m/s), and running (1.5-2.0 m/s).\nFig. 2 illustrates the training pipeline and sim-to-real deployment workflow.\nFig. 2: Locomotion policy training pipeline using Unitree RL Lab. Training in Isaac Sim with 4096 parallel environments and domain randomization, followed by sim-to-sim validation in MuJoCo and sim-to-real deployment on the physical G1 robot.\nIV-C3 Response Protocol\nUnknown individuals trigger a graduated response: approach for verbal challenge, coordinate with other robots for perimeter establishment, and alert human security for intervention decision.\nV-A Experimental Setup\nV-A1 Simulation Environment\nWe implement SafeGuard ASF in Isaac Sim with a modeled industrial facility comprising:\n• Production floor with CNC machines, conveyors\n• Overhead pipe rack with thermal oil, steam, compressed air lines\n• Chemical storage area with tanks and manifolds\n• Multiple restricted zones with access control\nThe environment includes realistic lighting variations (0.1-1000 lux), thermal signatures for operating equipment, and procedurally generated hazard events.\nV-A2 Evaluation Metrics\nWe evaluate system performance using:\n• Detection Metrics: Precision, Recall, F1-score, mAP@0.5\n• Response Time: Detection latency, end-to-end response time\n• Scenario Success: Correct detection and appropriate response\n• Coverage: Percentage of facility area monitored\nV-A3 Baselines\nWe compare against:\n• Rule-Based Detection: Threshold-only detection without ReAct reasoning",
+    "experiments": "V Experiments\nV-B Detection Performance\nTable II summarizes detection accuracy across hazard types.\n[TABLE II Detection Performance by Hazard Type]\nHazard Type | Precision | Recall | F1 | Latency\nFire | 0.962 | 0.924 | 0.942 | 127ms\nSmoke | 0.918 | 0.891 | 0.904 | 127ms\nThermal Anomaly | 0.895 | 0.936 | 0.915 | 83ms\nIntruder | 0.971 | 0.948 | 0.959 | 152ms\nAverage | 0.937 | 0.925 | 0.930 | 122ms\nFire detection achieves 94.2% F1-score with 127ms latency, sufficient for real-time response. Thermal anomaly detection operates at 83ms latency, enabling trend analysis at 12Hz. The slightly lower precision for thermal anomalies (89.5%) reflects sensitivity to transient temperature variations; our trend analysis mitigates false positives by requiring sustained elevation.\nV-C RL Training Results\nWe train locomotion policies using PPO with 4096 parallel environments in Isaac Sim. Fig. 4 shows training curves for dance motion tracking, demonstrating stable convergence across reward components, motion errors, and loss functions. The mean episode length increases steadily, indicating improved policy stability. Key metrics include: joint torque and action rate rewards converging to stable values, motion tracking errors (anchor position, body position, joint position) decreasing over training, and loss functions (surrogate, value function) stabilizing after the initial learning phase.\nFig. 5 presents training results for the Gangnam-style locomotion policy with curriculum learning. The curriculum progressively increases terrain difficulty and velocity targets. Key observations include: (1) reward components converge within 40,000 iterations, (2) velocity tracking error (xy) decreases to near-zero, (3) gait rewards stabilize, indicating consistent walking patterns, and (4) mean episode length reaches maximum, demonstrating robust locomotion without early termination.\nFig. 6 shows the training curves for velocity-based locomotion control. The curriculum learning approach progressively increases linear velocity targets and terrain difficulty. We observe: (1) curriculum metrics (linear velocity, terrain level) increasing as the policy improves, (2) reward components for height maintenance, linear velocity tracking, and gait quality converging to high values, (3) velocity tracking errors (xy and yaw) decreasing to near-zero, indicating precise command following, (4) mean episode length reaching maximum duration, demonstrating robust locomotion without early termination, and (5) feet clearance and slide rewards optimizing for natural walking gait.\n(a) Episode reward joint tor.\n(b) Episode reward joint limit\n(c) Episode reward action rate\n(d) Episode reward joint acc.\n(e) Episode reward motion angular vel.\n(f) Episode reward global motion pos.\n(g) Episode reward undesired contacts\n(h) Episode reward motion anchor angular vel.\n(i) Motion error anchor pos.\n(j) Motion error anchor rot.\n(k) Motion error ang. vel\n(l) Motion error lin. vel.\n(m) Motion error body pos.\n(n) Motion error body rot.\n(o) Motion error joint pos.\n(p) Motion sampling prob.\n(q) Motion sapling entropy\n(r) Loss entropy\n(s) Loss learning rate\n(t) Loss surrogate\n(u) Loss value function\n(v) Vel. error xy\n(w) Collection time\n(x) Learning rate\n(y) Mean episode length\n(z) Mean reward time\nFig. 4: Qualitative results of dance training.\n(a) Episode reward joint tor.\n(b) Episode reward joint limit\n(c) Episode reward action rate\n(d) Episode reward joint acc.\n(e) Episode reward motion angular vel.\n(f) Episode reward global motion pos.\n(g) Episode reward undesired contacts\n(h) Episode reward motion anchor angular vel.\n(i) Motion error anchor pos.\n(j) Motion error anchor rot.\n(k) Motion error ang. vel\n(l) Motion error lin. vel.\n(m) Motion error body pos.\n(n) Motion error body rot.\n(o) Motion error joint pos.\n(p) Motion sampling prob.\n(q) Motion sapling entropy\n(r) Loss entropy\n(s) Loss learning rate\n(t) Loss surrogate\n(u) Loss value function\n(v) Vel. error xy\n(w) Collection time\n(x) Learning rate\n(y) Mean episode length\n(z) Mean reward time\nFig. 5: Qualitative results of Gangnam training.\n(a) Curriculum liner vel.\n(b) Curriculum terrain level\n(c) Episode reward alive\n(d) Episode reward ang.\n(e) Episode reward height\n(f) Episode reward lin. vel.\n(g) Episode reward dof pos.\n(h) Episode reward energy\n(i) Episode reward feet clearance\n(j) Episode reward feet slide\n(k) Episode reward flat orien.\n(l) Episode reward gait\n(m) Episode reward joint acc.\n(n) Episode reward joi. vel.\n(o) Episode reward ang. vel. z\n(p) Episode reward lin. vel. xy\n(q) Loss entropy\n(r) Loss learning rate\n(s) Loss surrogate\n(t) Loss value function\n(u) Vel. error xy\n(v) Vel. error yaw\n(w) Collection time\n(x) Learning rate\n(y) Mean episode length\n(z) Mean reward time\nFig. 6: Qualitative results of velocity training.\nV-D Simulation Qualitative Results\nFig. 7 presents qualitative results from Isaac Sim deployment. The 2D occupancy map shows patrol checkpoints with the planned path between waypoints. The automatic patrol scenario demonstrates the robot navigating through the industrial environment, visiting predefined inspection points. The security scenario shows the robot detecting and approaching a worker, performing identity verification through visual perception and Re-ID matching.\n(a) 2D map of environment\n(b) Automatic Patrol Scenario\n(c) Security and Identity Worker Scenario\nFig. 7: Qualitative results of IsaacSim simulation\nV-E End-to-End Response Time\nWe decompose response time into phases (Table III).\n[TABLE III Response Time Breakdown (seconds)]\nPhase | Fire | Thermal | Intruder\nDetection | 0.13 | 0.08 | 0.15\nReasoning | 0.85 | 1.23 | 0.72\nAlert Transmission | 0.42 | 0.38 | 0.35\nNavigation (avg) | 8.50 | 6.20 | 5.80\nIntervention | 2.50 | 3.40 | 1.80\nTotal | 12.40 | 11.29 | 8.82\nNavigation dominates response time, accounting for 55-70% of total duration. The ReAct reasoning phase adds 0.72-1.23 seconds but enables appropriate response selection rather than fixed reactions.\nV-F Scenario Success Rate\nWe evaluate end-to-end scenario execution with 20 trials per scenario (Table IV).\n[TABLE IV Scenario Success Rate (N=20 per scenario)]\nScenario | Success | Partial | Failure\nFire/Smoke Response | 92% | 6% | 2%\nThermal Anomaly | 88% | 8% | 4%\nIntruder Detection | 88% | 10% | 2%\nOverall | 89.3% | 8.0% | 2.7%\n“Partial success” indicates correct detection but suboptimal response (e.g., delayed alert, inefficient navigation). Failures primarily resulted from detection misses in challenging conditions (heavy occlusion, extreme lighting).\nV-G Comparison with Baselines\nTable V compares SafeGuard ASF against baseline approaches.\n[TABLE V Comparison with Baseline Systems]\nSystem | Coverage | Blind Spots | Response | Success\nRule-Based | 100% | 0% | 14.2s | 76%\nSafeGuard ASF | 100% | 0% | 12.4s | 89%\nV-H Thermal Anomaly Case Study\nFig. 8 illustrates a representative thermal anomaly detection scenario. At T=0, routine patrol identifies a hot spot on process pipe PP-C-15 with temperature 125.8°C (baseline: 65°C, Δ T=60.8°C). The system performs thermal profiling along the pipe axis, identifying the peak temperature at control valve PV-C-15-M. Root cause analysis determines the valve is stuck at 15% open (setpoint: 65%). Following remote valve reset at T=120s, temperature returns to normal within 5 minutes. Total incident duration: 12 minutes from detection to resolution.\nFig. 8: Thermal anomaly detection and response. Temperature profile along pipe PP-C-15 shows localized peak at stuck valve PV-C-15-M. Following remote reset, temperature returns to baseline within 5 minutes.\nV-I Computational Performance\n(a) Real environment\n(b) Visual perception\n(c) Bird of view image\n(d) Robot avoids obstacle, reaches to human and shakes hands\nFig. 9: Qualitative results of the real-world environment\nTable VI presents computational requirements on the Jetson Orin platform. The perception pipeline runs at 25-30 FPS aggregate, with thermal processing being the fastest component due to lower resolution input.\n[TABLE VI Computational Performance on Jetson Orin]\nModule | Latency | FPS | GPU Util.\nYOLOv8-m (Fire/Smoke) | 33ms | 30.3 | 45%\nYOLOv8-n (Person) | 12ms | 83.3 | 18%\nThermal Processing | 8ms | 125.0 | 12%\nDepth Localization | 15ms | 66.7 | 8%\nOSNet Re-ID | 25ms | 40.0 | 22%\nFull Pipeline | 38ms | 26.3 | 68%\nThe ReAct reasoning module executes on CPU with average latency of 850ms per decision cycle. This latency is acceptable as reasoning operates asynchronously from perception, with the perception pipeline maintaining real-time monitoring during deliberation.\nV-J Real-World Experiments\nWe validate our system on a physical Unitree G1 robot in an indoor environment (Fig. 9). The real-world deployment demonstrates: (1) autonomous navigation with obstacle avoidance using depth perception, (2) human detection and tracking with visual perception showing bounding boxes and 3D localization, (3) bird’s-eye-view mapping for spatial awareness, and (4) social interaction capabilities including approaching detected humans and performing handshake gestures. The trained locomotion policies transfer successfully from simulation with domain randomization, achieving stable walking on real hardware.",
+    "limitations": "VI Discussion\nVI-A Advantages of Humanoid Platform\nOur experiments reveal key advantages of humanoid robots for industrial safety. The G1’s bipedal locomotion enables access to elevated pipe racks (2-4m height) where 23% of critical equipment resides. The humanoid form factor (0.45m width) navigates passages as narrow as 0.6m, critical for chemical storage areas. The human-like morphology requires no facility modifications—existing walkways and stairs accommodate the G1 without adaptation.\nVI-B ReAct Reasoning Analysis\nThe ToolOrchestra framework provides contextual responses: fire near chemical storage triggers hazmat protocols, while fire near electrical equipment prioritizes power isolation. The system demonstrates graceful degradation—in 15% of trials, reasoning successfully generated alternative actions when primary options were unavailable. However, reasoning latency (0.72-1.23s) exceeds rule-based systems (<50ms). We implement a hybrid approach where immediate safety actions execute in parallel with deliberative reasoning.\nVI-C Limitations and Failure Analysis\nKey limitations include: (1) limited real-world scenarios tested; (2) single-robot performance without multi-robot coordination; (3) no physical manipulation, relying on remote actuation; (4) processing constraints on edge hardware.\nPrimary failure modes in simulation: detection miss in dispersed smoke (45%), localization error at long range (30%), navigation failure in cluttered environments (15%), and communication timeout (10%). Real-world testing revealed additional challenges including lighting variations and reflective surfaces affecting depth perception.\nVI-D Deployment Considerations and Future Work\nIndustrial deployment requires safety certification (ISO 10218), redundant robots for continuous coverage, human override protocols, and BMS integration. Site-specific training establishes thermal baselines and personnel databases.\nFuture work includes: multi-robot fleet coordination, manipulation for valve operation, and additional hazard types (gas leak, structural damage, liquid spills)."
+  },
+  "extracted_text": "=== ABSTRACT ===\nThe rise of unmanned “dark factories” operating without human presence demands autonomous safety systems capable of detecting and responding to multiple hazard types. We present SafeGuard ASF (Agentic Security Fleet), a comprehensive framework deploying humanoid robots for autonomous hazard detection in industrial environments. Our system integrates multi-modal perception (RGB-D imaging), a ReAct-based agentic reasoning framework, and learned locomotion policies on the Unitree G1 humanoid platform. We address three critical hazard scenarios: fire and smoke detection, abnormal temperature monitoring in pipelines, and intruder detection in restricted zones. Our perception pipeline achieves 94.2% mAP for fire/smoke detection with 127ms latency. We train multiple locomotion policies, including dance motion tracking and velocity control, using Unitree RL Lab with PPO, demonstrating stable convergence within 80,000 training iterations. We validate our system in both simulation and real-world environments, demonstrating autonomous patrol, human detection with visual perception, and obstacle avoidance capabilities. The proposed ToolOrchestra action framework enables structured decision-making through perception, reasoning, and actuation tools.\n\n=== METHODOLOGY ===\nIII System Architecture\nIII-A System Overview\nSafeGuard ASF employs a hierarchical six-layer architecture (Fig. 1) processing sensor data through perception, understanding, memory, decision, planning, and action layers. This design separates concerns while enabling information flow between layers for coordinated response.\nFig. 1: Six-layer hierarchical architecture of SafeGuard ASF. Sensor data flows through perception (L1) and understanding (L2) layers to inform decision-making (L4), which coordinates planning (L5) and action (L6) for hazard response.\nIII-C Locomotion Policy Training\nWe train locomotion policies using the Unitree RL Lab framework [14] built on IsaacLab and RSL-RL. The training employs Proximal Policy Optimization (PPO) [12] with massively parallel simulation in Isaac Sim.\nIII-C1 MDP Formulation\nThe locomotion task is formulated as a Markov Decision Process (MDP) where the policy π_θ(a_t|o_t) maps observations to actions. At each timestep t, the observation vector o_t∈R^(235) comprises:\no_t=[v_(cmd),q,q,g,a_(t-1),a_(t-2),...,a_(t-6)]\nwhere v_(cmd)∈R^3 is the velocity command (v_x,v_y,ω_z), q∈R^(29) represents joint positions, q∈R^(29) denotes joint velocities, g∈R^3 is projected gravity, and a_(t-k) is action history over 6 timesteps.\nThe action a_t∈R^(29) specifies target joint positions, converted to torques via PD control:\nτ=K_p(a_t· s_(action)+q_(default)-q)-K_dq\nwhere K_p, K_d are stiffness and damping gains, s_(action) is action scale, and q_(default) is default pose.\nIII-C2 Reward Function\nThe policy is trained to maximize expected cumulative reward:\nJ(θ)=E_(π_θ)[Σ_(t=0)^Tγ^tr_t]\nwhere γ=0.99 is the discount factor. The reward function combines tracking objectives and regularization terms:\nr_t=r_(track)+r_(reg)+r_(style)\nThe tracking reward encourages velocity command following:\nr_(track)=w_v exp(-\\|v_(xy)-v_(cmd,xy)\\|^2/σ_v)+w_ω (5)\nexp(-(ω_z-ω_(cmd))^2/σ_ω)\nwhere w_v=1.5, w_ω=0.5 are weights, and σ_v=0.25, σ_ω=0.25 control reward sharpness.\nRegularization terms penalize undesirable behaviors:\nr_(reg)=-w_τ\\|τ\\|^2-w_q\\|q\\|^2-w_(slip)\\|v_(foot)\\|^2·1_(contact)\npenalizing torque magnitude, joint acceleration, and foot slip during contact.\nStyle rewards promote natural humanoid motion:\nr_(style)=w_(upright)(g_z+1)+w_(feet)exp(-\\|h_(feet)-h_(target)\\|^2)\nencouraging upright posture and appropriate foot clearance.\nIII-D Perception Pipeline (L1)\nThe perception layer processes multi-modal sensor streams to detect hazards and localize them in 3D space.\nIII-D1 Fire and Smoke Detection\nWe fine-tune YOLOv8-m on the D-Fire dataset [6] augmented with industrial-specific imagery. The model outputs bounding boxes with class probabilities for {fire, smoke} and estimates severity based on detection area ratio:\nS_(fire)=fracA_(detection)A_(frame)× C_(confidence)\nwhere S_(fire) is severity score, A denotes area, and C is detection confidence.\nIII-D2 Thermal Anomaly Detection\nFor pipeline temperature monitoring, we employ baseline comparison against stored thermal signatures:\nΔ T(x,y)=T_(current)(x,y)-T_(baseline)(x,y)\nRegions where Δ T>τ_(warning) (default 15°C) trigger anomaly alerts. We track temperature trends over time to distinguish transient variations from developing faults:\n(dT)/(dt)=(T(t)-T(t-δ))/(δ)\nIII-D3 3D Localization\nDetected hazards are localized using depth information and camera intrinsics:\nbeginbmatrixX Y Zendbmatrix=Z· K^(-1)beginbmatrixu v 1endbmatrix\nwhere (u,v) is pixel location, Z is depth, and K is the camera intrinsic matrix.\nIII-E Understanding Layer (L2)\nThe understanding layer fuses perception outputs to assess overall situation severity and predict hazard evolution.\nIII-E1 Severity Assessment\nFire severity follows the four-stage model: incipient (thermal only), growth (visible flame), fully developed, and decay. We estimate stage based on detection metrics:\nStage=f(S_(fire),S_(smoke),(dS)/(dt),t_(duration))\nIII-E2 Thermal Trend Analysis\nFor pipeline anomalies, we project temperature evolution:\nT_(projected)(t+Δ t)=T(t)+(dT)/(dt)·Δ t\nenabling prediction of time-to-critical-threshold.\nIII-F Memory Layer (L3)\nThe memory layer maintains:\n• Facility Map: 2D map with equipment locations, valve positions, and zone boundaries\n• Thermal Baselines: Reference thermal images for each inspection point under normal operating conditions\n• Personnel Database: Visual embeddings for authorized personnel (Re-ID using OSNet [18])\nIII-G Decision Layer (L4) - ToolOrchestra\nThe decision layer implements our ToolOrchestra framework, adapting ReAct [16] for real-time robotic hazard response. The system maintains a reasoning loop:\n1. Thought: Analyze current observations and determine required actions\n2. Action: Execute tool call from available toolkit\n3. Observation: Process tool output and update state\nOur toolkit comprises 23 specialized tools across four categories (Table I):\n[TABLE I ToolOrchestra Tool Categories]\nCategory | Count | Examples\nPerception | 8 | fire_smoke, thermal_scan, depth_localize\nReasoning | 5 | fire_severity, thermal_hazard, spill_hazard\nKnowledge | 4 | facility_map, thermal_baselines, personnel_db\nActuation | 6 | remote_valve, fire_suppression, locomotion\nIII-H Planning Layer (L5)\nNavigation planning employs a hierarchical approach:\n• Global Planner: D* Lite on occupancy grid for waypoint generation\n• Local Planner: MPPI (Model Predictive Path Integral) for real-time trajectory optimization\nIII-I Action Layer (L6)\nThe action layer interfaces with G1 hardware through:\n• Locomotion Controller: Policies accepting velocity commands [v_x,v_y,ω]\n• Manipulation Controller: Joint-space control for valve operation (future work)\n• Communication Interface: Alerts to control center, verbal warnings via speakers\nIV Hazard Detection Methods\nIV-A Scenario 1: Fire and Smoke Detection\nFire detection follows a structured response protocol implemented through ToolOrchestra (Fig. 3).\nIV-A1 Detection Phase\nThe perception_fire_smoke tool processes RGB frames through our fine-tuned YOLOv8 model. Upon detection, we localize the fire source using depth information and query the facility map to identify affected equipment.\nIV-A2 Severity Assessment\nThe reasoning_fire_severity tool estimates fire stage based on:\n• Fire area ratio (percentage of frame)\n• Smoke density (light/medium/dense)\n• Fire color (indicator of temperature)\n• Spread rate (change over time)\nIV-A3 Response Execution\nBased on severity, the system executes graduated response:\n• Stage 1-2: Alert control center, request power isolation, prepare suppression\n• Stage 3-4: Immediate suppression activation, emergency services notification\nThe robot retreats to safe distance before suppression discharge, then monitors effectiveness through continuous fire confidence tracking.\nFig. 3: Fire detection and response scenario. The robot detects fire via visual perception, assesses severity, coordinates suppression activation, and monitors until extinguishment. Timeline shows detection at T=0, alert at T+3s, suppression at T+18s, and confirmation at T+48s.\nIV-B Scenario 2: Abnormal Temperature in Pipeline\nThermal anomaly detection addresses equipment overheating before catastrophic failure.\nIV-B1 Baseline Comparison\nDuring regular patrols, perception_thermal_scan compares current thermal images against stored baselines:\nAnomaly={(x,y):Δ T(x,y)>τ_(warning)}\nIV-B2 Thermal Profiling\nUpon anomaly detection, we perform detailed thermal mapping along the pipe axis using perception_thermal_mapping. This generates a temperature profile identifying the precise location of maximum deviation, often corresponding to faulty components (valves, pumps, blockages).\nIV-B3 Trend Monitoring\nThe perception_thermal_trend tool tracks temperature evolution:\nt_(critical)=fracT_(limit)-T_(current)dT/dt\nThis enables prediction of time-to-critical, informing urgency of response.\nIV-B4 Root Cause Identification\nBy correlating thermal profile peaks with facility map equipment locations, the system identifies probable \n\n=== SETUP ===\nHardware and compute mentions found elsewhere in the paper:\nThe ReAct reasoning module executes on CPU with average latency of 850ms per decision cycle.\nIII-B Hardware Platform\nWe deploy on the Unitree G1 humanoid robot with the following sensor configuration:\n• RGB-D Camera: Intel RealSense D455 (1280×720 @ 30fps RGB, 640×480 depth)\n• Compute: NVIDIA Jetson Orin (275 TOPS AI performance)\nThe G1 platform provides 29 degrees of freedom (23 lower body + 6 upper body) enabling stable locomotion across industrial environments including stairs and uneven surfaces.\nIII-C3 Training Configuration\nTraining uses 4096 parallel environments in Isaac Sim at 200Hz simulation frequency with 50Hz policy frequency (decimation=4). Domain randomization perturbs friction (μ∈[0.5,1.25]), base mass (± 15%), and motor strength (± 10%) for sim-to-real transfer. External push disturbances (F_(max)=50N) are applied randomly during training.\nThe policy network consists of an MLP with hidden layers [512, 256, 128] and ELU activations. Training converges in approximately 2000 iterations (~8M samples) on an RTX 4090, requiring 30-45 minutes. The trained policy achieves velocity tracking RMSE of 0.08 m/s and supports gaits including walking (0-1.0 m/s), fast walking (1.0-1.5 m/s), and running (1.5-2.0 m/s).\nFig. 2 illustrates the training pipeline and sim-to-real deployment workflow.\nFig. 2: Locomotion policy training pipeline using Unitree RL Lab. Training in Isaac Sim with 4096 parallel environments and domain randomization, followed by sim-to-sim validation in MuJoCo and sim-to-real deployment on the physical G1 robot.\nIV-C3 Response Protocol\nUnknown individuals trigger a graduated response: approach for verbal challenge, coordinate with other robots for perimeter establishment, and alert human security for intervention decision.\nV-A Experimental Setup\nV-A1 Simulation Environment\nWe implement SafeGuard ASF in Isaac Sim with a modeled industrial facility comprising:\n• Production floor with CNC machines, conveyors\n• Overhead pipe rack with thermal oil, steam, compressed air lines\n• Chemical storage area with tanks and manifolds\n• Multiple restricted zones with access control\nThe environment includes realistic lighting variations (0.1-1000 lux), thermal signatures for operating equipment, and procedurally generated hazard events.\nV-A2 Evaluation Metrics\nWe evaluate system performance using:\n• Detection Metrics: Precision, Recall, F1-score, mAP@0.5\n• Response Time: Detection latency, end-to-end response time\n• Scenario Success: Correct detection and appropriate response\n• Coverage: Percentage of facility area monitored\nV-A3 Baselines\nWe compare against:\n• Rule-Based Detection: Threshold-only detection without ReAct reasoning\n\n=== EXPERIMENTS ===\nV Experiments\nV-B Detection Performance\nTable II summarizes detection accuracy across hazard types.\n[TABLE II Detection Performance by Hazard Type]\nHazard Type | Precision | Recall | F1 | Latency\nFire | 0.962 | 0.924 | 0.942 | 127ms\nSmoke | 0.918 | 0.891 | 0.904 | 127ms\nThermal Anomaly | 0.895 | 0.936 | 0.915 | 83ms\nIntruder | 0.971 | 0.948 | 0.959 | 152ms\nAverage | 0.937 | 0.925 | 0.930 | 122ms\nFire detection achieves 94.2% F1-score with 127ms latency, sufficient for real-time response. Thermal anomaly detection operates at 83ms latency, enabling trend analysis at 12Hz. The slightly lower precision for thermal anomalies (89.5%) reflects sensitivity to transient temperature variations; our trend analysis mitigates false positives by requiring sustained elevation.\nV-C RL Training Results\nWe train locomotion policies using PPO with 4096 parallel environments in Isaac Sim. Fig. 4 shows training curves for dance motion tracking, demonstrating stable convergence across reward components, motion errors, and loss functions. The mean episode length increases steadily, indicating improved policy stability. Key metrics include: joint torque and action rate rewards converging to stable values, motion tracking errors (anchor position, body position, joint position) decreasing over training, and loss functions (surrogate, value function) stabilizing after the initial learning phase.\nFig. 5 presents training results for the Gangnam-style locomotion policy with curriculum learning. The curriculum progressively increases terrain difficulty and velocity targets. Key observations include: (1) reward components converge within 40,000 iterations, (2) velocity tracking error (xy) decreases to near-zero, (3) gait rewards stabilize, indicating consistent walking patterns, and (4) mean episode length reaches maximum, demonstrating robust locomotion without early termination.\nFig. 6 shows the training curves for velocity-based locomotion control. The curriculum learning approach progressively increases linear velocity targets and terrain difficulty. We observe: (1) curriculum metrics (linear velocity, terrain level) increasing as the policy improves, (2) reward components for height maintenance, linear velocity tracking, and gait quality converging to high values, (3) velocity tracking errors (xy and yaw) decreasing to near-zero, indicating precise command following, (4) mean episode length reaching maximum duration, demonstrating robust locomotion without early termination, and (5) feet clearance and slide rewards optimizing for natural walking gait.\n(a) Episode reward joint tor.\n(b) Episode reward joint limit\n(c) Episode reward action rate\n(d) Episode reward joint acc.\n(e) Episode reward motion angular vel.\n(f) Episode reward global motion pos.\n(g) Episode reward undesired contacts\n(h) Episode reward motion anchor angular vel.\n(i) Motion error anchor pos.\n(j) Motion error anchor rot.\n(k) Motion e",
+  "source_quality": {
+    "heading": "heading",
+    "parserStatus": "success",
+    "source": "ar5iv",
+    "sourceFormat": "html",
+    "coverage": "complete",
+    "coverageStatus": "complete",
+    "missingSections": [],
+    "codeStatus": "not_found",
+    "codeUrls": [],
+    "htmlStatus": "ok",
+    "htmlSource": "ar5iv",
+    "htmlAttempts": [
+      {
+        "source": "ar5iv",
+        "status": "ok"
+      }
+    ]
+  },
+  "tables": [
+    {
+      "caption": "ToolOrchestra Tool Categories",
+      "label": "TABLE I",
+      "rows": [
+        [
+          "Category",
+          "Count",
+          "Examples"
+        ],
+        [
+          "Perception",
+          "8",
+          "fire_smoke, thermal_scan, depth_localize"
+        ],
+        [
+          "Reasoning",
+          "5",
+          "fire_severity, thermal_hazard, spill_hazard"
+        ],
+        [
+          "Knowledge",
+          "4",
+          "facility_map, thermal_baselines, personnel_db"
+        ],
+        [
+          "Actuation",
+          "6",
+          "remote_valve, fire_suppression, locomotion"
+        ]
+      ],
+      "section": "III-G Decision Layer (L4) - ToolOrchestra"
+    },
+    {
+      "caption": "Detection Performance by Hazard Type",
+      "label": "TABLE II",
+      "rows": [
+        [
+          "Hazard Type",
+          "Precision",
+          "Recall",
+          "F1",
+          "Latency"
+        ],
+        [
+          "Fire",
+          "0.962",
+          "0.924",
+          "0.942",
+          "127ms"
+        ],
+        [
+          "Smoke",
+          "0.918",
+          "0.891",
+          "0.904",
+          "127ms"
+        ],
+        [
+          "Thermal Anomaly",
+          "0.895",
+          "0.936",
+          "0.915",
+          "83ms"
+        ],
+        [
+          "Intruder",
+          "0.971",
+          "0.948",
+          "0.959",
+          "152ms"
+        ],
+        [
+          "Average",
+          "0.937",
+          "0.925",
+          "0.930",
+          "122ms"
+        ]
+      ],
+      "section": "V-B Detection Performance"
+    },
+    {
+      "caption": "Response Time Breakdown (seconds)",
+      "label": "TABLE III",
+      "rows": [
+        [
+          "Phase",
+          "Fire",
+          "Thermal",
+          "Intruder"
+        ],
+        [
+          "Detection",
+          "0.13",
+          "0.08",
+          "0.15"
+        ],
+        [
+          "Reasoning",
+          "0.85",
+          "1.23",
+          "0.72"
+        ],
+        [
+          "Alert Transmission",
+          "0.42",
+          "0.38",
+          "0.35"
+        ],
+        [
+          "Navigation (avg)",
+          "8.50",
+          "6.20",
+          "5.80"
+        ],
+        [
+          "Intervention",
+          "2.50",
+          "3.40",
+          "1.80"
+        ],
+        [
+          "Total",
+          "12.40",
+          "11.29",
+          "8.82"
+        ]
+      ],
+      "section": "V-E End-to-End Response Time"
+    },
+    {
+      "caption": "Scenario Success Rate (N=20 per scenario)",
+      "label": "TABLE IV",
+      "rows": [
+        [
+          "Scenario",
+          "Success",
+          "Partial",
+          "Failure"
+        ],
+        [
+          "Fire/Smoke Response",
+          "92%",
+          "6%",
+          "2%"
+        ],
+        [
+          "Thermal Anomaly",
+          "88%",
+          "8%",
+          "4%"
+        ],
+        [
+          "Intruder Detection",
+          "88%",
+          "10%",
+          "2%"
+        ],
+        [
+          "Overall",
+          "89.3%",
+          "8.0%",
+          "2.7%"
+        ]
+      ],
+      "section": "V-F Scenario Success Rate"
+    },
+    {
+      "caption": "Comparison with Baseline Systems",
+      "label": "TABLE V",
+      "rows": [
+        [
+          "System",
+          "Coverage",
+          "Blind Spots",
+          "Response",
+          "Success"
+        ],
+        [
+          "Rule-Based",
+          "100%",
+          "0%",
+          "14.2s",
+          "76%"
+        ],
+        [
+          "SafeGuard ASF",
+          "100%",
+          "0%",
+          "12.4s",
+          "89%"
+        ]
+      ],
+      "section": "V-G Comparison with Baselines"
+    },
+    {
+      "caption": "Computational Performance on Jetson Orin",
+      "label": "TABLE VI",
+      "rows": [
+        [
+          "Module",
+          "Latency",
+          "FPS",
+          "GPU Util."
+        ],
+        [
+          "YOLOv8-m (Fire/Smoke)",
+          "33ms",
+          "30.3",
+          "45%"
+        ],
+        [
+          "YOLOv8-n (Person)",
+          "12ms",
+          "83.3",
+          "18%"
+        ],
+        [
+          "Thermal Processing",
+          "8ms",
+          "125.0",
+          "12%"
+        ],
+        [
+          "Depth Localization",
+          "15ms",
+          "66.7",
+          "8%"
+        ],
+        [
+          "OSNet Re-ID",
+          "25ms",
+          "40.0",
+          "22%"
+        ],
+        [
+          "Full Pipeline",
+          "38ms",
+          "26.3",
+          "68%"
+        ]
+      ],
+      "section": "V-I Computational Performance"
+    }
+  ],
+  "references": [
+    {
+      "index": 1,
+      "text": "M. Ahn, A. Brohan, N. Brown, Y. Chebotar, O. Cortes, B. David, C. Finn, C. Fu, K. Gober, K. Hausman, et al. (2023) Do as i can, not as i say: grounding language in robotic affordances. In Conference on Robot Learning, pp. 287–318. Cited by: §II-D.",
+      "title": "Do as i can, not as i say: grounding language in robotic affordances",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 2,
+      "text": "S. Bagavathiappan, B. Lahiri, T. Saravanan, J. Philip, and T. Jayakumar (2013) Infrared thermography for condition monitoring–a review. Infrared Physics & Technology 60, pp. 35–55. Cited by: §II-C.",
+      "title": "Infrared thermography for condition monitoring–a review",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 3,
+      "text": "Boston Dynamics (2020) Spot robot. Note: https://www.bostondynamics.com/spot Cited by: §II-A.",
+      "title": "Spot robot",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://www.bostondynamics.com/spot"
+      ]
+    },
+    {
+      "index": 4,
+      "text": "B. Chen, J. Wan, L. Shu, P. Li, M. Mukherjee, and B. Yin (2018) Smart factory of industry 4.0: key technologies, application case, and challenges. IEEE Access 6, pp. 6505–6519. Cited by: §I.",
+      "title": "Smart factory of industry 4.0: key technologies, application case, and challenges",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 5,
+      "text": "D. Driess, F. Xia, M. S. Sajjadi, C. Lynch, A. Chowdhery, B. Ichter, A. Wahid, J. Tompson, Q. Vuong, T. Yu, et al. (2023) PaLM-e: an embodied multimodal language model. arXiv preprint arXiv:2303.03378. Cited by: §II-D.",
+      "title": "PaLM-e: an embodied multimodal language model",
+      "arxiv_id": "2303.03378",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 6,
+      "text": "Gaia SD (2022) D-fire: an image dataset for fire and smoke detection. Note: https://github.com/gaiasd/DFireDataset Cited by: §II-B, §III-D1.",
+      "title": "D-fire: an image dataset for fire and smoke detection",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://github.com/gaiasd/DFireDataset"
+      ]
+    },
+    {
+      "index": 7,
+      "text": "M. Hutter, C. Gehring, D. Jud, A. Lauber, C. D. Bellicoso, V. Tsounis, J. Hwangbo, K. Bodie, P. Fankhauser, M. Bloesch, et al. (2016) ANYmal-a highly mobile and dynamic quadrupedal robot. In IEEE/RSJ International Conference on Intelligent Robots and Systems (IROS), pp. 38–44. Cited by: §II-A.",
+      "title": "ANYmal-a highly mobile and dynamic quadrupedal robot",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 8,
+      "text": "S. Kuindersma, R. Deits, M. Fallon, A. Valenzuela, H. Dai, F. Permenter, T. Koolen, P. Marion, and R. Tedrake (2016) Optimization-based locomotion planning, estimation, and control design for the atlas humanoid robot. Autonomous Robots 40 (3), pp. 429–455. Cited by: §II-A.",
+      "title": "Optimization-based locomotion planning, estimation, and control design for the atlas humanoid robot",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 9,
+      "text": "T. Liu and J. Cheng (2019) Fire detection using deep learning methods. Fire Technology 55 (6), pp. 2393–2417. Cited by: §I, §II-B.",
+      "title": "Fire detection using deep learning methods",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 10,
+      "text": "D. Martinez and E. Garcia (2020) Thermal imaging for predictive maintenance in industrial applications. Sensors 20 (12), pp. 3502. Cited by: §II-C.",
+      "title": "Thermal imaging for predictive maintenance in industrial applications",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 11,
+      "text": "Y. Sakagami, R. Watanabe, C. Aoyama, S. Matsunaga, N. Higaki, and K. Fujimura (2002) The intelligent asimo: system overview and integration. In IEEE/RSJ International Conference on Intelligent Robots and Systems, Vol. 3, pp. 2478–2483. Cited by: §II-A.",
+      "title": "The intelligent asimo: system overview and integration",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 12,
+      "text": "J. Schulman, F. Wolski, P. Dhariwal, A. Radford, and O. Klimov (2017) Proximal policy optimization algorithms. arXiv preprint arXiv:1707.06347. Cited by: §III-C.",
+      "title": "Proximal policy optimization algorithms",
+      "arxiv_id": "1707.06347",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 13,
+      "text": "Unitree Robotics (2024) Unitree g1 humanoid robot. Note: https://www.unitree.com/g1 Cited by: §I, §II-A.",
+      "title": "Unitree g1 humanoid robot",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://www.unitree.com/g1"
+      ]
+    },
+    {
+      "index": 14,
+      "text": "Unitree Robotics (2025) Unitree rl lab. Note: https://github.com/unitreerobotics/unitree_rl_lab/ Cited by: §III-C.",
+      "title": "Unitree rl lab",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://github.com/unitreerobotics/unitree_rl_lab/"
+      ]
+    },
+    {
+      "index": 15,
+      "text": "L. Wang, R. Gao, J. Váncza, J. Krüger, and X. V. Wang (2021) Industrial robot control systems: a review. Journal of Manufacturing Systems 59, pp. 346–361. Cited by: §I.",
+      "title": "Industrial robot control systems: a review",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 16,
+      "text": "S. Yao, J. Zhao, D. Yu, N. Du, I. Shafran, K. Narasimhan, and Y. Cao (2023) ReAct: synergizing reasoning and acting in language models. In International Conference on Learning Representations, Cited by: §II-D, §III-G.",
+      "title": "ReAct: synergizing reasoning and acting in language models",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 17,
+      "text": "Y. Zhao, Y. Ma, and S. Qin (2021) A survey of drone-based fire detection and fighting. IEEE Access 9, pp. 126000–126018. Cited by: §II-B.",
+      "title": "A survey of drone-based fire detection and fighting",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 18,
+      "text": "K. Zhou, Y. Yang, A. Cavallaro, and T. Xiang (2019) Omni-scale feature learning for person re-identification. In IEEE/CVF International Conference on Computer Vision, pp. 3702–3712. Cited by: 3rd item, §IV-C2.",
+      "title": "Omni-scale feature learning for person re-identification",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    }
+  ],
+  "repo_links": [
+    {
+      "url": "https://github.com/gaiasd/DFireDataset",
+      "kind": "github",
+      "context": "[6] Gaia SD (2022) D-fire: an image dataset for fire and smoke detection. Note: https://github.com/gaiasd/DFireDataset Cited by: §II-B, §III-D1.",
+      "in_bibliography": true,
+      "is_primary_candidate": false
+    },
+    {
+      "url": "https://github.com/unitreerobotics/unitree_rl_lab",
+      "kind": "github",
+      "context": "[14] Unitree Robotics (2025) Unitree rl lab. Note: https://github.com/unitreerobotics/unitree_rl_lab/ Cited by: §III-C.",
+      "in_bibliography": true,
+      "is_primary_candidate": false
+    }
+  ]
+}

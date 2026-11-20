@@ -27,6 +27,18 @@ def verified_notes(claims,gaps=()):
             "result":text("result"),"limitation":"\n".join(filter(None,[text("limitation"),*dict.fromkeys(gaps)]))}
 
 
+def paper_analysis_status(analysis):
+    failures = [gap for gap in analysis["gaps"]
+                if gap.startswith(("Analysis failed:", "Review failed:", "Paper acquisition/analysis failed"))]
+    if any("BUDGET_EXHAUSTED" in gap for gap in failures):
+        return "Lượt này thiếu ngân sách để xử lý hoặc kiểm chứng đầy đủ bài này."
+    if any("INVALID_OUTPUT_SCHEMA" in gap for gap in failures):
+        return "Bước phân tích hoặc kiểm chứng trả dữ liệu sai định dạng."
+    if failures:
+        return "Đọc, phân tích hoặc kiểm chứng chưa hoàn tất do lỗi xử lý."
+    return "Lượt này chưa xác minh được nhận định nào từ các đoạn nguồn đã đọc."
+
+
 def paper_blocks(analysis):
     groups=claim_groups(analysis["claims"]);blocks=[]
     for aspect,heading,kind in ASPECTS:
@@ -36,7 +48,7 @@ def paper_blocks(analysis):
             blocks.append({"type":kind,"heading":heading,"items":statements})
         else:blocks.append({"type":kind,"heading":heading,"text":" ".join(statements)})
     if not analysis["claims"]:
-        blocks.append({"type":"caveats","text":"Chưa đủ bằng chứng để viết tổng quan đã kiểm chứng cho bài này."})
+        blocks.append({"type":"caveats","heading":"Trạng thái phân tích","text":paper_analysis_status(analysis)})
     if analysis["gaps"]:
         blocks.append({"type":"caveats","heading":"Phần chưa xác minh","items":list(dict.fromkeys(analysis["gaps"]))})
     return blocks
@@ -55,6 +67,37 @@ def comparison_rows(analyses):
     return rows
 
 
+def benchmark_rows(analyses, limit=6):
+    """Select a short, paper-balanced table from reviewed quantitative claims."""
+    rows_by_paper = []
+    for analysis in analyses:
+        paper = analysis["paper"]
+        rows = []
+        seen = set()
+        for claim in analysis["claims"]:
+            facts = claim.structured_facts
+            fields = ("benchmark", "split", "metric", "method", "method_value", "unit", "baseline", "baseline_value")
+            values = {key: str(facts.get(key) or "").strip() for key in fields}
+            if not all(values[key] for key in ("benchmark", "metric", "method_value")):
+                continue
+            if not (values["baseline"] and values["baseline_value"]):
+                values["baseline"] = values["baseline_value"] = ""
+            signature = tuple(values.values())
+            if signature in seen:
+                continue
+            seen.add(signature)
+            rows.append({
+                **values, "title": paper.title, "url": paper.arxiv_abs_url or paper.source_url,
+                "claimRef": claim.ref,
+            })
+        rows_by_paper.append(rows)
+    return [
+        rows[index]
+        for index in range(limit)
+        for rows in rows_by_paper if index < len(rows)
+    ][:limit]
+
+
 def answer_summary(analyses,synthesis,gaps,report_id,*,followup=False,query="",concept_required=None):
     count=len(analyses)
     from services.concept_explanation import requested,explanation_blocks,groups as concept_groups,eligible,execution_problem
@@ -70,7 +113,7 @@ def answer_summary(analyses,synthesis,gaps,report_id,*,followup=False,query="",c
         refs.append(ref)
         groups=claim_groups(analysis["claims"])
         introductory=groups["overview"] or groups["problem"] or groups["method"] or analysis["claims"]
-        cards.append({**ref,"intuition":introductory[0].statement if introductory else "Chưa có tổng quan được kiểm chứng.",
+        cards.append({**ref,"intuition":introductory[0].statement if introductory else paper_analysis_status(analysis),
                       "expanded":True,"blocks":paper_blocks(analysis)})
     if count==1 and not followup:
         blocks=concept_prefix+paper_blocks(analyses[0])
@@ -99,5 +142,10 @@ def answer_summary(analyses,synthesis,gaps,report_id,*,followup=False,query="",c
         definitions=concept_groups(concept_claims)["definition"]
         lead=definitions[0].statement if definitions else problem or "Phần giải thích kiến trúc chưa có đủ bằng chứng; các mục còn thiếu được nêu trước phần paper liên quan."
     if gaps:blocks.append({"type":"caveats","items":list(dict.fromkeys(gaps))})
+    benchmarks = benchmark_rows(analyses)
+    if benchmarks:
+        index = next((i for i, block in enumerate(blocks)
+                      if block["type"] in {"paperCards", "keyResults"}), len(concept_prefix))
+        blocks.insert(index, {"type":"benchmarks", "heading":"Benchmark đã kiểm chứng", "rows":benchmarks})
     return {"kind":"single" if count==1 else "multi","lead":lead,"papers":refs,
             "paper":refs[0] if count==1 else {},"blocks":blocks,"actions":{"reportId":report_id}}

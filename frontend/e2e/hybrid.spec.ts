@@ -1,5 +1,31 @@
 import { test, expect } from '@playwright/test'
 
+test('mixed ReAct request keeps the explanation when paper search is empty', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('textbox', { name: 'Hỏi về một bài báo hoặc chủ đề' })
+    .fill('giải thích cho tôi ReAct là gì? ứng dụng của nó trong Agent như thế nào ? cho tôi các paper liên quan đến ReAct')
+  await page.getByRole('button', { name: 'Gửi', exact: true }).click()
+  const answer = page.getByTestId('answer')
+  await expect(answer).toContainText('ReAct đan xen suy luận và hành động')
+  await expect(answer.getByRole('heading', { name: 'Ứng dụng', exact: true })).toBeVisible()
+  await expect(answer.getByRole('heading', { name: 'Paper liên quan' })).toBeVisible()
+  await expect(answer).toContainText('Chưa tìm được paper phù hợp')
+  await expect(page.getByRole('button', { name: 'Tải report.md' })).toHaveCount(0)
+})
+
+test('a general harness question stays in chat', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('textbox', { name: 'Hỏi về một bài báo hoặc chủ đề' })
+    .fill('Giải thích cho tôi harness là gì, gồm những phần nào và ứng dụng cho LLM Agent ra sao?')
+  await page.getByRole('button', { name: 'Gửi', exact: true }).click()
+  await expect(page.locator('.answer')).toContainText('Harness điều phối lời gọi mô hình')
+  await expect(page.getByRole('heading', { name: 'Thành phần và vai trò' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Cách hoạt động' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Ví dụ thực tế' })).toBeVisible()
+  await expect(page.locator('.answer table')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Tải report.md' })).toHaveCount(0)
+})
+
 test('verified paper, evidence viewer, reload recovery and responsive layout', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
@@ -32,6 +58,12 @@ test('topic answer shows synthesis and expanded overviews for every paper', asyn
   await page.getByRole('textbox', { name: 'Hỏi về một bài báo hoặc chủ đề' }).fill('cho tôi các bài báo về transformer và ứng dụng')
   await page.getByRole('button', { name: 'Gửi', exact: true }).click()
   await expect(page.locator('.answer .lead')).toContainText('The fixture architecture is a coordinated research system.')
+  const benchmark = page.getByRole('region', { name: 'Bảng benchmark' })
+  await expect(benchmark.getByRole('rowheader', { name: 'Dataset X test split' }).first()).toBeVisible()
+  await expect(benchmark.getByText('90 percent', { exact: true }).first()).toBeVisible()
+  const headings = await page.locator('.answer > section > h3').allTextContents()
+  expect(headings.indexOf('Luồng hoạt động')).toBeLessThan(headings.indexOf('Benchmark đã kiểm chứng'))
+  expect(headings.indexOf('Benchmark đã kiểm chứng')).toBeLessThan(headings.indexOf('Các paper và đóng góp'))
   const cards = page.locator('.answer .card')
   await expect(cards).toHaveCount(2)
   for (const card of await cards.all()) {
@@ -64,7 +96,7 @@ test('same thread: theory request and topic switch search anew; true followup ke
   await expect(theory.turn.locator('.answer')).toContainText('A question enters the planner, agents read sources, the reviewer checks findings, and synthesis returns a report.')
   const headings = await theory.turn.locator('.answer h3').allTextContents()
   expect(headings.indexOf('Luồng hoạt động')).toBeLessThan(headings.indexOf('Các paper và đóng góp'))
-  const changed = await ask('multi-agent là gì?')
+  const changed = await ask('tìm paper về multi-agent')
   expect(changed.execution.contextMode).toBe('new_research')
   expect(changed.execution.managerInvocations).toBeGreaterThan(0)
   await expect(changed.turn.locator('.cards')).toContainText('Multi-agent fixture paper')

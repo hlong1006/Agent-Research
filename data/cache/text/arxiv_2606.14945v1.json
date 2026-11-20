@@ -1,0 +1,311 @@
+{
+  "extraction_version": 2,
+  "paper_id": "arxiv_2606.14945_v1",
+  "title": "Remember, Don't Re-read: Stateful ReAct Agents for Token-Efficient Autonomous Experimentation",
+  "local_pdf_path": null,
+  "sections": {
+    "abstract": "The autoresearch pattern enables autonomous experimentation by having a large language model (LLM) iteratively modify code to optimize a target metric. Its stateless design, however, reconstructs experimental context from scratch at every iteration, incurring O(n) token cost per iteration and O(n^2) total. This work reformulates the pattern as a stateful ReAct agent using LangGraph, where typed persistent state carries experimental history across iterations via a tool-calling interface. Two benchmarks are evaluated: hyperparameter tuning (15 iterations, small per-iteration observations) and code performance optimization (40 iterations, large per-iteration observations containing full source code and benchmark results). On hyperparameter tuning, the stateful agent consumes 90% fewer tokens (2,492 vs. 24,465). On code optimization, the stateful agent consumes 52% fewer tokens (627K vs. 1,275K) while achieving comparable optimization quality on both tasks. The token reduction is structural: the stateless agent re-reads the full history at O(n) cost per iteration, while the stateful agent operates within a fixed-size conversation window at O(1) cost. This paper describes the architecture in sufficient detail for practitioners to implement a stateful autoresearch agent for their own workflows.",
+    "methodology": "3 Method\n3.1 Architecture\nThe agent is implemented as a LangGraph state graph with three node types (Figure 1).\nFigure 1: ReAct agent state graph. Reason invokes the LLM; if it produces tool calls, control passes to Tools and returns. Otherwise, Check evaluates convergence. If not converged, control loops back to Reason.\nREASON invokes the LLM (Claude Haiku 4.5) with the current state context. The model generates reasoning traces and tool calls following the ReAct pattern [2]. TOOLS executes tool calls deterministically and returns observations. CHECK evaluates convergence criteria without LLM involvement. Conditional edges route based on whether the LLM produced tool calls (to Tools) or a terminal response (to Check).\nThe graph is constructed using langgraph.graph.StateGraph with conditional edges:\n⬇\ngraph = StateGraph(AgentState)\ngraph.add_node(\"reason\", reason_node)\ngraph.add_node(\"tools\", ToolNode(TOOLS))\ngraph.add_node(\"check\", check_node)\ngraph.set_entry_point(\"reason\")\n# After reason: tool calls -> tools, else -> check\ngraph.add_conditional_edges(\n\"reason\",\nlambda s: \"tools\" if has_tool_calls(s)\nelse \"check\",\n)\n# After tools -> back to reason\ngraph.add_edge(\"tools\", \"reason\")\n# After check -> continue or end\ngraph.add_conditional_edges(\n\"check\",\nlambda s: \"end\" if s[\"status\"] != \"running\"\nelse \"reason\",\n)\n3.2 State Schema\nThe agent state is defined as a typed dictionary with six fields:\n⬇\nclass AgentState(TypedDict):\nmessages: list\nexperiment_history: list\ncurrent_best: dict\niteration: int\ntrain_py_content: str\nstatus: str\nThis state persists across all iterations. Unlike the stateless design, where the LLM must reconstruct context from the results table at each step, the stateful agent carries forward its experimental history, current best result, and reasoning trace. The messages field is bounded by a sliding window of 20 messages, ensuring that per-iteration input cost does not grow with experiment count.\nAn ExperimentState helper class manages the history and provides a compact summary to the LLM at each step:\n⬇\nclass ExperimentState:\ndef __init__(self):\nself.history: list[dict] = []\nself.best_f1: float = 0.0\nself.best_params: dict = {}\nself.best_iteration: int = -1\nself.iteration: int = 0\nself.tried_configs: set = set()\nself.strategy_notes: list[str] = []\ndef summary(self) -> str:\n\"\"\"Compact state summary for the LLM.\"\"\"\nlines = [\nf\"Iteration: {self.iteration}/{MAX}\",\nf\"Best F1: {self.best_f1}\",\n]\n# Only last 5 experiments (state carries\n# the rest implicitly)\nrecent = self.history[-5:]\nfor h in recent:\nlines.append(\nf\" Iter {h[’iteration’]}: \"\nf\"F1={h[’f1’]}, \"\nf\"params={json.dumps(h[’params’])}\"\n)\nreturn \"\\n\".join(lines)\nThe summary() method is what makes the O(1) cost possible: regardless of how many experiments have been run, the LLM receives only the most recent 5, plus aggregate statistics. The full history remains accessible in state but does not enter the prompt.\n3.3 Tools and Guardrails\nThe agent accesses the ML system through two tools: get_experiment_history (query past results) and run_experiment (train with specified hyperparameters, return metrics). Following the autoresearch principle that the data pipeline must be immutable, the agent can modify only hyperparameters, not data loading or evaluation code.\nIn the production variant (see Section 5), additional tools are available: get_current_train_py to read the current training notebook, modify_train_py to upload a modified version with guardrails (must preserve evaluation and logging calls), submit_training_job to trigger a Databricks job and poll until completion, and query_results to run read-only SQL against the results table.\n3.4 Convergence\nThe agent terminates when any of three conditions holds: (1) the target metric crosses a user-defined threshold, (2) the iteration budget is exhausted, or (3) the LLM concludes that further improvement is unlikely.\n5 Production Agent Architecture\nThe benchmark runners demonstrate the core stateless-vs-stateful distinction, but the full production agent (used for internal ML research) extends the pattern with richer tooling and integration with Databricks. This section describes the production architecture as a reference for practitioners.\n5.1 Tools\nThe production agent exposes five tools to the LLM via LangGraph’s ToolNode:\n1. get_experiment_history(): Queries a Delta table for the 20 most recent experiment results, returning metrics, parameters, and timestamps via the Databricks SQL Statement API.\n2. get_current_train_py(): Exports the current training notebook from the Databricks workspace as source code, so the agent can inspect what it is about to modify.\n3. modify_train_py(new_content, experiment_name, description): Uploads a modified training notebook with guardrails—the tool rejects submissions that remove the evaluate_model(), log_result(), or save_model_to_mlflow() calls, preventing the agent from breaking the evaluation pipeline.\n4. submit_training_job(): Triggers a Databricks job via the Jobs API and polls until completion (60-second intervals, 1-hour timeout). On success, fetches and returns the latest result row from the results table.\n5. query_results(sql): Executes read-only SQL against Databricks tables, allowing the agent to compare experiments, inspect data distributions, or check for overfitting between validation and test splits.\n5.2 System Prompt\nThe system prompt defines the agent’s domain context: the target metric, what can and cannot be changed in the training code, and the rules of engagement (one experiment per iteration, unique experiment names, mandatory evaluation calls). This prompt is fixed across all iterations and does not grow with history.\n5.3 Graph Nodes\nThe reason_node binds the tools to the LLM via ChatAnthropic.bind_tools(TOOLS) and invokes the model with the full system prompt plus the accumulated message history. The check_node increments the iteration counter, updates current_best if the latest experiment improved the target metric, and sets status to \"converged\" or \"max_iterations\" as appropriate. The end_node appends a summary message to the conversation.",
+    "setup": "4.1 Task 1: Hyperparameter Tuning\nThe first task optimizes XGBoost hyperparameters on the UCI Covertype dataset [14] from the University of California, Irvine Machine Learning Repository—a 7-class forest cover classification task with 54 features, subsampled to 20,000 instances. Each iteration produces a small observation: a JSON hyperparameter configuration (~200 tokens) and three scalar metrics (F1, precision, recall). The budget is 15 iterations.\nThis task represents the small-observation regime: the stateless agent’s per-iteration prompt grows by ~200 tokens per experiment, so the total cost grows as Σ_(i=1)^n200i=O(n^2) but with a small constant.\nStateless runner.\nAt each iteration, the runner constructs a fresh prompt containing the complete experiment history—every iteration’s parameters and metrics—plus the current best score. This prompt is sent as a single message to the LLM; the response is parsed for a JSON hyperparameter configuration.\nStateful runner.\nThe stateful runner maintains an ExperimentState object and a persistent conversation across all iterations. At each step, the LLM receives only a compact summary (current iteration, best score, last 5 experiments, strategy notes) rather than the full history. The message window is trimmed to the most recent 20 messages.\n[Table 1 Task 1: Hyperparameter tuning results (15 iterations, mean over 3 seeds). The F1 difference is within noise; the token reduction is the primary finding.]\nMetric | Stateless | Stateful | Ratio\nBest macro F1 (mean ± std) | 0.764 ± 0.006 | 0.779 ± 0.004 | —\nTotal tokens (mean) | 24,465 | 2,492 | 9.8×\nInput tokens | 19,885 | 1,317 | 15.1×\nOutput tokens | 4,580 | 1,175 | 3.9×\nWall-clock time (mean) | 116 s | 373 s | 0.3×\nFigure 2: Task 1: Hyperparameter tuning on UCI Covertype (15 iterations, 3 seeds). (a) Per-iteration input token cost: stateless grows linearly; stateful remains constant at O(1). (b) Cumulative best macro F1 over iterations. (c) Total token consumption: 9.8× reduction. (d) Wall-clock time comparison.\nIn the small-observation regime, the stateful agent achieves a 9.8× token reduction (Table 1). Both agents reach comparable F1 scores; the observed difference (0.779 vs. 0.764) is within seed variance and is not a claimed contribution. The per-iteration input token cost for the stateless agent grows linearly from ~700 at iteration 1 to ~1,900 at iteration 15 (Figure 2a), while the stateful agent remains flat at ~100 tokens per iteration.",
+    "experiments": "4 Experiments\nTwo benchmark tasks are used to evaluate the stateful architecture across different observation sizes per iteration. Both use Claude Haiku 4.5 via the Databricks model serving endpoint (databricks-claude-haiku-4-5), 3 random seeds (42, 123, 456), and the same stateless-vs-stateful comparison structure. Token counts are estimated via tiktoken (cl100k_base). All experiments ran on Databricks serverless compute.\n4.2 Task 2: Code Performance Optimization\nThe second task optimizes a deliberately inefficient Python data-processing function (100 lines, processing 10,000 employee records) for execution speed. The function contains bubble sorts, string concatenation in loops, manual dictionary accumulation, and other anti-patterns that an LLM can systematically replace with Pythonic constructs (collections.Counter, sorted(), list comprehensions, f-strings). Each iteration produces a large observation: the complete modified source code (~1,500–3,000 tokens) plus benchmark results (median execution time, speedup, correctness check). The budget is 40 iterations.\nThis task represents the large-observation regime: the stateless agent’s per-iteration prompt grows by ~2,000–4,000 tokens per experiment. Over 40 iterations, the cumulative history sent at iteration 40 exceeds 80,000 tokens—approaching context window limits for smaller models.\nStateless runner.\nAt each iteration, the runner constructs a fresh prompt containing the complete optimization history: every previous code version, its benchmark timing, speedup factor, and correctness status. The prompt follows the structure:\n⬇\nFull optimization history:\n=== Iteration 0 (time=8.14ms, speedup=1.00x) ===\nCode:\ndef process_records(records):\nfiltered = []\nfor r in records:\nif r[\"active\"] == True and r[\"years\"] >= 3:\n...\nBenchmark:\nExecution time: 8.140 ms (median of 20 runs)\nBaseline time: 8.140 ms\nSpeedup: 1.00x\n=== Iteration 1 (time=4.55ms, speedup=1.79x) ===\nCode:\ndef process_records(records):\nfiltered = [r for r in records\nif r[\"active\"] and r[\"years\"] >= 3]\n...\nBenchmark:\nExecution time: 4.550 ms\nSpeedup: 1.79x\n...\n(all 39 previous iterations)\nPropose the next optimized version.\nBy iteration 40, this history contains ~40 full code listings and exceeds 80,000 tokens of input per call. The response is parsed for a CODE: block containing the modified function, which is executed in a sandboxed exec() call. The function must return the correct output structure (verified against required keys) before its timing is recorded.\nStateful runner.\nThe stateful runner maintains a CodeState object and a persistent conversation (messages list) across all iterations. The CodeState tracks:\n⬇\nclass CodeState:\ndef __init__(self):\nself.history = []\nself.best_time_ms = float(\"inf\")\nself.best_code = \"\"\nself.best_iteration = -1\nself.iteration = 0\nself.strategy_notes = []\nself.failed_approaches = []\nAt each step, the LLM receives a compact summary plus only the current best code and the latest benchmark result—not the full history:\n⬇\nIteration: 25/40\nBaseline: 8.140 ms\nBest: 4.275 ms (1.90x, iter 6)\nRecent:\nIter 21: 4.516ms (1.80x) [OK]\nIter 22: 4.290ms (1.90x) [OK] *BEST*\nIter 23: 4.713ms (1.73x) [OK]\nIter 24: 4.633ms (1.76x) [OK]\nIter 25: 4.688ms (1.74x) [OK]\nStrategies: use Counter for tags; replace\nbubble sort with sorted(); join for strings\nFailed: iter 7 (missing keys in output)\nCurrent best code:\ndef process_records(records):\n...\nPropose an optimized version.\nThe LLM responds with both a STRATEGY: line (a one-sentence hypothesis about the proposed optimization) and a CODE: block. The strategy note is stored in state.strategy_notes; if the code fails correctness checks, the approach is recorded in state.failed_approaches and the agent reverts to the best known code. After benchmarking, the result is fed back as a short message (e.g., “Result: 4.290ms (1.90x). NEW BEST!”), and the conversation continues. The message window is trimmed to the most recent 20 messages to prevent context overflow.\n[Table 2 Task 2: Code optimization results (40 iterations, mean over 3 seeds). Both conditions achieve comparable speedup; the stateful agent uses half the tokens.]\nMetric | Stateless | Stateful | Ratio\nBest speedup (mean ± std) | 1.87× ± 0.02 | 1.91× ± 0.03 | —\nTotal tokens (mean) | 1,275,309 | 626,702 | 2.0×\nInput tokens | 1,245,477 | 600,161 | 2.1×\nOutput tokens | 29,832 | 26,541 | 1.1×\nFailed iterations (of 40) | 0.7 | 1.3 | —\nFigure 3: Task 2: Code performance optimization (40 iterations, 3 seeds). (a) Per-iteration input token cost: the stateless prompt grows linearly as code listings accumulate, while the stateful agent plateaus once the 20-message window saturates (carrying only the current best code and recent results). (b) Best speedup over the unoptimized baseline; both conditions converge to ~1.9×. (c) Total token consumption: 2.0× reduction (1,275,309 vs. 626,702). (d) Wall-clock time comparison.\nIn the large-observation regime, the stateful agent achieves a 2.0× token reduction (Table 2; Figure 3). The ratio is lower than the 9.8× seen in Task 1 because the stateful agent must still send the current best code (~1,500 tokens) at every iteration—a fixed cost that does not shrink with state management. As shown in Figure 3a, the stateful agent’s per-iteration input cost rises during early iterations and then plateaus once the message window saturates, whereas the stateless cost continues to climb linearly through iteration 40. Both agents achieve comparable optimization quality, reaching ~1.9× speedup over the deliberately unoptimized baseline by replacing bubble sorts with sorted(), string concatenation with str.join(), and manual loops with collections.defaultdict and list comprehensions.\n4.3 Comparing the Two Regimes\n[Table 3 Token reduction ratio as a function of observation size per iteration. The stateful advantage is largest when per-iteration observations are small relative to the state summary.]\nTask | Iterations | Observation size | Stateless tokens | Reduction\nHyperparameter tuning | 15 | ~200 tok | 24,465 | 9.8×\nCode optimization | 40 | ~3,000 tok | 1,275,309 | 2.0×\nThe two tasks illustrate how the token savings depend on the ratio of observation size to state summary size (Table 3). When observations are small (a few hundred tokens of hyperparameters and metrics), the stateful agent’s fixed-size summary is dramatically smaller than the accumulated history, yielding a 9.8× reduction in just 15 iterations. When observations are large (full source code at ~3,000 tokens each), the stateful agent still sends the current code every iteration, so the fixed cost is higher and the ratio is 2.0× at 40 iterations. In both cases, the stateless cost grows as O(n^2) total while the stateful cost grows as O(n), so the ratio continues to widen with additional iterations.\n6 Analysis\n6.1 Scaling Properties\nThe token reduction is not merely a cost optimization. At Haiku pricing ($0.80/MTok input, $4/MTok output), the per-run cost difference on Task 1 is modest. However, Task 2 demonstrates that the gap becomes material with larger observations and longer sequences: 1.25M tokens for stateless versus 627K for stateful represents a meaningful cost difference at scale—hundreds of experiments per day across multiple projects.\nMore importantly, the O(n^2) total cost of stateless execution versus O(n) for the stateful agent means the ratio continues to widen with experiment count. Extrapolating from Task 2: at 100 iterations with 3,000-token observations, the stateless agent would consume ~6M input tokens versus ~1.5M for stateful—a 4× ratio. At 200 iterations, the ratio would exceed 7×. The O(1) per-iteration property also means the stateful agent can run arbitrarily long experiment sequences without prompt truncation or summarization, preserving decision-making capacity regardless of history length.\n[Table 4 Comparison of architectural properties between the stateless autoresearch baseline and the stateful LangGraph agent.]\nDimension | Stateless [1] | Stateful\nToken scaling | O(n) per iter; O(n^2) total | O(1) per iter; O(n) total\nMemory model | Ephemeral | Persistent typed state\nInterface | Monolithic prompt → JSON | Tool-calling: reason → act → observe\nConvergence | External (iteration budget or scripted threshold) | Integrated (metric + budget + agent judgment)\nAudit trail | Results table only | Full state checkpoint",
+    "limitations": "6.2 Limitations\nThe evaluation has several limitations. First, two tasks are evaluated (hyperparameter tuning and code optimization); a more comprehensive study would include additional domains such as prompt optimization, scientific formula discovery, and hardware design generation, where the autoresearch pattern has also been applied [1]. Second, the wall-clock overhead of the ReAct pattern (3.2× on Task 1) may be prohibitive for tasks with very fast training loops, though the multi-turn conversation overhead is amortized over longer experiments. Third, a single LLM (Haiku) is used; larger models with stronger in-context learning may partially compensate for the lack of persistent state. Finally, 3 seeds provide limited statistical power; the optimization quality differences between conditions are within noise and should not be interpreted as quality advantages."
+  },
+  "extracted_text": "=== ABSTRACT ===\nThe autoresearch pattern enables autonomous experimentation by having a large language model (LLM) iteratively modify code to optimize a target metric. Its stateless design, however, reconstructs experimental context from scratch at every iteration, incurring O(n) token cost per iteration and O(n^2) total. This work reformulates the pattern as a stateful ReAct agent using LangGraph, where typed persistent state carries experimental history across iterations via a tool-calling interface. Two benchmarks are evaluated: hyperparameter tuning (15 iterations, small per-iteration observations) and code performance optimization (40 iterations, large per-iteration observations containing full source code and benchmark results). On hyperparameter tuning, the stateful agent consumes 90% fewer tokens (2,492 vs. 24,465). On code optimization, the stateful agent consumes 52% fewer tokens (627K vs. 1,275K) while achieving comparable optimization quality on both tasks. The token reduction is structural: the stateless agent re-reads the full history at O(n) cost per iteration, while the stateful agent operates within a fixed-size conversation window at O(1) cost. This paper describes the architecture in sufficient detail for practitioners to implement a stateful autoresearch agent for their own workflows.\n\n=== METHODOLOGY ===\n3 Method\n3.1 Architecture\nThe agent is implemented as a LangGraph state graph with three node types (Figure 1).\nFigure 1: ReAct agent state graph. Reason invokes the LLM; if it produces tool calls, control passes to Tools and returns. Otherwise, Check evaluates convergence. If not converged, control loops back to Reason.\nREASON invokes the LLM (Claude Haiku 4.5) with the current state context. The model generates reasoning traces and tool calls following the ReAct pattern [2]. TOOLS executes tool calls deterministically and returns observations. CHECK evaluates convergence criteria without LLM involvement. Conditional edges route based on whether the LLM produced tool calls (to Tools) or a terminal response (to Check).\nThe graph is constructed using langgraph.graph.StateGraph with conditional edges:\n⬇\ngraph = StateGraph(AgentState)\ngraph.add_node(\"reason\", reason_node)\ngraph.add_node(\"tools\", ToolNode(TOOLS))\ngraph.add_node(\"check\", check_node)\ngraph.set_entry_point(\"reason\")\n# After reason: tool calls -> tools, else -> check\ngraph.add_conditional_edges(\n\"reason\",\nlambda s: \"tools\" if has_tool_calls(s)\nelse \"check\",\n)\n# After tools -> back to reason\ngraph.add_edge(\"tools\", \"reason\")\n# After check -> continue or end\ngraph.add_conditional_edges(\n\"check\",\nlambda s: \"end\" if s[\"status\"] != \"running\"\nelse \"reason\",\n)\n3.2 State Schema\nThe agent state is defined as a typed dictionary with six fields:\n⬇\nclass AgentState(TypedDict):\nmessages: list\nexperiment_history: list\ncurrent_best: dict\niteration: int\ntrain_py_content: str\nstatus: str\nThis state persists across all iterations. Unlike the stateless design, where the LLM must reconstruct context from the results table at each step, the stateful agent carries forward its experimental history, current best result, and reasoning trace. The messages field is bounded by a sliding window of 20 messages, ensuring that per-iteration input cost does not grow with experiment count.\nAn ExperimentState helper class manages the history and provides a compact summary to the LLM at each step:\n⬇\nclass ExperimentState:\ndef __init__(self):\nself.history: list[dict] = []\nself.best_f1: float = 0.0\nself.best_params: dict = {}\nself.best_iteration: int = -1\nself.iteration: int = 0\nself.tried_configs: set = set()\nself.strategy_notes: list[str] = []\ndef summary(self) -> str:\n\"\"\"Compact state summary for the LLM.\"\"\"\nlines = [\nf\"Iteration: {self.iteration}/{MAX}\",\nf\"Best F1: {self.best_f1}\",\n]\n# Only last 5 experiments (state carries\n# the rest implicitly)\nrecent = self.history[-5:]\nfor h in recent:\nlines.append(\nf\" Iter {h[’iteration’]}: \"\nf\"F1={h[’f1’]}, \"\nf\"params={json.dumps(h[’params’])}\"\n)\nreturn \"\\n\".join(lines)\nThe summary() method is what makes the O(1) cost possible: regardless of how many experiments have been run, the LLM receives only the most recent 5, plus aggregate statistics. The full history remains accessible in state but does not enter the prompt.\n3.3 Tools and Guardrails\nThe agent accesses the ML system through two tools: get_experiment_history (query past results) and run_experiment (train with specified hyperparameters, return metrics). Following the autoresearch principle that the data pipeline must be immutable, the agent can modify only hyperparameters, not data loading or evaluation code.\nIn the production variant (see Section 5), additional tools are available: get_current_train_py to read the current training notebook, modify_train_py to upload a modified version with guardrails (must preserve evaluation and logging calls), submit_training_job to trigger a Databricks job and poll until completion, and query_results to run read-only SQL against the results table.\n3.4 Convergence\nThe agent terminates when any of three conditions holds: (1) the target metric crosses a user-defined threshold, (2) the iteration budget is exhausted, or (3) the LLM concludes that further improvement is unlikely.\n5 Production Agent Architecture\nThe benchmark runners demonstrate the core stateless-vs-stateful distinction, but the full production agent (used for internal ML research) extends the pattern with richer tooling and integration with Databricks. This section describes the production architecture as a reference for practitioners.\n5.1 Tools\nThe production agent exposes five tools to the LLM via LangGraph’s ToolNode:\n1. get_experiment_history(): Queries a Delta table for the 20 most recent experiment results, returning metrics, parameters, and timestamps via the Databricks SQL Statement API.\n2. get_current_train_py(): Exports the current training notebook from the Databricks workspace as source code, so the agent can inspect what it is about to modify.\n3. modify_train_py(new_content, experiment_name, description): Uploads a modified training notebook with guardrails—the tool rejects submissions that remove the evaluate_model(), log_result(), or save_model_to_mlflow() calls, preventing the agent from breaking the evaluation pipeline.\n4. submit_training_job(): Triggers a Databricks job via the Jobs API and polls until completion (60-second intervals, 1-hour timeout). On success, fetches and returns the latest result row from the results table.\n5. query_results(sql): Executes read-only SQL against Databricks tables, allowing the agent to compare experiments, inspect data distributions, or check for overfitting between validation and test splits.\n5.2 System Prompt\nThe system prompt defines the agent’s domain context: the target metric, what can and cannot be changed in the training code, and the rules of engagement (one experiment per iteration, unique experiment names, mandatory evaluation calls). This prompt is fixed across all iterations and does not grow with history.\n5.3 Graph Nodes\nThe reason_node binds the tools to the LLM via ChatAnthropic.bind_tools(TOOLS) and invokes the model with the full system prompt plus the accumulated message history. The check_node increments the iteration counter, updates current_best if the latest experiment improved the target metric, and sets status to \"converged\" or \"max_iterations\" as appropriate. The end_node appends a summary message to the conversation.\n\n=== SETUP ===\n4.1 Task 1: Hyperparameter Tuning\nThe first task optimizes XGBoost hyperparameters on the UCI Covertype dataset [14] from the University of California, Irvine Machine Learning Repository—a 7-class forest cover classification task with 54 features, subsampled to 20,000 instances. Each iteration produces a small observation: a JSON hyperparameter configuration (~200 tokens) and three scalar metrics (F1, precision, recall). The budget is 15 iterations.\nThis task represents the small-observation regime: the stateless agent’s per-iteration prompt grows by ~200 tokens per experiment, so the total cost grows as Σ_(i=1)^n200i=O(n^2) but with a small constant.\nStateless runner.\nAt each iteration, the runner constructs a fresh prompt containing the complete experiment history—every iteration’s parameters and metrics—plus the current best score. This prompt is sent as a single message to the LLM; the response is parsed for a JSON hyperparameter configuration.\nStateful runner.\nThe stateful runner maintains an ExperimentState object and a persistent conversation across all iterations. At each step, the LLM receives only a compact summary (current iteration, best score, last 5 experiments, strategy notes) rather than the full history. The message window is trimmed to the most recent 20 messages.\n[Table 1 Task 1: Hyperparameter tuning results (15 iterations, mean over 3 seeds). The F1 difference is within noise; the token reduction is the primary finding.]\nMetric | Stateless | Stateful | Ratio\nBest macro F1 (mean ± std) | 0.764 ± 0.006 | 0.779 ± 0.004 | —\nTotal tokens (mean) | 24,465 | 2,492 | 9.8×\nInput tokens | 19,885 | 1,317 | 15.1×\nOutput tokens | 4,580 | 1,175 | 3.9×\nWall-clock time (mean) | 116 s | 373 s | 0.3×\nFigure 2: Task 1: Hyperparameter tuning on UCI Covertype (15 iterations, 3 seeds). (a) Per-iteration input token cost: stateless grows linearly; stateful remains constant at O(1). (b) Cumulative best macro F1 over iterations. (c) Total token consumption: 9.8× reduction. (d) Wall-clock time comparison.\nIn the small-observation regime, the stateful agent achieves a 9.8× token reduction (Table 1). Both agents reach comparable F1 scores; the observed difference (0.779 vs. 0.764) is within seed variance and is not a claimed contribution. The per-iteration input token cost for the stateless agent grows linearly from ~700 at iteration 1 to ~1,900 at iteration 15 (Figure 2a), while the stateful agent remains flat at ~100 tokens per iteration.\n\n=== EXPERIMENTS ===\n4 Experiments\nTwo benchmark tasks are used to evaluate the stateful architecture across different observation sizes per iteration. Both use Claude Haiku 4.5 via the Databricks model serving endpoint (databricks-claude-haiku-4-5), 3 random seeds (42, 123, 456), and the same stateless-vs-stateful comparison structure. Token counts are estimated via tiktoken (cl100k_base). All experiments ran on Databricks serverless compute.\n4.2 Task 2: Code Performance Optimization\nThe second task optimizes a deliberately inefficient Python data-processing function (100 lines, processing 10,000 employee records) for execution speed. The function contains bubble sorts, string concatenation in loops, manual dictionary accumulation, and other anti-patterns that an LLM can systematically replace with Pythonic constructs (collections.Counter, sorted(), list comprehensions, f-strings). Each iteration produces a large observation: the complete modified source code (~1,500–3,000 tokens) plus benchmark results (median execution time, speedup, correctness check). The budget is 40 iterations.\nThis task represents the large-observation regime: the stateless agent’s per-iteration prompt grows by ~2,000–4,000 tokens per experiment. Over 40 iterations, the cumulative history sent at iteration 40 exceeds 80,000 tokens—approaching context window limits for smaller models.\nStateless runner.\nAt each iteration, the runner constructs a fresh prompt containing the complete optimization history: every previous code version, its benchmark timing, speedup factor, and correctness status. The prompt follows the structure:\n⬇\nFull optimization history:\n=== Iteration 0 (time=8.14ms, speedup=1.00x) ===\nCode:\ndef process_records(records):\nfiltered = []\nfor r in records:\nif r[\"active\"] == True and r[\"years\"] >= 3:\n...\nBenchmark:\nExecution time: 8.140 ms (median of 20 runs)\nBaseline time: 8.140 ms\nSpeedup: 1.00x\n=== Iteration 1 (time=4.55ms, speedup=1.79x) ===\nCode:\ndef process_records(records):\nfiltered = [r for r in records\nif r[\"active\"] and r[\"years\"] >= 3]\n...\nBenchmark:\nExecution time: 4.550 ms\nSpeedup: 1.79x\n...\n(all 39 previous iterations)\nPropose the next optimized version.\nBy iteration 40, this history contains ~40 full code listings and exceeds 80,000 tokens of input per call. The response is parsed for a CODE: block containing the modified function, which is executed in a sandboxed exec() call. The function must return the correct output structure (verified against required keys) before its timing is recorded.\nStateful runner.\nThe stateful runner maintains a CodeState object and a persistent conversation (messages list) across all iterations. The CodeState tracks:\n⬇\nclass CodeState:\ndef __init__(self):\nself.history = []\nself.best_time_ms = float(\"inf\")\nself.best_code = \"\"\nself.best_iteration = -1\nself.iteration = 0\nself.strategy_notes = []\nself.failed_approaches = []\nAt each step, the LLM receives a compact summary plus only the current best code and the latest benchmark result—not the full history:\n⬇\nIteration: 25/40\nBaseline: 8.140 ms\nBest: 4.275 ms (1.90x, iter 6)\nRecent:\nIter 21: 4.516ms (1.80x) [OK]\nIter 22: 4.290ms (1.90x) [OK] *BEST*\nIter 23: 4.713ms (1.73x) [OK]\nIter 24: 4.633ms (1.76x) [OK]\nIter 25: 4.688ms (1.74x) [OK]\nStrategies: use Counter for tags; replace\nbubble sort with sorted(); join for strings\nFailed: iter 7 (missing keys in output)\nCurrent best code:\ndef process_records(records):\n...\nPropose an optimized version.\nThe LLM responds with both a STRATEGY: line (a one-sentence hypothesis about the proposed optimization) and a CODE: block. The strategy note is stored in state.strategy_notes; if the code fails correctness checks, the approach is recorded in state.failed_approaches and the agent reverts to the best known code. After benchmarking, the result is fed back as a short message (e.g., “Result: 4.290ms (1.90x). NEW BEST!”), and the conversation continues. The message window is trimmed to the most recent 20 messages to prevent context overflow.\n[Table 2 Task 2: Code optimization results (40 iterations, mean over 3 seeds). Both conditions achieve comparable speedup; the stateful agent uses half the tokens.]\nMetric | Stateless | Stateful | Ratio\nBest speedup (mean ± std) | 1.87× ± 0.02 | 1.91× ± 0.03 | —\nTotal tokens (mean) | 1,275,309 | 626,702 | 2.0×\nInput tokens | 1,245,477 | 600,161 | 2.1×\nOutput tokens | 29,832 | 26,541 | 1.1×\nFailed iterations (of 40) | 0.7 | 1.3 | —\nFigure 3: Task 2: Code performance optimization (40 iterations, 3 seeds). (a) Per-iteration input token cost: the stateless prompt grows linearly as code listings accumulate, while the stateful agent plateaus once the 20-message window saturates (carrying only the current best code and recent results). (b) Best speedup over the unoptimized baseline; both conditions converge to ~1.9×. (c) Total token consumption: 2.0× reduction (1,275,309 vs. 626,702). (d) Wall-clock time comparison.\nIn the large-observation regime, the stateful agent achieves a 2.0× token reduction",
+  "source_quality": {
+    "heading": "heading",
+    "parserStatus": "success",
+    "source": "ar5iv",
+    "sourceFormat": "html",
+    "coverage": "complete",
+    "coverageStatus": "complete",
+    "missingSections": [],
+    "codeStatus": "not_found",
+    "codeUrls": [],
+    "htmlStatus": "ok",
+    "htmlSource": "ar5iv",
+    "htmlAttempts": [
+      {
+        "source": "ar5iv",
+        "status": "ok"
+      }
+    ]
+  },
+  "tables": [
+    {
+      "caption": "Task 1: Hyperparameter tuning results (15 iterations, mean over 3 seeds). The F1 difference is within noise; the token reduction is the primary finding.",
+      "label": "Table 1",
+      "rows": [
+        [
+          "Metric",
+          "Stateless",
+          "Stateful",
+          "Ratio"
+        ],
+        [
+          "Best macro F1 (mean ± std)",
+          "0.764 ± 0.006",
+          "0.779 ± 0.004",
+          "—"
+        ],
+        [
+          "Total tokens (mean)",
+          "24,465",
+          "2,492",
+          "9.8×"
+        ],
+        [
+          "Input tokens",
+          "19,885",
+          "1,317",
+          "15.1×"
+        ],
+        [
+          "Output tokens",
+          "4,580",
+          "1,175",
+          "3.9×"
+        ],
+        [
+          "Wall-clock time (mean)",
+          "116 s",
+          "373 s",
+          "0.3×"
+        ]
+      ],
+      "section": "Stateful runner."
+    },
+    {
+      "caption": "Task 2: Code optimization results (40 iterations, mean over 3 seeds). Both conditions achieve comparable speedup; the stateful agent uses half the tokens.",
+      "label": "Table 2",
+      "rows": [
+        [
+          "Metric",
+          "Stateless",
+          "Stateful",
+          "Ratio"
+        ],
+        [
+          "Best speedup (mean ± std)",
+          "1.87× ± 0.02",
+          "1.91× ± 0.03",
+          "—"
+        ],
+        [
+          "Total tokens (mean)",
+          "1,275,309",
+          "626,702",
+          "2.0×"
+        ],
+        [
+          "Input tokens",
+          "1,245,477",
+          "600,161",
+          "2.1×"
+        ],
+        [
+          "Output tokens",
+          "29,832",
+          "26,541",
+          "1.1×"
+        ],
+        [
+          "Failed iterations (of 40)",
+          "0.7",
+          "1.3",
+          "—"
+        ]
+      ],
+      "section": "Stateful runner."
+    },
+    {
+      "caption": "Token reduction ratio as a function of observation size per iteration. The stateful advantage is largest when per-iteration observations are small relative to the state summary.",
+      "label": "Table 3",
+      "rows": [
+        [
+          "Task",
+          "Iterations",
+          "Observation size",
+          "Stateless tokens",
+          "Reduction"
+        ],
+        [
+          "Hyperparameter tuning",
+          "15",
+          "~200 tok",
+          "24,465",
+          "9.8×"
+        ],
+        [
+          "Code optimization",
+          "40",
+          "~3,000 tok",
+          "1,275,309",
+          "2.0×"
+        ]
+      ],
+      "section": "4.3 Comparing the Two Regimes"
+    },
+    {
+      "caption": "Comparison of architectural properties between the stateless autoresearch baseline and the stateful LangGraph agent.",
+      "label": "Table 4",
+      "rows": [
+        [
+          "Dimension",
+          "Stateless [1]",
+          "Stateful"
+        ],
+        [
+          "Token scaling",
+          "O(n) per iter; O(n^2) total",
+          "O(1) per iter; O(n) total"
+        ],
+        [
+          "Memory model",
+          "Ephemeral",
+          "Persistent typed state"
+        ],
+        [
+          "Interface",
+          "Monolithic prompt → JSON",
+          "Tool-calling: reason → act → observe"
+        ],
+        [
+          "Convergence",
+          "External (iteration budget or scripted threshold)",
+          "Integrated (metric + budget + agent judgment)"
+        ],
+        [
+          "Audit trail",
+          "Results table only",
+          "Full state checkpoint"
+        ]
+      ],
+      "section": "6.1 Scaling Properties"
+    }
+  ],
+  "references": [
+    {
+      "index": 1,
+      "text": "A. Karpathy. autoresearch. GitHub, March 2026. https://github.com/karpathy/autoresearch.",
+      "title": "autoresearch",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://github.com/karpathy/autoresearch"
+      ]
+    },
+    {
+      "index": 2,
+      "text": "S. Yao, J. Zhao, D. Yu, N. Du, I. Shafran, K. Narasimhan, and Y. Cao. ReAct: Synergizing Reasoning and Acting in Language Models. In ICLR, 2023.",
+      "title": "ReAct: Synergizing Reasoning and Acting in Language Models",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 3,
+      "text": "N. Shinn, F. Cassano, A. Gopinath, K. Narasimhan, and S. Yao. Reflexion: Language Agents with Verbal Reinforcement Learning. In NeurIPS, 2023.",
+      "title": "Reflexion: Language Agents with Verbal Reinforcement Learning",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 4,
+      "text": "C. Lu, C. Lu, R. T. Lange, J. Foerster, J. Clune, and D. Ha. The AI Scientist: Towards Fully Automated Open-Ended Scientific Discovery. arXiv:2408.06292, 2024.",
+      "title": "The AI Scientist: Towards Fully Automated Open-Ended Scientific Discovery",
+      "arxiv_id": "2408.06292",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 5,
+      "text": "C. Lu et al. The AI Scientist-v2: Workshop-Level Automated Scientific Discovery via Agentic Tree Search. ICLR Workshop, 2025.",
+      "title": "The AI Scientist-v2: Workshop-Level Automated Scientific Discovery via Agentic Tree Search",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 6,
+      "text": "Q. Huang, J. Vora, P. Liang, and J. Leskovec. MLAgentBench: Evaluating Language Agents on Machine Learning Experimentation. In ICML, 2024.",
+      "title": "MLAgentBench: Evaluating Language Agents on Machine Learning Experimentation",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 7,
+      "text": "Z. Jiang, Y. Song, J. A. Kroger, and J. Li. AIDE: AI-Driven Exploration in the Space of Code. arXiv:2502.13138, 2025.",
+      "title": "AIDE: AI-Driven Exploration in the Space of Code",
+      "arxiv_id": "2502.13138",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 8,
+      "text": "S. Liu, C. Gao, and Y. Li. Large Language Model Agent for Hyper-Parameter Optimization. arXiv:2402.01881, 2024.",
+      "title": "Large Language Model Agent for Hyper-Parameter Optimization",
+      "arxiv_id": "2402.01881",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 9,
+      "text": "S. Schmidgall, Y. Zhuang, J. Liu, and A. Barbu. Agent Laboratory: Using LLM Agents as Research Assistants. In EMNLP Findings, 2025.",
+      "title": "Agent Laboratory: Using LLM Agents as Research Assistants",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 10,
+      "text": "J. Huang et al. On the Failure of Latent State Persistence in Large Language Models. arXiv:2505.10571, 2025.",
+      "title": "On the Failure of Latent State Persistence in Large Language Models",
+      "arxiv_id": "2505.10571",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 11,
+      "text": "C. Packer, S. Wooders, K. Lin, V. Fang, S. G. Patil, I. Stoica, and J. E. Gonzalez. MemGPT: Towards LLMs as Operating Systems. arXiv:2310.08560, 2023.",
+      "title": "MemGPT: Towards LLMs as Operating Systems",
+      "arxiv_id": "2310.08560",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 12,
+      "text": "G. Wang, Y. Xie, Y. Jiang, A. Mandlekar, C. Xiao, Y. Zhu, L. Fan, and A. Anandkumar. Voyager: An Open-Ended Embodied Agent with Large Language Models. arXiv:2305.16291, 2023.",
+      "title": "Voyager: An Open-Ended Embodied Agent with Large Language Models",
+      "arxiv_id": "2305.16291",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 13,
+      "text": "T. R. Sumers, S. Yao, K. Narasimhan, and T. L. Griffiths. Cognitive Architectures for Language Agents. TMLR, 2024.",
+      "title": "Cognitive Architectures for Language Agents",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 14,
+      "text": "J. A. Blackard and D. J. Dean. Comparative Accuracies of Artificial Neural Networks and Discriminant Analysis in Predicting Forest Cover Types from Cartographic Variables. Computers and Electronics in Agriculture, 24(3):131–151, 1999.",
+      "title": "Comparative Accuracies of Artificial Neural Networks and Discriminant Analysis in Predicting Forest Cover Types from Cartographic Variables",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    }
+  ],
+  "repo_links": [
+    {
+      "url": "https://github.com/karpathy/autoresearch",
+      "kind": "github",
+      "context": "[1] A. Karpathy. autoresearch. GitHub, March 2026. https://github.com/karpathy/autoresearch .",
+      "in_bibliography": true,
+      "is_primary_candidate": false
+    }
+  ]
+}

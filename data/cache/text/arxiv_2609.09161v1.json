@@ -1,0 +1,581 @@
+{
+  "extraction_version": 2,
+  "paper_id": "arxiv_2609.09161_v1",
+  "title": "SMCC-Empowered Digital Twins for Sensorless Monitoring in Large-Scale AI-Driven IoT Systems",
+  "local_pdf_path": null,
+  "sections": {
+    "abstract": "The deployment of AI-driven Digital Twins (DTs) in large-scale Internet-of-Things (IoT) ecosystems demands continuous, high-fidelity synchronization between the physical environment and its virtual replica. Conventional approaches rely on dense sensor deployments, which introduce prohibitive costs in terms of hardware, energy, and network bandwidth. In this paper, we propose SMCC-DT, an integrated Sensing–Memory–Communication–Computation (SMCC) framework that enables sensorless monitoring of physical assets by exploiting Integrated Sensing and Communication (ISAC) waveforms at the 6G Edge. Under the SMCC-DT paradigm, a single radio signal simultaneously extracts environmental telemetry (Sensing) and delivers it to an Edge server (Communication), where a large-scale AI model is loaded into constrained memory (Memory) and executed (Computation) to update the DT state. We formulate the DT synchronization problem as a cross-layer optimization that jointly allocates transmit power, beamforming vectors, memory partitions, and CPU frequency to minimize the end-to-end synchronization latency subject to sensing accuracy, throughput, memory capacity, and computational budget constraints. Because the resulting mixed-integer nonlinear program is NP-hard, we design a Proximal Policy Optimization (PPO)-based Deep Reinforcement Learning (DRL) agent, termed SmccAgent, that learns near-optimal resource allocation policies online. Extensive simulations over a 500-node industrial IoT testbed demonstrate that SMCC-DT reduces DT synchronization latency by 38.7% and total energy consumption by 27.4% compared to state-of-the-art orthogonal and compute-only baselines, while sustaining sensing accuracy above 95% and model inference throughput above 30 frames per second.",
+    "methodology": "III System Model\nWe consider an industrial IoT environment comprising a set K={1,2,...,K} of physical assets (e.g., robotic arms, conveyor segments, autonomous vehicles) monitored by a DT hosted on an Edge server. A 6G base station (BS), co-located with the Edge server, transmits ISAC waveforms that simultaneously sense the physical environment and communicate data payloads to IoT devices. Fig. 1 illustrates the SMCC-DT architecture.\nIII-A Sensing Model\nThe BS transmits a dual-function ISAC waveform x(t)∈C^(N_t× 1) through N_t antennas with beamforming matrix W=[w_s,w_c]∈C^(N_t× 2), where w_s and w_c denote the sensing and communication beamforming vectors, respectively. The total transmit power is bounded by \\|w_s\\|^2+\\|w_c\\|^2≤ P_(max).\nFor the k-th physical asset located at position p_k∈R^3, the reflected echo received by the BS is\ny_k^((s))(t)=α_k a(θ_k,φ_k) a^H(θ_k,φ_k) w_s x(t-τ_k)+n_s(t),\nwhere α_k is the complex radar cross-section coefficient, a(θ_k,φ_k) is the steering vector at azimuth θ_k and elevation φ_k, τ_k=2\\|p_k\\|/c is the round-trip delay, and n_s(t)~CN(0,σ_s^2I) is additive white Gaussian noise.\nThe sensing accuracy for estimating the parameter vector θ_k=[θ_k,φ_k,τ_k,f_(d,k)]^T (including Doppler shift f_(d,k)) is bounded by the Cramér–Rao Lower Bound (CRLB):\nVar(θ_k)≥J^(-1)(θ_k),\nwhere J(θ_k) is the Fisher Information Matrix (FIM). For the monostatic ISAC configuration, the FIM depends on the sensing beamforming power ρ_s=\\|w_s\\|^2 through [28]:\ntr(J^(-1)(θ_k))=fracσ_s^2|α_k|^2 ρ_s T_s B_striangleqε_k(ρ_s),\nwhere T_s is the sensing integration time and B_s is the sensing bandwidth. We define the sensing quality requirement as ε_k(ρ_s)≤ε_(max), ensuring a minimum estimation accuracy.\nIII-B Communication Model\nSimultaneously, the communication component of the ISAC waveform carries the sensed telemetry θ_k from the BS to the Edge server over a channel H∈C^(N_r× N_t). The received signal at the Edge is\ny^((c))(t)=H w_c s_c(t)+underbraceH w_s x(t)_sensing interference+n_c(t),\nwhere s_c(t) is the communication symbol and n_c(t)~CN(0,σ_c^2I). After interference cancellation, the achievable data rate is\nR=B_clog_2(1+frac\\|Hw_c\\|^2σ_c^2+γ\\|Hw_s\\|^2),\nwhere B_c is the communication bandwidth and γ∈[0,1] is the residual interference factor after sensing signal cancellation. The communication constraint requires R≥ R_(min), ensuring sufficient throughput for DT telemetry delivery.\nIII-C Memory Model\nThe Edge server has a total memory capacity M_(max) (in bytes), which must be partitioned between two competing demands:\n1. AI Model Storage (M_model): The DT inference engine requires loading the weights of a large-scale AI model (e.g., a vision transformer or a physics-informed neural network). For a model with L layers and parameter count Ω, the memory footprint is\nM_model=β·Ω+Σ_(ℓ=1)^LA_ℓ,\nwhere β is the bytes-per-parameter (e.g., β=2 for FP16 quantization) and A_ℓ is the activation memory for layer ℓ.\n2. Data Buffer (M_buf): Incoming telemetry data from the ISAC pipeline must be buffered before inference. For K assets sampled at rate f_s with per-sample size d_k, the buffer requirement over one DT update cycle of duration T_cycle is\nM_buf=Σ_(k=1)^Kd_k· f_s· T_cycle.\nThe memory constraint is M_model+M_buf≤ M_(max). A trade-off exists: allocating more memory to the model (larger Ω) improves inference accuracy but reduces the buffer capacity, potentially causing data drops.\nIII-D Computation Model\nThe Edge CPU operates at a tunable frequency f_cpu∈[f_(min),f_(max)] (in cycles per second). Processing the buffered telemetry through the AI model of size Ω requires\nC_inf=κ·Ω· K\nCPU cycles, where κ is the cycles-per-parameter-per-asset factor that depends on the model architecture. The inference latency is\nT_inf=fracC_inff_cpu=fracκ Ω Kf_cpu,\nand the associated energy consumption follows the cubic DVFS model [17]:\nE_inf=ξ C_inf f_cpu^2,\nwhere ξ is the effective capacitance coefficient of the processor.\nFig. 2: ISAC signal model. The dual-function waveform splits into sensing (w_s) and communication (w_c) paths. Both share the power budget P_(max), while satisfying CRLB and rate constraints.\nIII-E DT Synchronization Latency\nThe end-to-end DT synchronization latency for one update cycle comprises four sequential stages aligned with the SMCC dimensions:\nT_sync=underbraceT_s_Sensing+underbracefracD_telR_Communication+underbraceT_load(Ω)_Memory+underbracefracκΩ Kf_cpu_Computation,\nwhere D_tel=Σ_k|θ_k|· b is the total telemetry payload (bits), and T_load(Ω)=M_model/B_mem is the model loading time from storage to active memory at bandwidth B_mem.\nIV Cross-Layer Optimization Problem\nWe seek to minimize the DT synchronization latency T_sync by jointly optimizing the sensing power ρ_s, the communication beamformer w_c, the memory partition (M_model,M_buf), and the CPU frequency f_cpu. Let x=(ρ_s,w_c,M_model,M_buf,f_cpu) denote the decision vector.\nFig. 3: Cross-layer coupling in the SMCC optimization. Each pair of adjacent layers shares resources or imposes constraints on the other. The dashed arrows indicate the key trade-off channels: power allocation between Sensing and Communication, throughput-to-buffer coupling between Communication and Memory, model size coupling between Memory and Computation, and the end-to-end accuracy-to-model dependency between Sensing and Computation.\nThe optimization problem is formulated as:\n(P_1): min_x T_sync(x)\ns.t. ε_k(ρ_s)≤ε_(max), ∀ k∈K,\nR(w_c,ρ_s)≥ R_(min),\nρ_s+\\|w_c\\|^2≤ P_(max),\nM_model+M_buf≤ M_(max),\nM_model≥β Ω_(min),\nf_(min)≤ f_cpu≤ f_(max),\nE_inf(f_cpu,Ω)≤ E_(max),\nΩ∈Z^+,\nwhere (12b) ensures sensing accuracy, (12c) guarantees minimum communication throughput, (12d) enforces the power budget, (12e) respects the memory capacity, (12f) requires a minimum model size for acceptable inference quality, (12g) bounds the CPU frequency, (12h) limits the energy budget, and (12i) restricts the model parameter count to integers (corresponding to discrete model variants).\nTheorem 1 (NP-Hardness)\nProblem P_1 is NP-hard.\nProof:\nWe prove NP-hardness by reduction from the 0-1 Knapsack problem. Consider a simplified instance of P_1 with a single asset (K=1), fixed sensing power ρ_s, and fixed CPU frequency f_cpu. The remaining decision is to select a model variant Ω∈{Ω_1,...,Ω_N} and allocate the memory partition (M_model,M_buf) subject to the capacity constraint M_model+M_buf≤ M_(max). Each model variant Ω_i has a distinct inference quality q_i and memory footprint m_i. Selecting the model that minimizes latency while satisfying both memory and quality constraints reduces to a knapsack instance, which is known to be NP-hard [51]. Since this restricted case is NP-hard, the general problem P_1 is NP-hard a fortiori. ∎\nV DRL-Based SMCC Resource Allocation\nGiven the NP-hardness of P_1, we design a DRL agent, termed SmccAgent, that learns a policy π_φ(a_t|o_t) mapping real-time system observations to resource allocation actions. We adopt the Proximal Policy Optimization (PPO) algorithm [44] for its stability under continuous action spaces and compatibility with constraint handling via reward shaping.\nV-A Markov Decision Process Formulation\nWe model the SMCC resource allocation as a Markov Decision Process (MDP) (S,A,P,r,γ_d):\nState space S: At time step t, the agent observes\no_t=[h_t, ε_t, m_t^free, f_t^load, q_t^buf],\nwhere h_t∈R^(N_rN_t) is the vectorized channel state, ε_t=[ε_1,...,ε_K]^T is the current sensing error vector, m_t^free is the available memory, f_t^load is the CPU load factor, and q_t^buf is the buffer occupancy.\nAction space A: The agent outputs a hierarchical action\na_t=[ρ_s^((t)), w_c^((t)), Δ M^((t)), f_cpu^((t)), ω^((t))],\nwhere Δ M^((t)) is the memory reallocation increment and ω^((t))∈{1,...,N} is the model variant selector (discrete).\nReward: We design a composite reward that balances latency minimization with constraint satisfaction:\nr_t=-λ_1T_sync^((t))-λ_2 E_tot^((t))-λ_3Σ_imax(0,g_i(x_t)),\nwhere g_i(x_t)",
+    "setup": "Hardware and compute mentions found elsewhere in the paper:\nThe Edge CPU operates at a tunable frequency f_cpu∈[f_(min),f_(max)] (in cycles per second).\nCPU cycles, where κ is the cycles-per-parameter-per-asset factor that depends on the model architecture.\nWe seek to minimize the DT synchronization latency T_sync by jointly optimizing the sensing power ρ_s, the communication beamformer w_c, the memory partition (M_model,M_buf), and the CPU frequency f_cpu.\nwhere (12b) ensures sensing accuracy, (12c) guarantees minimum communication throughput, (12d) enforces the power budget, (12e) respects the memory capacity, (12f) requires a minimum model size for acceptable inference quality, (12g) bounds the CPU frequency, (12h) limits the energy budget, and (12i) restricts the model parameter count to integers (corresponding to discrete model variants).\nConsider a simplified instance of P_1 with a single asset (K=1), fixed sensing power ρ_s, and fixed CPU frequency f_cpu.\nwhere h_t∈R^(N_rN_t) is the vectorized channel state, ε_t=[ε_1,...,ε_K]^T is the current sensing error vector, m_t^free is the available memory, f_t^load is the CPU load factor, and q_t^buf is the buffer occupancy.\nThe energy savings arise primarily from intelligent CPU frequency scaling: SmccAgent learns to reduce f_cpu when the model is smaller (less computation needed) and to compensate by allocating more memory to buffering, which smooths the inference workload.\nV-C Training Procedure\nAlgorithm 1 summarizes the SmccAgent training loop. The agent interacts with the SMCC-DT environment for T episodes, collecting trajectories {(o_t,a_t,r_t)} and updating the policy using the PPO clipped surrogate objective:\nL^PPO(φ)=E_t[min(fracπ_φ(a_t|o_t)π_φ_old(a_t|o_t)A_t, clip(·,1-ε,1+ε)A_t)],\nwhere A_t is the Generalized Advantage Estimate (GAE) and ε=0.2 is the clipping parameter.\nAlgorithm 1 SmccAgent: PPO-Based SMCC Resource Allocation\n0: Environment E, policy π_φ, critic V_ψ, episodes T\n1: Initialize φ, ψ randomly\n2: for episode =1,2,...,T do\n3: Reset environment; observe o_0\n4: for t=0,1,...,T_(max) do\n5: Sample a_t~π_φ(·|o_t)\n6: Execute a_t; observe o_(t+1), r_t\n7: Store (o_t,a_t,r_t,o_(t+1)) in buffer B\n8: end for\n9: Compute GAE advantages A_t from B\n10: for e=1,...,E_epochs do\n11: Update φ via (16) using mini-batches from B\n12: Update ψ via MSE loss: L^V=frac1|B|Σ_t(V_ψ(o_t)-R_t)^2\n13: end for\n14: end for\n15: return Trained policy π_φ\nFig. 4: The SmccAgent dual-head neural network architecture. A shared encoder maps observations to a latent representation z_t, which feeds two actor heads (Gaussian for continuous actions, Categorical for model selection) and a critic head for value estimation.\nVI-A Simulation Setup\nWe evaluate SMCC-DT through extensive Monte Carlo simulations on a 500-node industrial IoT testbed. Table I summarizes the key simulation parameters. The physical environment models a 200× 200× 50 m3 smart factory with K=500 assets distributed across three production zones. The 6G BS is equipped with N_t=64 transmit antennas operating at 28 GHz with P_(max)=40 dBm. The ISAC waveform uses B_s=B_c=100 MHz bandwidth. The Edge server has M_(max)=32 GB of memory and a CPU with f_(max)=4.0 GHz. We evaluate three AI model sizes: a small model (Ω=7M, 14 MB), a medium model (Ω=125M, 250 MB), and a large model (Ω=1.3B, 2.6 GB), corresponding to lightweight, mid-range, and foundation-class architectures.\n[TABLE I Simulation Parameters]\nParameter | Symbol | Value\nNumber of assets | K | 500\nBS antennas | N_t | 64\nCarrier frequency | f_c | 28 GHz\nMax transmit power | P_(max) | 40 dBm\nBandwidth (S and C) | B_s,B_c | 100 MHz\nNoise power | σ_s^2,σ_c^2 | -90 dBm\nEdge memory | M_(max) | 32 GB\nCPU frequency range | [f_(min),f_(max)] | [1.0, 4.0] GHz\nDVFS capacitance | ξ | 10^(-28)\nSensing accuracy threshold | ε_(max) | 10^(-3)\nMin comm. rate | R_(min) | 500 Mbps\nEnergy budget | E_(max) | 10 J/cycle\nPPO learning rate | α_lr | 3× 10^(-4)\nPPO clip parameter | ε | 0.2\nDiscount factor | γ_d | 0.99\nTraining episodes | T | 10,000",
+    "experiments": "VI Performance Evaluation\nVI-B Baselines\nWe compare SMCC-DT against the following baseline schemes:\nOrthogonal Allocation (OA): Sensing and communication operate on separate frequency bands (B_s/2 each), losing the spectral efficiency gains of ISAC. Memory and computation are optimized independently.\nCompute-Only Optimization (CO): The system optimizes only f_cpu and Ω, using fixed equal power split for sensing/communication and a static memory partition.\nGreedy Heuristic (GH): A rule-based policy that allocates resources greedily, prioritizing sensing accuracy first, then communication throughput, and finally computation.\nRandom Allocation (RA): Uniform random sampling of all decision variables within their feasible ranges, providing a lower-bound reference.\nVI-C Convergence Analysis\nFig. 5(a) shows the learning curve of SmccAgent over 10,000 training episodes. The average reward converges after approximately 3,500 episodes, with the policy stabilizing to a near-optimal allocation. The constraint violation rate drops below 1% after 2,000 episodes, confirming that the reward shaping mechanism effectively internalizes the SMCC constraints.\nVI-D Synchronization Latency\nFig. 5(b) compares the DT synchronization latency across methods as a function of the number of monitored assets K. SMCC-DT achieves the lowest latency across all asset counts. At K=500, SMCC-DT attains T_sync=12.3 ms, representing a 38.7% reduction over OA (T_sync=20.1 ms) and a 27.2% reduction over CO (T_sync=16.9 ms). The improvement stems from the joint optimization of ISAC power splitting and memory-computation co-allocation, which eliminates the bottlenecks present in siloed approaches.\nVI-E Energy Efficiency\nFig. 5(c) plots the total energy consumption versus sensing accuracy. SMCC-DT achieves the most favorable Pareto frontier, maintaining sensing accuracy above 95% while consuming 27.4% less energy than OA and 19.8% less than CO. The energy savings arise primarily from intelligent CPU frequency scaling: SmccAgent learns to reduce f_cpu when the model is smaller (less computation needed) and to compensate by allocating more memory to buffering, which smooths the inference workload.\nVI-F Impact of AI Model Size\nFig. 5(d) examines the effect of the AI model memory footprint on the overall system performance. As Ω increases from 7M to 1.3B parameters, the synchronization latency rises due to increased computation and memory pressure. However, SMCC-DT degrades gracefully: the latency increase from medium to large model is only 31% for SMCC-DT versus 67% for CO, demonstrating the effectiveness of the joint memory-computation optimization. Notably, OA fails to satisfy the latency constraint for the large model at K>300 assets, while SMCC-DT remains feasible up to K=500.\nFig. 5: Performance evaluation results. (a) Learning convergence of SmccAgent with and without constraint-aware reward shaping. (b) DT synchronization latency as a function of the number of monitored assets K. (c) Pareto frontier of total energy consumption versus sensing accuracy. (d) Impact of AI model size on synchronization latency at K=500.\nVI-G Ablation Study\nTable II presents an ablation study that isolates the contribution of each SMCC dimension to the overall performance gain. Removing the sensing optimization (fixing ρ_s=P_(max)/2) increases latency by 14.2%. Removing the memory co-optimization (static partition) increases latency by 21.5%. Removing the computation optimization (fixed f_cpu=f_(max)) increases energy by 35.8% without latency benefit. These results confirm that all four SMCC dimensions contribute materially and that the cross-layer coupling is essential for optimal performance.\n[TABLE II Ablation Study: Impact of Removing Individual SMCC Layers (K=500, Medium Model)]\nConfiguration | T_sync (ms) | E_tot (J) | Acc. (%)\nSMCC-DT (Full) | 12.3 | 6.3 | 96.2\nw/o Sensing opt. | 14.0 | 7.1 | 93.5\nw/o Memory opt. | 14.9 | 6.8 | 96.0\nw/o Computation opt. | 12.5 | 8.6 | 96.1\nw/o Communication opt. | 13.8 | 6.5 | 95.8\nData and Code Availability\nThe codes and data set used will be uploaded upon acceptance.\nUse of AI-Assisted Tools\nThe author used AI-based writing assistance solely for proofreading draft text and correcting typographical and grammatical errors. All scientific content, theoretical derivations, experimental design, result interpretation, and conclusions are the exclusive intellectual product of the author.",
+    "limitations": ""
+  },
+  "extracted_text": "=== ABSTRACT ===\nThe deployment of AI-driven Digital Twins (DTs) in large-scale Internet-of-Things (IoT) ecosystems demands continuous, high-fidelity synchronization between the physical environment and its virtual replica. Conventional approaches rely on dense sensor deployments, which introduce prohibitive costs in terms of hardware, energy, and network bandwidth. In this paper, we propose SMCC-DT, an integrated Sensing–Memory–Communication–Computation (SMCC) framework that enables sensorless monitoring of physical assets by exploiting Integrated Sensing and Communication (ISAC) waveforms at the 6G Edge. Under the SMCC-DT paradigm, a single radio signal simultaneously extracts environmental telemetry (Sensing) and delivers it to an Edge server (Communication), where a large-scale AI model is loaded into constrained memory (Memory) and executed (Computation) to update the DT state. We formulate the DT synchronization problem as a cross-layer optimization that jointly allocates transmit power, beamforming vectors, memory partitions, and CPU frequency to minimize the end-to-end synchronization latency subject to sensing accuracy, throughput, memory capacity, and computational budget constraints. Because the resulting mixed-integer nonlinear program is NP-hard, we design a Proximal Policy Optimization (PPO)-based Deep Reinforcement Learning (DRL) agent, termed SmccAgent, that learns near-optimal resource allocation policies online. Extensive simulations over a 500-node industrial IoT testbed demonstrate that SMCC-DT reduces DT synchronization latency by 38.7% and total energy consumption by 27.4% compared to state-of-the-art orthogonal and compute-only baselines, while sustaining sensing accuracy above 95% and model inference throughput above 30 frames per second.\n\n=== METHODOLOGY ===\nIII System Model\nWe consider an industrial IoT environment comprising a set K={1,2,...,K} of physical assets (e.g., robotic arms, conveyor segments, autonomous vehicles) monitored by a DT hosted on an Edge server. A 6G base station (BS), co-located with the Edge server, transmits ISAC waveforms that simultaneously sense the physical environment and communicate data payloads to IoT devices. Fig. 1 illustrates the SMCC-DT architecture.\nIII-A Sensing Model\nThe BS transmits a dual-function ISAC waveform x(t)∈C^(N_t× 1) through N_t antennas with beamforming matrix W=[w_s,w_c]∈C^(N_t× 2), where w_s and w_c denote the sensing and communication beamforming vectors, respectively. The total transmit power is bounded by \\|w_s\\|^2+\\|w_c\\|^2≤ P_(max).\nFor the k-th physical asset located at position p_k∈R^3, the reflected echo received by the BS is\ny_k^((s))(t)=α_k a(θ_k,φ_k) a^H(θ_k,φ_k) w_s x(t-τ_k)+n_s(t),\nwhere α_k is the complex radar cross-section coefficient, a(θ_k,φ_k) is the steering vector at azimuth θ_k and elevation φ_k, τ_k=2\\|p_k\\|/c is the round-trip delay, and n_s(t)~CN(0,σ_s^2I) is additive white Gaussian noise.\nThe sensing accuracy for estimating the parameter vector θ_k=[θ_k,φ_k,τ_k,f_(d,k)]^T (including Doppler shift f_(d,k)) is bounded by the Cramér–Rao Lower Bound (CRLB):\nVar(θ_k)≥J^(-1)(θ_k),\nwhere J(θ_k) is the Fisher Information Matrix (FIM). For the monostatic ISAC configuration, the FIM depends on the sensing beamforming power ρ_s=\\|w_s\\|^2 through [28]:\ntr(J^(-1)(θ_k))=fracσ_s^2|α_k|^2 ρ_s T_s B_striangleqε_k(ρ_s),\nwhere T_s is the sensing integration time and B_s is the sensing bandwidth. We define the sensing quality requirement as ε_k(ρ_s)≤ε_(max), ensuring a minimum estimation accuracy.\nIII-B Communication Model\nSimultaneously, the communication component of the ISAC waveform carries the sensed telemetry θ_k from the BS to the Edge server over a channel H∈C^(N_r× N_t). The received signal at the Edge is\ny^((c))(t)=H w_c s_c(t)+underbraceH w_s x(t)_sensing interference+n_c(t),\nwhere s_c(t) is the communication symbol and n_c(t)~CN(0,σ_c^2I). After interference cancellation, the achievable data rate is\nR=B_clog_2(1+frac\\|Hw_c\\|^2σ_c^2+γ\\|Hw_s\\|^2),\nwhere B_c is the communication bandwidth and γ∈[0,1] is the residual interference factor after sensing signal cancellation. The communication constraint requires R≥ R_(min), ensuring sufficient throughput for DT telemetry delivery.\nIII-C Memory Model\nThe Edge server has a total memory capacity M_(max) (in bytes), which must be partitioned between two competing demands:\n1. AI Model Storage (M_model): The DT inference engine requires loading the weights of a large-scale AI model (e.g., a vision transformer or a physics-informed neural network). For a model with L layers and parameter count Ω, the memory footprint is\nM_model=β·Ω+Σ_(ℓ=1)^LA_ℓ,\nwhere β is the bytes-per-parameter (e.g., β=2 for FP16 quantization) and A_ℓ is the activation memory for layer ℓ.\n2. Data Buffer (M_buf): Incoming telemetry data from the ISAC pipeline must be buffered before inference. For K assets sampled at rate f_s with per-sample size d_k, the buffer requirement over one DT update cycle of duration T_cycle is\nM_buf=Σ_(k=1)^Kd_k· f_s· T_cycle.\nThe memory constraint is M_model+M_buf≤ M_(max). A trade-off exists: allocating more memory to the model (larger Ω) improves inference accuracy but reduces the buffer capacity, potentially causing data drops.\nIII-D Computation Model\nThe Edge CPU operates at a tunable frequency f_cpu∈[f_(min),f_(max)] (in cycles per second). Processing the buffered telemetry through the AI model of size Ω requires\nC_inf=κ·Ω· K\nCPU cycles, where κ is the cycles-per-parameter-per-asset factor that depends on the model architecture. The inference latency is\nT_inf=fracC_inff_cpu=fracκ Ω Kf_cpu,\nand the associated energy consumption follows the cubic DVFS model [17]:\nE_inf=ξ C_inf f_cpu^2,\nwhere ξ is the effective capacitance coefficient of the processor.\nFig. 2: ISAC signal model. The dual-function waveform splits into sensing (w_s) and communication (w_c) paths. Both share the power budget P_(max), while satisfying CRLB and rate constraints.\nIII-E DT Synchronization Latency\nThe end-to-end DT synchronization latency for one update cycle comprises four sequential stages aligned with the SMCC dimensions:\nT_sync=underbraceT_s_Sensing+underbracefracD_telR_Communication+underbraceT_load(Ω)_Memory+underbracefracκΩ Kf_cpu_Computation,\nwhere D_tel=Σ_k|θ_k|· b is the total telemetry payload (bits), and T_load(Ω)=M_model/B_mem is the model loading time from storage to active memory at bandwidth B_mem.\nIV Cross-Layer Optimization Problem\nWe seek to minimize the DT synchronization latency T_sync by jointly optimizing the sensing power ρ_s, the communication beamformer w_c, the memory partition (M_model,M_buf), and the CPU frequency f_cpu. Let x=(ρ_s,w_c,M_model,M_buf,f_cpu) denote the decision vector.\nFig. 3: Cross-layer coupling in the SMCC optimization. Each pair of adjacent layers shares resources or imposes constraints on the other. The dashed arrows indicate the key trade-off channels: power allocation between Sensing and Communication, throughput-to-buffer coupling between Communication and Memory, model size coupling between Memory and Computation, and the end-to-end accuracy-to-model dependency between Sensing and Computation.\nThe optimization problem is formulated as:\n(P_1): min_x T_sync(x)\ns.t. ε_k(ρ_s)≤ε_(max), ∀ k∈K,\nR(w_c,ρ_s)≥ R_(min),\nρ_s+\\|w_c\\|^2≤ P_(max),\nM_model+M_buf≤ M_(max),\nM_model≥β Ω_(min),\nf_(min)≤ f_cpu≤ f_(max),\nE_inf(f_cpu,Ω)≤ E_(max),\nΩ∈Z^+,\nwhere (12b) ensures sensing accuracy, (12c) guarantees minimum communication throughput, (12d) enforces the power budget, (12e) respects the memory capacity, (12f) requires a minimum model size for acceptable inference quality, (12g) bounds the CPU frequency, (12h) limits the energy budget, and (12i) restricts the model parameter count to integers (corresponding to discrete model variants).\nTheorem 1 (NP-Hardness)\nProblem P_1 is NP-hard.\nProof:\nWe prove NP-hardness by reduction from the 0-1 Knapsack problem. Consider a simplified instance of P_1 with a single asset (K=1), fixed sensing power ρ_s, and fixed CPU frequency f_cpu. The remaining decision is to select a model variant Ω∈{Ω_1,...,Ω_N} and allocate the memory partition (M_model,M_buf) subject to the capacity constraint M_model+M_buf≤ M_(max). Each model variant Ω_i has a distinct inference quality q_i and memory footprint m_i. Selecting the model that minimizes latency while satisfying both memory and quality constraints reduces to a knapsack instance, which is known to be NP-hard [51]. Since this restricted case is NP-hard, the general problem P_1 is NP-hard a fortiori. ∎\nV DRL-Based SMCC Resource Allocation\nGiven the NP-hardness of P_1, we design a DRL agent, termed SmccAgent, that learns a policy π_φ(a_t|o_t) mapping real-time system observations to resource allocation actions. We adopt the Proximal Policy Optimization (PPO) algorithm [44] for its stability under continuous action spaces and compatibility with constraint handling via reward shaping.\nV-A Markov Decision Process Formulation\nWe model the SMCC resource allocation as a Markov Decision Process (MDP) (S,A,P,r,γ_d):\nState space S: At time step t, the agent observes\no_t=[h_t, ε_t, m_t^free, f_t^load, q_t^buf],\nwhere h_t∈R^(N_rN_t) is the vectorized channel state, ε_t=[ε_1,...,ε_K]^T is the current sensing error vector, m_t^free is the available memory, f_t^load is the CPU load factor, and q_t^buf is the buffer occupancy.\nAction space A: The agent outputs a hierarchical action\na_t=[ρ_s^((t)), w_c^((t)), Δ M^((t)), f_cpu^((t)), ω^((t))],\nwhere Δ M^((t)) is the memory reallocation increment and ω^((t))∈{1,...,N} is the model variant selector (discrete).\nReward: We design a composite reward that balances latency minimization with constraint satisfaction:\nr_t=-λ_1T_sync^((t))-λ_2 E_tot^((t))-λ_3Σ_imax(0,g_i(x_t)),\nwhere g_i(x_t)\n\n=== SETUP ===\nHardware and compute mentions found elsewhere in the paper:\nThe Edge CPU operates at a tunable frequency f_cpu∈[f_(min),f_(max)] (in cycles per second).\nCPU cycles, where κ is the cycles-per-parameter-per-asset factor that depends on the model architecture.\nWe seek to minimize the DT synchronization latency T_sync by jointly optimizing the sensing power ρ_s, the communication beamformer w_c, the memory partition (M_model,M_buf), and the CPU frequency f_cpu.\nwhere (12b) ensures sensing accuracy, (12c) guarantees minimum communication throughput, (12d) enforces the power budget, (12e) respects the memory capacity, (12f) requires a minimum model size for acceptable inference quality, (12g) bounds the CPU frequency, (12h) limits the energy budget, and (12i) restricts the model parameter count to integers (corresponding to discrete model variants).\nConsider a simplified instance of P_1 with a single asset (K=1), fixed sensing power ρ_s, and fixed CPU frequency f_cpu.\nwhere h_t∈R^(N_rN_t) is the vectorized channel state, ε_t=[ε_1,...,ε_K]^T is the current sensing error vector, m_t^free is the available memory, f_t^load is the CPU load factor, and q_t^buf is the buffer occupancy.\nThe energy savings arise primarily from intelligent CPU frequency scaling: SmccAgent learns to reduce f_cpu when the model is smaller (less computation needed) and to compensate by allocating more memory to buffering, which smooths the inference workload.\nV-C Training Procedure\nAlgorithm 1 summarizes the SmccAgent training loop. The agent interacts with the SMCC-DT environment for T episodes, collecting trajectories {(o_t,a_t,r_t)} and updating the policy using the PPO clipped surrogate objective:\nL^PPO(φ)=E_t[min(fracπ_φ(a_t|o_t)π_φ_old(a_t|o_t)A_t, clip(·,1-ε,1+ε)A_t)],\nwhere A_t is the Generalized Advantage Estimate (GAE) and ε=0.2 is the clipping parameter.\nAlgorithm 1 SmccAgent: PPO-Based SMCC Resource Allocation\n0: Environment E, policy π_φ, critic V_ψ, episodes T\n1: Initialize φ, ψ randomly\n2: for episode =1,2,...,T do\n3: Reset environment; observe o_0\n4: for t=0,1,...,T_(max) do\n5: Sample a_t~π_φ(·|o_t)\n6: Execute a_t; observe o_(t+1), r_t\n7: Store (o_t,a_t,r_t,o_(t+1)) in buffer B\n8: end for\n9: Compute GAE advantages A_t from B\n10: for e=1,...,E_epochs do\n11: Update φ via (16) using mini-batches from B\n12: Update ψ via MSE loss: L^V=frac1|B|Σ_t(V_ψ(o_t)-R_t)^2\n13: end for\n14: end for\n15: return Trained policy π_φ\nFig. 4: The SmccAgent dual-head neural network architecture. A shared encoder maps observations to a latent representation z_t, which feeds two actor heads (Gaussian for continuous actions, Categorical for model selection) and a critic head for value estimation.\nVI-A Simulation Setup\nWe evaluate SMCC-DT through extensive Monte Carlo simulations on a 500-node industrial IoT testbed. Table I summarizes the key simulation parameters. The physical environment models a 200× 200× 50 m3 smart factory with K=500 assets distributed across three production zones. The 6G BS is equipped with N_t=64 transmit antennas operating at 28 GHz with P_(max)=40 dBm. The ISAC waveform uses B_s=B_c=100 MHz bandwidth. The Edge server has M_(max)=32 GB of memory and a CPU with f_(max)=4.0 GHz. We evaluate three AI model sizes: a small model (Ω=7M, 14 MB), a medium model (Ω=125M, 250 MB), and a large model (Ω=1.3B, 2.6 GB), corresponding to lightweight, mid-range, and foundation-class architectures.\n[TABLE I Simulation Parameters]\nParameter | Symbol | Value\nNumber of assets | K | 500\nBS antennas | N_t | 64\nCarrier frequency | f_c | 28 GHz\nMax transmit power | P_(max) | 40 dBm\nBandwidth (S and C) | B_s,B_c | 100 MHz\nNoise power | σ_s^2,σ_c^2 | -90 dBm\nEdge memory | M_(max) | 32 GB\nCPU frequency range | [f_(min),f_(max)] | [1.0, 4.0] GHz\nDVFS capacitance | ξ | 10^(-28)\nSensing accuracy threshold | ε_(max) | 10^(-3)\nMin comm. rate | R_(min) | 500 Mbps\nEnergy budget | E_(max) | 10 J/cycle\nPPO learning rate | α_lr | 3× 10^(-4)\nPPO clip parameter | ε | 0.2\nDiscount factor | γ_d | 0.99\nTraining episodes | T | 10,000\n\n=== EXPERIMENTS ===\nVI Performance Evaluation\nVI-B Baselines\nWe compare SMCC-DT against the following baseline schemes:\nOrthogonal Allocation (OA): Sensing and communication operate on separate frequency bands (B_s/2 each), losing the spectral efficiency gains of ISAC. Memory and computation are optimized independently.\nCompute-Only Optimization (CO): The system optimizes only f_cpu and Ω, using fixed equal power split for sensing/communication and a static memory partition.\nGreedy Heuristic (GH): A rule-based policy that allocates resources greedily, prioritizing sensing accuracy first, then communication throughput, and finally computation.\nRandom Allocation (RA): Uniform random sampling of all decision variables within their feasible ranges, providing a lower-bound reference.\nVI-C Convergence Analysis\nFig. 5(a) shows the learning curve of SmccAgent over 10,000 training episodes. The average reward converges after approximately 3,500 episodes, with the policy stabilizing to a near-optimal allocation. The constraint violation rate drops below 1% after 2,000 episodes, confirming that the reward shaping mecha",
+  "source_quality": {
+    "heading": "heading",
+    "parserStatus": "success",
+    "source": "ar5iv",
+    "sourceFormat": "html",
+    "coverage": "complete",
+    "coverageStatus": "complete",
+    "missingSections": [],
+    "codeStatus": "not_found",
+    "codeUrls": [],
+    "htmlStatus": "ok",
+    "htmlSource": "ar5iv",
+    "htmlAttempts": [
+      {
+        "source": "ar5iv",
+        "status": "ok"
+      }
+    ]
+  },
+  "tables": [
+    {
+      "caption": "Simulation Parameters",
+      "label": "TABLE I",
+      "rows": [
+        [
+          "Parameter",
+          "Symbol",
+          "Value"
+        ],
+        [
+          "Number of assets",
+          "K",
+          "500"
+        ],
+        [
+          "BS antennas",
+          "N_t",
+          "64"
+        ],
+        [
+          "Carrier frequency",
+          "f_c",
+          "28 GHz"
+        ],
+        [
+          "Max transmit power",
+          "P_(max)",
+          "40 dBm"
+        ],
+        [
+          "Bandwidth (S and C)",
+          "B_s,B_c",
+          "100 MHz"
+        ],
+        [
+          "Noise power",
+          "σ_s^2,σ_c^2",
+          "-90 dBm"
+        ],
+        [
+          "Edge memory",
+          "M_(max)",
+          "32 GB"
+        ],
+        [
+          "CPU frequency range",
+          "[f_(min),f_(max)]",
+          "[1.0, 4.0] GHz"
+        ],
+        [
+          "DVFS capacitance",
+          "ξ",
+          "10^(-28)"
+        ],
+        [
+          "Sensing accuracy threshold",
+          "ε_(max)",
+          "10^(-3)"
+        ],
+        [
+          "Min comm. rate",
+          "R_(min)",
+          "500 Mbps"
+        ],
+        [
+          "Energy budget",
+          "E_(max)",
+          "10 J/cycle"
+        ],
+        [
+          "PPO learning rate",
+          "α_lr",
+          "3× 10^(-4)"
+        ],
+        [
+          "PPO clip parameter",
+          "ε",
+          "0.2"
+        ],
+        [
+          "Discount factor",
+          "γ_d",
+          "0.99"
+        ],
+        [
+          "Training episodes",
+          "T",
+          "10,000"
+        ]
+      ],
+      "section": "VI-A Simulation Setup"
+    },
+    {
+      "caption": "Ablation Study: Impact of Removing Individual SMCC Layers (K=500, Medium Model)",
+      "label": "TABLE II",
+      "rows": [
+        [
+          "Configuration",
+          "T_sync (ms)",
+          "E_tot (J)",
+          "Acc. (%)"
+        ],
+        [
+          "SMCC-DT (Full)",
+          "12.3",
+          "6.3",
+          "96.2"
+        ],
+        [
+          "w/o Sensing opt.",
+          "14.0",
+          "7.1",
+          "93.5"
+        ],
+        [
+          "w/o Memory opt.",
+          "14.9",
+          "6.8",
+          "96.0"
+        ],
+        [
+          "w/o Computation opt.",
+          "12.5",
+          "8.6",
+          "96.1"
+        ],
+        [
+          "w/o Communication opt.",
+          "13.8",
+          "6.5",
+          "95.8"
+        ]
+      ],
+      "section": "VI-G Ablation Study"
+    }
+  ],
+  "references": [
+    {
+      "index": 1,
+      "text": "A. Fuller, Z. Fan, C. Day, and C. Barlow (2020) Digital twin: enabling technologies, challenges and open research. IEEE Access 8, pp. 108952–108971. Cited by: §I, §II-A.",
+      "title": "Digital twin: enabling technologies, challenges and open research",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 2,
+      "text": "F. Tao, H. Zhang, A. Liu, and A. Y.C. Nee (2019) Digital twin in industry: state-of-the-art. IEEE Transactions on Industrial Informatics 15 (4), pp. 2405–2415. Cited by: §I, §II-A.",
+      "title": "Digital twin in industry: state-of-the-art",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 3,
+      "text": "M. Liu, S. Fang, H. Dong, and C. Xu (2021) Review of digital twin about concepts, technologies, and industrial applications. Journal of Manufacturing Systems 58, pp. 346–361. Cited by: §I.",
+      "title": "Review of digital twin about concepts, technologies, and industrial applications",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 4,
+      "text": "D. Jones, C. Snider, A. Nassehi, J. Yon, and B. Hicks (2020) Characterising the digital twin: a systematic literature review. CIRP Journal of Manufacturing Science and Technology 29, pp. 36–52. Cited by: §I.",
+      "title": "Characterising the digital twin: a systematic literature review",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 5,
+      "text": "R. Minerva, G. M. Lee, and N. Crespi (2020) Digital twin in the iot context: a survey on technical features, scenarios, and architectural models. Proceedings of the IEEE 108 (10), pp. 1785–1824. Cited by: §I, §II-A.",
+      "title": "Digital twin in the iot context: a survey on technical features, scenarios, and architectural models",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 6,
+      "text": "Q. Qi, F. Tao, T. Hu, N. Anwer, A. Liu, Y. Wei, L. Wang, and A. Y.C. Nee (2021) Enabling technologies and tools for digital twin. Journal of Manufacturing Systems 58, pp. 3–21. Cited by: §I.",
+      "title": "Enabling technologies and tools for digital twin",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 7,
+      "text": "Y. Lu, C. Liu, K. I. Wang, H. Huang, and X. Xu (2020) Digital twin-driven smart manufacturing: connotation, reference model, applications and research issues. Robotics and Computer-Integrated Manufacturing 61, pp. 101837. Cited by: §I, §II-A.",
+      "title": "Digital twin-driven smart manufacturing: connotation, reference model, applications and research issues",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 8,
+      "text": "Y. Wu, K. Zhang, and Y. Zhang (2021) Digital twin networks: a survey. IEEE Internet of Things Journal 8 (18), pp. 13789–13804. Cited by: §I.",
+      "title": "Digital twin networks: a survey",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 9,
+      "text": "D. C. Nguyen, M. Ding, P. N. Pathirana, A. Seneviratne, J. Li, D. Niyato, O. Dobre, and H. V. Poor (2022) 6G internet of things: a comprehensive survey. IEEE Internet of Things Journal 9 (1), pp. 359–383. Cited by: §I.",
+      "title": "6G internet of things: a comprehensive survey",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 10,
+      "text": "L. U. Khan, W. Saad, Z. Han, E. Hossain, and C. S. Hong (2021) Federated learning for Internet of Things: a comprehensive survey. IEEE Communications Surveys & Tutorials 23 (3), pp. 1622–1658. Cited by: §I.",
+      "title": "Federated learning for Internet of Things: a comprehensive survey",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 11,
+      "text": "Y. Zheng, G. Zhu, Y. Shi, and K. B. Letaief (2022) Communication-efficient digital twin over the air. IEEE Wireless Communications Letters 11 (12), pp. 2553–2557. Cited by: §I, §II-D.",
+      "title": "Communication-efficient digital twin over the air",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 12,
+      "text": "W. Sun, S. Lei, L. Wang, Z. Liu, and Y. Zhang (2021) Adaptive federated learning and digital twin for industrial Internet of Things. IEEE Transactions on Industrial Informatics 17 (8), pp. 5605–5614. Cited by: §I.",
+      "title": "Adaptive federated learning and digital twin for industrial Internet of Things",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 13,
+      "text": "R. Bommasani, D. A. Hudson, E. Adeli, R. Altman, S. Arber, S. von Arx, M. S. Bernstein, J. Bohg, A. Bosselut, E. Brunskill, et al. (2021) On the opportunities and risks of foundation models. arXiv preprint arXiv:2108.07258. Cited by: §I.",
+      "title": "On the opportunities and risks of foundation models",
+      "arxiv_id": "2108.07258",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 14,
+      "text": "A. Dosovitskiy, L. Beyer, A. Kolesnikov, D. Weissenborn, X. Zhai, T. Unterthiner, M. Dehghani, M. Minderer, G. Heigold, S. Gelly, J. Uszkoreit, and N. Houlsby (2021) An image is worth 16x16 words: transformers for image recognition at scale. In Proc. International Conference on Learning Representations (ICLR), Cited by: §I.",
+      "title": "An image is worth 16x16 words: transformers for image recognition at scale",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 15,
+      "text": "D. Ha and J. Schmidhuber (2018) World models. In arXiv preprint arXiv:1803.10122, Cited by: §I.",
+      "title": "World models",
+      "arxiv_id": "1803.10122",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 16,
+      "text": "W. Shi, J. Cao, Q. Zhang, Y. Li, and L. Xu (2016) Edge computing: vision and challenges. IEEE Internet of Things Journal 3 (5), pp. 637–646. Cited by: §I, §II-D.",
+      "title": "Edge computing: vision and challenges",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 17,
+      "text": "Y. Mao, C. You, J. Zhang, K. Huang, and K. B. Letaief (2017) A survey on mobile edge computing: the communication perspective. IEEE Communications Surveys & Tutorials 19 (4), pp. 2322–2358. Cited by: §I, §II-D, §III-D.",
+      "title": "A survey on mobile edge computing: the communication perspective",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 18,
+      "text": "A. Li, J. Sun, X. Chen, F. Zhang, J. Haupt, and H. Li (2023) Communication-efficient split learning for large-scale models over resource-constrained edge. IEEE Transactions on Mobile Computing 22 (7), pp. 3980–3994. Cited by: §I.",
+      "title": "Communication-efficient split learning for large-scale models over resource-constrained edge",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 19,
+      "text": "F. Liu, Y. Cui, C. Masouros, J. Xu, T. X. Han, Y. C. Eldar, and S. Buzzi (2022) Integrated sensing and communications: toward dual-functional wireless networks for 6G and beyond. IEEE Journal on Selected Areas in Communications 40 (6), pp. 1728–1767. Cited by: §I, §II-C.",
+      "title": "Integrated sensing and communications: toward dual-functional wireless networks for 6G and beyond",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 20,
+      "text": "J. A. Zhang, M. L. Rahman, K. Wu, X. Huang, Y. J. Guo, S. Chen, and J. Yuan (2022) Enabling joint communication and radar sensing in mobile networks—a survey. IEEE Communications Surveys & Tutorials 24 (1), pp. 306–345. Cited by: §I, §II-C.",
+      "title": "Enabling joint communication and radar sensing in mobile networks—a survey",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 21,
+      "text": "Y. Cui, F. Liu, X. Jing, and J. Mu (2021) Integrating sensing and communications for ubiquitous IoT: agile design, spectrum sharing, and performance optimization. IEEE Internet of Things Journal 8 (15), pp. 11862–11875. Cited by: §I, §II-C.",
+      "title": "Integrating sensing and communications for ubiquitous IoT: agile design, spectrum sharing, and performance optimization",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 22,
+      "text": "Z. Chen, Z. Chen, B. Xia, and A. Liu (2023) Joint beamforming design for dual-functional radar-communication systems. IEEE Transactions on Wireless Communications 22 (8), pp. 5674–5688. Cited by: §I, §II-C.",
+      "title": "Joint beamforming design for dual-functional radar-communication systems",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 23,
+      "text": "G. Zhu, D. Liu, Y. Du, C. You, J. Zhang, and K. Huang (2020) Toward an intelligent edge: wireless communication meets machine learning. IEEE Communications Magazine 58 (1), pp. 19–25. Cited by: §I, §II-D.",
+      "title": "Toward an intelligent edge: wireless communication meets machine learning",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 24,
+      "text": "K. B. Letaief, Y. Shi, J. Lu, and J. Lu (2022) Edge artificial intelligence for 6G: vision, enabling technologies, and applications. IEEE Journal on Selected Areas in Communications 40 (1), pp. 5–36. Cited by: §I, §II-D.",
+      "title": "Edge artificial intelligence for 6G: vision, enabling technologies, and applications",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 25,
+      "text": "M. Grieves and J. Vickers (2017) Digital twin: mitigating unpredictable, undesirable emergent behavior in complex systems. In Transdisciplinary Perspectives on Complex Systems, Springer, pp. 85–113. Cited by: §II-A.",
+      "title": "Digital twin: mitigating unpredictable, undesirable emergent behavior in complex systems",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 26,
+      "text": "E. Glaessgen and D. Stargel (2012) The digital twin paradigm for future NASA and U.S. air force vehicles. In Proc. 53rd AIAA/ASME/ASCE/AHS/ASC Structures, Structural Dynamics and Materials Conf., pp. 1–14. Cited by: §II-A.",
+      "title": "The digital twin paradigm for future NASA and U.S",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 27,
+      "text": "V. Sammartino, F. Baiardi, and S. Ruggieri (2025) NotLine: a non-intrusive automated platform to build a security digital twin. In Proc. 29th IEEE/ACM International Symposium on Distributed Simulation and Real Time Applications (DS-RT), pp. 1–8. Cited by: §II-B.",
+      "title": "NotLine: a non-intrusive automated platform to build a security digital twin",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 28,
+      "text": "A. R. Chiriyath, B. Paul, and D. W. Bliss (2017) Radar-communications convergence: coexistence, cooperation, and co-design. IEEE Transactions on Cognitive Communications and Networking 3 (1), pp. 71–91. Cited by: §II-C, §III-A.",
+      "title": "Radar-communications convergence: coexistence, cooperation, and co-design",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 29,
+      "text": "X. Liu, T. Huang, N. Shlezinger, Y. Liu, J. Zhou, and Y. C. Eldar (2020) Joint transmit beamforming for multiuser MIMO communications and MIMO radar. IEEE Transactions on Signal Processing 68, pp. 3929–3944. Cited by: §II-C.",
+      "title": "Joint transmit beamforming for multiuser MIMO communications and MIMO radar",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 30,
+      "text": "P. Kumari, J. Choi, N. Gonzalez-Prelcic, and R. W. Heath (2018) IEEE 802.11ad-based radar: an approach to joint vehicular communication-radar system. In Proc. IEEE Vehicular Technology Conference (VTC-Fall), pp. 1–6. Cited by: §II-C.",
+      "title": "IEEE 802.11ad-based radar: an approach to joint vehicular communication-radar system",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 31,
+      "text": "L. Dai, B. Wang, M. Peng, and S. Chen (2019) Hybrid precoding-based millimeter-wave massive MIMO-NOMA with simultaneous wireless information and power transfer. IEEE Journal on Selected Areas in Communications 37 (1), pp. 131–141. Cited by: §II-C.",
+      "title": "Hybrid precoding-based millimeter-wave massive MIMO-NOMA with simultaneous wireless information and power transfer",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 32,
+      "text": "R. Liu, M. Li, Y. Liu, Q. Wu, and Q. Liu (2023) DRL-based resource allocation for joint radar-communication in vehicular networks. IEEE Transactions on Vehicular Technology 72 (7), pp. 9428–9442. Cited by: §II-C.",
+      "title": "DRL-based resource allocation for joint radar-communication in vehicular networks",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 33,
+      "text": "X. Wang, Y. Han, V. C.M. Leung, D. Niyato, X. Yan, and X. Chen (2020) Convergence of edge computing and deep learning: a comprehensive survey. IEEE Communications Surveys & Tutorials 22 (2), pp. 869–904. Cited by: §II-D.",
+      "title": "Convergence of edge computing and deep learning: a comprehensive survey",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 34,
+      "text": "W. Saad, M. Bennis, and M. Chen (2020) A vision of 6G wireless systems: applications, trends, technologies, and open research problems. IEEE Network 34 (3), pp. 134–142. Cited by: §II-D.",
+      "title": "A vision of 6G wireless systems: applications, trends, technologies, and open research problems",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 35,
+      "text": "F. Tariq, M. R.A. Khandaker, K. Wong, M. A. Imran, M. Bennis, and M. Debbah (2020) A speculative study on 6G. IEEE Wireless Communications 27 (4), pp. 118–125. Cited by: §II-D.",
+      "title": "A speculative study on 6G",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 36,
+      "text": "Z. Zhang, Y. Xiao, Z. Ma, M. Xiao, Z. Ding, X. Lei, G. K. Karagiannidis, and P. Fan (2019) 6G wireless networks: vision, requirements, architecture, and key technologies. IEEE Vehicular Technology Magazine 14 (3), pp. 28–41. Cited by: §II-D.",
+      "title": "6G wireless networks: vision, requirements, architecture, and key technologies",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 37,
+      "text": "C. Xu, X. Wang, B. Zhou, and Y. Shi (2023) Task-oriented sensing, communication, and computing integration for multi-device edge AI. IEEE Transactions on Signal Processing 71, pp. 1537–1551. Cited by: §II-D.",
+      "title": "Task-oriented sensing, communication, and computing integration for multi-device edge AI",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 38,
+      "text": "Z. Lyu, G. Zhu, and J. Xu (2024) Integrated sensing, communication, and computation for digital twin over the air. IEEE Transactions on Wireless Communications 23 (5), pp. 4890–4905. Cited by: §II-D.",
+      "title": "Integrated sensing, communication, and computation for digital twin over the air",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 39,
+      "text": "T. Wang, Y. Li, G. Wang, J. Cao, and Y. Liang (2023) Digital twin assisted resource allocation for IoT systems. IEEE Internet of Things Journal 10 (4), pp. 3456–3469. Cited by: §II-D.",
+      "title": "Digital twin assisted resource allocation for IoT systems",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 40,
+      "text": "J. Xu, L. Chen, and S. Ren (2017) Online learning for offloading and autoscaling in energy harvesting mobile edge computing. IEEE Transactions on Cognitive Communications and Networking 3 (3), pp. 361–373. Cited by: §II-D.",
+      "title": "Online learning for offloading and autoscaling in energy harvesting mobile edge computing",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 41,
+      "text": "M. Chen, Z. Yang, W. Saad, C. Yin, H. V. Poor, and S. Cui (2021) A joint learning and communications framework for federated learning over wireless networks. IEEE Transactions on Wireless Communications 20 (1), pp. 269–283. Cited by: §II-D.",
+      "title": "A joint learning and communications framework for federated learning over wireless networks",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 42,
+      "text": "M. Wen, J. Ye, X. Wang, and L. Song (2023) Semantic communication: an overview of theory and applications. IEEE Communications Magazine 61 (6), pp. 68–74. Cited by: §II-D.",
+      "title": "Semantic communication: an overview of theory and applications",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 43,
+      "text": "V. Mnih, K. Kavukcuoglu, D. Silver, A. A. Rusu, J. Veness, M. G. Bellemare, A. Graves, M. Riedmiller, A. K. Fidjeland, G. Ostrovski, S. Petersen, C. Beattie, A. Sadik, I. Antonoglou, H. King, D. Kumaran, D. Wierstra, S. Legg, and D. Hassabis (2015) Human-level control through deep reinforcement learning. Nature 518 (7540), pp. 529–533. Cited by: §II-D.",
+      "title": "Human-level control through deep reinforcement learning",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 44,
+      "text": "J. Schulman, F. Wolski, P. Dhariwal, A. Radford, and O. Klimov (2017) Proximal policy optimization algorithms. In arXiv preprint arXiv:1707.06347, Cited by: §II-D, §V.",
+      "title": "Proximal policy optimization algorithms",
+      "arxiv_id": "1707.06347",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 45,
+      "text": "N. C. Luong, D. T. Hoang, S. Gong, D. Niyato, P. Wang, Y. Liang, and D. I. Kim (2019) Applications of deep reinforcement learning in communications and networking: a survey. IEEE Communications Surveys & Tutorials 21 (4), pp. 3133–3174. Cited by: §II-D.",
+      "title": "Applications of deep reinforcement learning in communications and networking: a survey",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 46,
+      "text": "Y. He, F. R. Yu, N. Zhao, V. C.M. Leung, and H. Yin (2017) Software-defined networks with mobile edge computing and caching for smart cities: a big data deep reinforcement learning approach. IEEE Communications Magazine 55 (12), pp. 31–37. Cited by: §II-D.",
+      "title": "Software-defined networks with mobile edge computing and caching for smart cities: a big data deep reinforcement learning approach",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 47,
+      "text": "Z. Xiong, Y. Zhang, D. Niyato, R. Deng, P. Wang, and L. Wang (2019) Deep reinforcement learning for mobile 5G and beyond: fundamentals, applications, and challenges. IEEE Vehicular Technology Magazine 14 (2), pp. 44–52. Cited by: §II-D.",
+      "title": "Deep reinforcement learning for mobile 5G and beyond: fundamentals, applications, and challenges",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 48,
+      "text": "P. Almasan, J. Suárez-Varela, K. Rusek, P. Barlet-Ros, and A. Cabellos-Aparicio (2022) Deep reinforcement learning meets graph neural networks: exploring a routing optimization use case. Computer Communications 196, pp. 184–194. Cited by: §II-D.",
+      "title": "Deep reinforcement learning meets graph neural networks: exploring a routing optimization use case",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 49,
+      "text": "A. Zappone, M. Di Renzo, and M. Debbah (2019) Wireless networks design in the era of deep learning: model-based, AI-based, or both? IEEE Transactions on Communications 67 (10), pp. 7331–7376. Cited by: §II-D.",
+      "title": "Wireless networks design in the era of deep learning: model-based, AI-based, or both?",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 50,
+      "text": "Z. Yang, M. Chen, W. Saad, W. Xu, M. Shikh-Bahaei, H. V. Poor, and S. Cui (2022) Energy-efficient wireless communications with distributed reconfigurable intelligent surfaces. IEEE Transactions on Wireless Communications 21 (1), pp. 665–679. Cited by: §II-D.",
+      "title": "Energy-efficient wireless communications with distributed reconfigurable intelligent surfaces",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 51,
+      "text": "M. R. Garey and D. S. Johnson (1979) Computers and intractability: a guide to the theory of NP-completeness. W.H. Freeman. Cited by: §IV.",
+      "title": "Computers and intractability: a guide to the theory of NP-completeness",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    }
+  ],
+  "repo_links": []
+}

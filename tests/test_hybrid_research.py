@@ -33,6 +33,28 @@ def engine(store,model=None,**kwargs):
     return HybridEngine(store,model or FixtureModel(),reader=FixtureReader(store),max_tokens=300000,**kwargs)
 
 
+@pytest.mark.parametrize(
+    "query, expected_schema, agent_harness",
+    [
+        ("Agent harness gồm những phần nào và ứng dụng ra sao?", "ConceptExplanation", True),
+        ("Giải thích evaluation harness cho LLM, các thành phần và ứng dụng.", "ConceptExplanation", False),
+        ("Tóm tắt ngắn gọn các thành phần và ứng dụng của agent harness.", "ChatAnswer", True),
+    ],
+)
+def test_chat_concept_prompt_and_format(setup, query, expected_schema, agent_harness):
+    class InspectingModel(FixtureModel):
+        def generate(self, request, *, limit):
+            assert ("execution layer around a language model" in request["instruction"]) is agent_harness
+            return super().generate(request, limit=limit)
+
+    store, _ = setup
+    model = InspectingModel()
+    result = engine(store, model).run({"user_query": query}, "chat")
+
+    assert result["status"] == "success"
+    assert model.calls == [expected_schema]
+
+
 def test_direct_paper_end_to_end_no_manager_or_discovery(setup):
     store,tmp=setup;model=FixtureModel()
     state=engine(store,model).run({"user_query":"Explain the method","selected_papers":[paper()]},"direct")
@@ -90,7 +112,7 @@ def test_full_topic_uses_five_roles_and_cross_paper_review(setup):
         def acquire(self,value):return self.ingest(concept_paper().model_copy(update={"paper_id":value.paper_id}))
     store,_=setup;model=ConceptModel();search=SearchFixture()
     service=HybridEngine(store,model,reader=FoundationReader(store),search_tools=[search],max_papers=2,max_tokens=300000)
-    state=service.run({"user_query":"Coordinated research systems"},"topic")
+    state=service.run({"user_query":"Find papers about coordinated research systems"},"topic")
     assert state["status"]=="success"
     assert "ResearchPlan" in model.calls and "SynthesisOutput" in model.calls
     assert {store.get_task(t["id"]).role for t in store.tasks("topic")}>={"manager","discovery","analyst","reviewer","synthesis"}
@@ -102,8 +124,96 @@ def test_network_failure_does_not_trigger_query_refinement(setup):
     store,_=setup;model=FixtureModel();search=SearchFixture(fail=True)
     service=HybridEngine(store,model,reader=TopicReader(store),search_tools=[search],max_tokens=300000)
     with pytest.raises(StoreError,match="No suitable"):
-        service.run({"user_query":"Agent memory"},"network")
+        service.run({"user_query":"Papers about agent memory"},"network")
     assert model.calls==["ResearchPlan"] and len(search.calls)==1
+
+
+def test_mixed_react_request_prefers_resolved_original_and_keeps_both_outputs(setup):
+    store, _ = setup
+    class ReActSource(SearchFixture):
+        def resolve(self, title, arxiv_id):
+            assert arxiv_id == "2210.03629"
+            assert title == "ReAct: Synergizing Reasoning and Acting in Language Models"
+            return ToolResult(tool=self.name, status="ok", data=[{
+                "paper_id": "p3", "title": title, "arxiv_id": arxiv_id,
+                "provenance": {"foundation_title_match": "verified test metadata"},
+            }])
+
+    class ReActReader(FixtureReader):
+        def acquire(self, value):
+            return self.ingest(paper().model_copy(update={
+                "paper_id": value.paper_id,
+                "title": value.title,
+                "arxiv_id": value.arxiv_id,
+                "metadata_provenance": value.metadata_provenance,
+            }))
+
+    model = FixtureModel()
+    service = HybridEngine(store, model, reader=ReActReader(store), search_tools=[ReActSource()],
+                           max_papers=2, max_tokens=300000)
+    state = service.run({"user_query": "What is ReAct for agents and how does it work? Find related papers."}, "react_mixed")
+    summary = state["answer_summary"]
+    assert summary["papers"][0]["arxivId"] == "2210.03629"
+    assert len(summary["papers"]) == 2
+    assert summary["blocks"][0]["type"] == "generalExplanation"
+    assert any("ReAct" in item for item in summary["blocks"][0]["items"])
+    assert "ReAct đan xen" not in state["final_report"]
+    assert model.calls.count("ConceptExplanation") == 1
+
+
+def test_agent_harness_question_uses_scoped_plan_and_rejects_unrelated_papers(setup):
+    store, _ = setup
+    class HarnessSearch(SearchFixture):
+        def search(self, query, *, limit, from_year=None):
+            self.calls.append(query)
+            return ToolResult(tool=self.name, status="ok", data=[
+                {"paper_id":"p1", "title":"LLM Agent Harness", "abstract":"Agent harness that manages tool calls.", "arxiv_id":"2401.00001"},
+                {"paper_id":"p2", "title":"IoT Digital Twins", "abstract":"Sensor calibration and distributed monitoring.", "arxiv_id":"2401.00002"},
+            ])
+
+    search = HarnessSearch()
+    model = FixtureModel()
+    service = HybridEngine(store, model, reader=TopicReader(store), search_tools=[search], max_tokens=300000)
+    result = service.run({"user_query":"tìm paper về các thành phần và ứng dụng của harness cho LLM Agent"},"harness_scoped")
+    assert "ResearchPlan" not in model.calls  # a provider schema error cannot interrupt this plan
+    assert search.calls == ["agent harness", "LLM agent runtime", "harness language model"]
+    assert [p["paper_id"] for p in result["selected_papers"]] == ["p1"]
+
+
+def test_invalid_planner_output_falls_back_to_original_search(setup):
+    store, _ = setup
+    class InvalidPlanModel(FixtureModel):
+        def generate(self, request, *, limit):
+            if request["schema"]["title"] == "ResearchPlan":
+                self.calls.append("ResearchPlan")
+                return ModelResponse({"subquestions":[]}, Resources(tokens=30, llm_calls=1))
+            return super().generate(request, limit=limit)
+
+    search = SearchFixture()
+    model = InvalidPlanModel()
+    service = HybridEngine(store, model, reader=TopicReader(store), search_tools=[search], max_tokens=300000)
+    result = service.run({"user_query":"paper about agent memory architecture"},"plan_fallback")
+    assert model.calls.count("ResearchPlan") == 2
+    assert search.calls[0] == "paper about agent memory architecture"
+    assert "Kế hoạch từ mô hình không hợp lệ" in result["final_report"]
+
+
+def test_failed_review_shows_processing_status_and_unverified_claims(setup):
+    from runtime.executors import ExecutionError
+    from services.research_presentation import paper_analysis_status
+
+    store, _ = setup
+    class ReviewBudgetBlocked(FixtureModel):
+        def generate(self, request, *, limit):
+            if request["schema"]["title"] == "ReviewOutput":
+                raise ExecutionError("BUDGET_EXHAUSTED")
+            return super().generate(request, limit=limit)
+
+    result = engine(store, ReviewBudgetBlocked()).run({"selected_papers":[paper()]},"review_blocked")
+    blocks = result["answer_summary"]["blocks"]
+    assert any("thiếu ngân sách" in block.get("text","") for block in blocks)
+    assert "insufficient_evidence" not in result["final_report"]
+    assert "sai định dạng" in paper_analysis_status({"gaps":["Analysis failed: INVALID_OUTPUT_SCHEMA"]})
 
 
 def test_reader_retrieval_and_packet_bounded_source_versions(setup):
@@ -128,7 +238,7 @@ def test_followup_reuses_verified_artifacts_without_new_search_or_analysis(setup
     store,_=setup;model=FixtureModel()
     first=engine(store,model).run({"selected_papers":[paper()]},"original")
     before=len(model.calls)
-    state=engine(store,model).run({"user_query":"Explain the reported method", "followup_context":{"reportId":first["report_id"]}},"followup")
+    state=engine(store,model).run({"user_query":"Compare these papers", "followup_context":{"reportId":first["report_id"]}},"followup")
     assert state["intent"]=="followup" and state["followup_answer"]
     assert model.calls[before:]==["SynthesisOutput","ReviewOutput"]
     assert not any(store.get_task(t["id"]).role in {"manager","discovery","analyst"} for t in store.tasks("followup"))

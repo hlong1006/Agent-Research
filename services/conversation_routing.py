@@ -15,6 +15,35 @@ class ContextDecision:
     reason:str
 
 
+def requests_papers(query: str) -> bool:
+    text = normalize(query)
+    publication = r"(?:papers?|articles?|publications?|studies|bai bao|cac bai|nhung bai|tai lieu khoa hoc)"
+    return bool(
+        re.match(rf"^(?:papers?|articles?|publications?|studies) (?:about|on|for|related)\b", text)
+        or re.search(rf"\b(?:find|search|list|recommend|compare|tim|liet ke|de xuat|so sanh)\b.*\b{publication}\b", text)
+        or re.search(rf"\bcho toi (?:mot so |vai |cac |nhung |\d+ )?{publication}\b", text)
+        or re.search(rf"\b(?:va cac|kem cac|kem theo cac|and related|and list) {publication}\b", text)
+        or re.search(r"\b(?:literature review|systematic review|tong quan tai lieu|tim tai lieu|tim nghien cuu)\b", text)
+    )
+
+
+def wants_concept_explanation(query: str) -> bool:
+    text = normalize(query)
+    if re.search(r"\b(?:ngan gon|tom tat|briefly|short answer|one sentence)\b", text):
+        return False
+    parts = re.search(r"\b(?:thanh phan|gom nhung (?:gi|phan nao)|cau truc|components|constituent parts)\b", text)
+    usage = re.search(r"\b(?:ung dung|cach dung|cach hoat dong|vi du|applications?|how (?:to|it|does)|examples?)\b", text)
+    return bool(parts and usage)
+
+
+def requests_explanation(query: str) -> bool:
+    return bool(re.search(
+        r"\b(?:giai thich|la gi|ung dung.{0,60}nhu the nao|hoat dong nhu the nao|"
+        r"explain|what (?:is|are)|how (?:does|do|is|are))\b",
+        normalize(query),
+    ))
+
+
 def context_decision(query,previous_query="",paper_titles=()):
     q=normalize(query)
     if re.match(r"^\s*giải thích kỹ hơn kết quả trên:", query, re.I):

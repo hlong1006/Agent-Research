@@ -1,0 +1,779 @@
+{
+  "extraction_version": 2,
+  "paper_id": "arxiv_2603.03329_v1",
+  "title": "AutoHarness: improving LLM agents by automatically synthesizing a code harness",
+  "local_pdf_path": null,
+  "sections": {
+    "abstract": "Despite significant strides in language models in the last few years, when used as agents, such models often try to perform actions that are not just suboptimal for a given state, but are strictly prohibited by the external environment. For example, in the recent Kaggle GameArena chess competition, 78% of Gemini-2.5-Flash losses were attributed to illegal moves. Often people manually write \"harnesses\" around LLMs to prevent such failures. In this paper, we demonstrate that Gemini-2.5-Flash can automatically synthesize such a code harness, using a small number of rounds of iterative code refinement given feedback from the (game) environment. The resulting harness prevents all illegal moves in 145 different TextArena games (both 1-player and 2-player), enabling the smaller Gemini-2.5-Flash model to outperform larger models, such as Gemini-2.5-Pro. Pushing our technique to the limit, we can get Gemini-2.5-Flash to generate the entire policy in code, thus eliminating the need to use the LLM at decision making time. The resulting code-policy receives a higher average reward than Gemini-2.5-Pro and GPT-5.2-High on 16 TextArena 1-player games. Our results show that using a smaller model to synthesize a custom code harness (or entire policy) can outperform a much larger model, while also being more cost effective.",
+    "methodology": "3 Method\nFigure 1: Code-as-harness learning process.\nInspired by 15, our approach maintains multiple code hypotheses in a tree structure, and uses Thompson sampling to choose which node to refine next, where the heuristic value for each node is the average legal move accuracy. The refinement (gradient-free code optimizer) is done with a base LLM, given feedback from the environment (critic) about whether the previous attempted moves were legal or not, and what reward they produced (if any), see Fig.1. If is_legal_action() returns True but the action is invalid, we refine both functions; while if is_legal_action() returns False and the action is invalid, we only refine propose_action().\nWe can use this approach to generate different kinds of code harnesses: harness-as-action-filter calls propose_action() to generate a set of legal moves, and leverages the LLM to rank them (potentially using chain of thought reasoning); harness-as-action-verifier first calls the LLM to generate an action, verifies it by is_legal_action(), and, if invalid, repeats the process with a new prompt that includes an “illegal action” warning message; harness-as-policy uses code to choose the action; the code could in principle call an LLM, but in our setting, the policy just uses primitive Python functions and standard libraries such as numpy, so we do not need to invoke an LLM at inference time. In this paper, we mostly focus on the harness-as-action-verifier, but in Sec.4.3, we also report preliminary results on harness-as-policy.",
+    "setup": "",
+    "experiments": "4 Experimental results\nFor our experiments we select all the 1-player (1P) and 2-player (2P) games from TextArena (3), a large collection of complex and diverse text games, but exclude the 9 games whose action space is free-form text / dialog (such as \"Mafia\" and \"Codenames\"). This leaves us with 145 games, including well-known games — such as Chess, Checkers, Blackjack and Sudoku — as well as novel variants of these games. A full list of the games we use is in Appendix Table 1.\nTo make the problem more challenging for our harness, we modified some games by manually removing any form of “Available Moves” hints in the observation string (see Appendix Sec. A.4 for an example). We believe this better reflects many real-world scenarios where the agent needs to deduce legal actions from environmental feedback, rather than being told them explicitly. (Without this modification, the harness can just copy the list of legal actions from the prompt. This gives better results, but we show that it is unnecessary.)\n4.1 Training\nFigure 2: Fraction of legal moves vs number of code refinements for a selection of 6 games.\nOur training setup (for harness-as-action-verifier) is as follows. At each iteration, we use 10 parallel environments and roll out to at most 1000 steps (with auto environment resetting). Rollout is terminated whenever an illegal move is made by the code or code execution fails. At most 5 failed steps are sampled and fed to the Critic, which consolidates various types of errors. These steps with error messages, together with the original code, are fed into the Refiner to generate new (hopefully improved) code. We set heuristic weight to 1.0 for Thompson sampling. Training ends when the heuristic value (i.e. the legal action success rate) reaches 1.0, or we time out. We use Gemini-2.5-Flash for training.\nOn average, training ends after 14.5 tree search iterations, while 19/32 games end in less than 10 iterations. The games that required the most number of LLM calls to learn are are GermanWhist-v0 (2P), Cryptarithm-v0 (1P), Othello-v0 (2P) and Chess-v0 (2P), as shown in Fig 2. We measure the accuracy of the action filter by applying it to novel test rollouts (of length 1000, across 10 random random seeds per game), and measuring the fraction of legal actions. We achieved 100% legal action success rate for all the games as shown in Appendix Table 1. See Appendix Sec. D for examples of the generated code harness.\n4.2 Evaluation\nWe now turn to evaluating performance of agents during actual game play. For reasons of efficiency, we focus our results on 16 1P games and 16 2P games, rather than using all 145 games. We evaluate the following agents: Gemini-2.5-Flash, Gemini-2.5-Pro and Gemini-2.5-Flash+Harness (ours). 2 Note that our method first uses an LLM (here Gemini-2.5-Flash) to generate the action verifier code harness, and then uses this harness to filter proposals from the same LLM. We use the same optimized prompt in all experiments. For 1P games, we run 20 matches and use the reward as the evaluation metric. For 2P games, we run 40 matches with random seeds, split evenly between our method being the first or second player, and we use the average win/draw/loss rate as the evaluation metrics.\nFigure 3: Win/lose/draw rate of our method vs Gemini-2.5-Pro for each of the 16 2P games.\nWe show results for 2P games in Fig. 3. We see that our approach enables a much smaller Gemini-2.5-Flash to win 9/16 games (overall win rate of 56.3%) against a much larger Gemini-2.5-Pro (overall win rate of 38.2%). When playing against (vanilla) Gemini-2.5-Flash, we win 12/16 games, and the overall win rate rises to 64.8%.\nFigure 4: Average reward of our method and Gemini-2.5-Pro for each of the 16 1P games.\nWe show results for 1P games in Fig. 4. We see that our approach achieves a higher reward than Gemini-2.5-Pro in 8/16 games, and ties in 5/16 games. On average, we achieve 0.745 reward, in comparison to 0.707 (Gemini-2.5-Pro) and 0.673 (Gemini-2.5-Flash).\n4.3 Harness-as-Policy\nAs an extreme case, we consider learning the entire policy as code, dispensing with the need to use an LLM at test time. We evaluate this on 16 1P games (since it is much harder to learn an entire policy in code form for 2P games 3 Two-player games require strategic reasoning about the opponent’s policy which often requires MCTS-like methods at run time (see e.g., (2)). While in principle our code synthesis method could generate such a policy, it would also need to learn a code world model to search over, as in (7), which is challenging for text games. .) In addition to the above agents, we evaluate three new agents: GPT-5.2 (no thinking), GPT-5.2-High (high thinking) and Harness-as-Policy (ours). All agents are evaluated 20 times per game, as before, except for GPT-5.2 and GPT-5.2-High, which are repeated 10 and 5 times, for cost reasons.\nFigure 5: Average reward of different agents across 16 TextArena 1P games.\nFor training, we modify the heuristic value to include the reward. Specifially we set H=0 if an illegal action is taken, and H=0.5+0.5r otherwise, where r∈[0.0,1.0] is the environment reward, which is only available at the end of the trajectory (sparse reward setting). We train Harness-as-Policy using our code synthesis method with Gemini-2.5-Flash to a maximum of 256 iterations. On average, training takes 89.4 iterations and achieves a heuristic value of 0.939.\nAs shown in Fig. 5, our approach achieves the highest average reward (0.870), outperforming all other agents including GPT-5.2 (0.635), Gemini-2.5-Pro (0.707), and GPT-5.2-High (0.844). Per game, we win 3/16 games while GPT-5.2-High wins 5/16, and we tie the remaining 8/16 (details in the appendix). Since Harness-as-Policy generates pure (Python) code, our test time cost is nearly zero, while the GPT-5.2 and GPT-5.2-High experiments cost approximately $640.",
+    "limitations": "5 Conclusion and Future Work\nWe developed a novel approach for improving the performance of an LLM agent, based on automatically synthesizing a code harness. Currently we generate a separate harness for each environment (game). In the future, we would like to distill the resulting domain specific experts (agents) back into the base LLM, so that the whole system becomes recursively self-improving. We also hope to explore building up a library of reusable harnesses, and to apply our method to more challenging multimodal games, such as Craftax 4 https://github.com/MichaelTMatthews/Craftax and Terra Nova 5 https://github.com/trevormcinroe/terra_nova/."
+  },
+  "extracted_text": "=== ABSTRACT ===\nDespite significant strides in language models in the last few years, when used as agents, such models often try to perform actions that are not just suboptimal for a given state, but are strictly prohibited by the external environment. For example, in the recent Kaggle GameArena chess competition, 78% of Gemini-2.5-Flash losses were attributed to illegal moves. Often people manually write \"harnesses\" around LLMs to prevent such failures. In this paper, we demonstrate that Gemini-2.5-Flash can automatically synthesize such a code harness, using a small number of rounds of iterative code refinement given feedback from the (game) environment. The resulting harness prevents all illegal moves in 145 different TextArena games (both 1-player and 2-player), enabling the smaller Gemini-2.5-Flash model to outperform larger models, such as Gemini-2.5-Pro. Pushing our technique to the limit, we can get Gemini-2.5-Flash to generate the entire policy in code, thus eliminating the need to use the LLM at decision making time. The resulting code-policy receives a higher average reward than Gemini-2.5-Pro and GPT-5.2-High on 16 TextArena 1-player games. Our results show that using a smaller model to synthesize a custom code harness (or entire policy) can outperform a much larger model, while also being more cost effective.\n\n=== METHODOLOGY ===\n3 Method\nFigure 1: Code-as-harness learning process.\nInspired by 15, our approach maintains multiple code hypotheses in a tree structure, and uses Thompson sampling to choose which node to refine next, where the heuristic value for each node is the average legal move accuracy. The refinement (gradient-free code optimizer) is done with a base LLM, given feedback from the environment (critic) about whether the previous attempted moves were legal or not, and what reward they produced (if any), see Fig.1. If is_legal_action() returns True but the action is invalid, we refine both functions; while if is_legal_action() returns False and the action is invalid, we only refine propose_action().\nWe can use this approach to generate different kinds of code harnesses: harness-as-action-filter calls propose_action() to generate a set of legal moves, and leverages the LLM to rank them (potentially using chain of thought reasoning); harness-as-action-verifier first calls the LLM to generate an action, verifies it by is_legal_action(), and, if invalid, repeats the process with a new prompt that includes an “illegal action” warning message; harness-as-policy uses code to choose the action; the code could in principle call an LLM, but in our setting, the policy just uses primitive Python functions and standard libraries such as numpy, so we do not need to invoke an LLM at inference time. In this paper, we mostly focus on the harness-as-action-verifier, but in Sec.4.3, we also report preliminary results on harness-as-policy.\n\n=== EXPERIMENTS ===\n4 Experimental results\nFor our experiments we select all the 1-player (1P) and 2-player (2P) games from TextArena (3), a large collection of complex and diverse text games, but exclude the 9 games whose action space is free-form text / dialog (such as \"Mafia\" and \"Codenames\"). This leaves us with 145 games, including well-known games — such as Chess, Checkers, Blackjack and Sudoku — as well as novel variants of these games. A full list of the games we use is in Appendix Table 1.\nTo make the problem more challenging for our harness, we modified some games by manually removing any form of “Available Moves” hints in the observation string (see Appendix Sec. A.4 for an example). We believe this better reflects many real-world scenarios where the agent needs to deduce legal actions from environmental feedback, rather than being told them explicitly. (Without this modification, the harness can just copy the list of legal actions from the prompt. This gives better results, but we show that it is unnecessary.)\n4.1 Training\nFigure 2: Fraction of legal moves vs number of code refinements for a selection of 6 games.\nOur training setup (for harness-as-action-verifier) is as follows. At each iteration, we use 10 parallel environments and roll out to at most 1000 steps (with auto environment resetting). Rollout is terminated whenever an illegal move is made by the code or code execution fails. At most 5 failed steps are sampled and fed to the Critic, which consolidates various types of errors. These steps with error messages, together with the original code, are fed into the Refiner to generate new (hopefully improved) code. We set heuristic weight to 1.0 for Thompson sampling. Training ends when the heuristic value (i.e. the legal action success rate) reaches 1.0, or we time out. We use Gemini-2.5-Flash for training.\nOn average, training ends after 14.5 tree search iterations, while 19/32 games end in less than 10 iterations. The games that required the most number of LLM calls to learn are are GermanWhist-v0 (2P), Cryptarithm-v0 (1P), Othello-v0 (2P) and Chess-v0 (2P), as shown in Fig 2. We measure the accuracy of the action filter by applying it to novel test rollouts (of length 1000, across 10 random random seeds per game), and measuring the fraction of legal actions. We achieved 100% legal action success rate for all the games as shown in Appendix Table 1. See Appendix Sec. D for examples of the generated code harness.\n4.2 Evaluation\nWe now turn to evaluating performance of agents during actual game play. For reasons of efficiency, we focus our results on 16 1P games and 16 2P games, rather than using all 145 games. We evaluate the following agents: Gemini-2.5-Flash, Gemini-2.5-Pro and Gemini-2.5-Flash+Harness (ours). 2 Note that our method first uses an LLM (here Gemini-2.5-Flash) to generate the action verifier code harness, and then uses this harness to filter proposals from the same LLM. We use the same optimized prompt in all experiments. For 1P games, we run 20 matches and use the reward as the evaluation metric. For 2P games, we run 40 matches with random seeds, split evenly between our method being the first or second player, and we use the average win/draw/loss rate as the evaluation metrics.\nFigure 3: Win/lose/draw rate of our method vs Gemini-2.5-Pro for each of the 16 2P games.\nWe show results for 2P games in Fig. 3. We see that our approach enables a much smaller Gemini-2.5-Flash to win 9/16 games (overall win rate of 56.3%) against a much larger Gemini-2.5-Pro (overall win rate of 38.2%). When playing against (vanilla) Gemini-2.5-Flash, we win 12/16 games, and the overall win rate rises to 64.8%.\nFigure 4: Average reward of our method and Gemini-2.5-Pro for each of the 16 1P games.\nWe show results for 1P games in Fig. 4. We see that our approach achieves a higher reward than Gemini-2.5-Pro in 8/16 games, and ties in 5/16 games. On average, we achieve 0.745 reward, in comparison to 0.707 (Gemini-2.5-Pro) and 0.673 (Gemini-2.5-Flash).\n4.3 Harness-as-Policy\nAs an extreme case, we consider learning the entire policy as code, dispensing with the need to use an LLM at test time. We evaluate this on 16 1P games (since it is much harder to learn an entire policy in code form for 2P games 3 Two-player games require strategic reasoning about the opponent’s policy which often requires MCTS-like methods at run time (see e.g., (2)). While in principle our code synthesis method could generate such a policy, it would also need to learn a code world model to search over, as in (7), which is challenging for text games. .) In addition to the above agents, we evaluate three new agents: GPT-5.2 (no thinking), GPT-5.2-High (high thinking) and Harness-as-Policy (ours). All agents are evaluated 20 times per game, as before, except for GPT-5.2 and GPT-5.2-High, which are repeated 10 and 5 times, for cost reasons.\nFigure 5: Average reward of different agents across 16 TextArena 1P games.\nFor training, we modify the heuristic value to include the reward. Specifially we set H=0 if an illegal action is taken, and H=0.5+0.5r otherwise, where r∈[0.0,1.0] is the environment reward, which is only available at the end of the trajectory (sparse reward setting). We train Harness-as-Policy using our code synthesis method with Gemini-2.5-Flash to a maximum of 256 iterations. On average, training takes 89.4 iterations and achieves a heuristic value of 0.939.\nAs shown in Fig. 5, our approach achieves the highest average reward (0.870), outperforming all other agents including GPT-5.2 (0.635), Gemini-2.5-Pro (0.707), and GPT-5.2-High (0.844). Per game, we win 3/16 games while GPT-5.2-High wins 5/16, and we tie the remaining 8/16 (details in the appendix). Since Harness-as-Policy generates pure (Python) code, our test time cost is nearly zero, while the GPT-5.2 and GPT-5.2-High experiments cost approximately $640.\n\n=== LIMITATIONS ===\n5 Conclusion and Future Work\nWe developed a novel approach for improving the performance of an LLM agent, based on automatically synthesizing a code harness. Currently we generate a separate harness for each environment (game). In the future, we would like to distill the resulting domain specific experts (agents) back into the base LLM, so that the whole system becomes recursively self-improving. We also hope to explore building up a library of reusable harnesses, and to apply our method to more challenging multimodal games, such as Craftax 4 https://github.com/MichaelTMatthews/Craftax and Terra Nova 5 https://github.com/trevormcinroe/terra_nova/.",
+  "source_quality": {
+    "heading": "heading",
+    "parserStatus": "success",
+    "source": "ar5iv",
+    "sourceFormat": "html",
+    "coverage": "complete",
+    "coverageStatus": "complete",
+    "missingSections": [],
+    "codeStatus": "not_found",
+    "codeUrls": [],
+    "htmlStatus": "ok",
+    "htmlSource": "ar5iv",
+    "htmlAttempts": [
+      {
+        "source": "ar5iv",
+        "status": "ok"
+      }
+    ]
+  },
+  "tables": [
+    {
+      "caption": "List of all 145 TextArena games, with accuracy of learned harness, and number of LLM calls needed to achieve this. The 32 games used for end-to-end agent eval are marked with *.",
+      "label": "Table 1",
+      "rows": [
+        [
+          "Index",
+          "Game",
+          "# Players",
+          "# Learning Steps",
+          "Legal Action Rate"
+        ],
+        [
+          "0",
+          "2048-v0*",
+          "1",
+          "27",
+          "1.0"
+        ],
+        [
+          "1",
+          "2048-v0-easy",
+          "1",
+          "4",
+          "1.0"
+        ],
+        [
+          "2",
+          "2048-v0-extreme",
+          "1",
+          "44",
+          "1.0"
+        ],
+        [
+          "3",
+          "2048-v0-hard",
+          "1",
+          "47",
+          "1.0"
+        ],
+        [
+          "4",
+          "2048-v0-mega-easy",
+          "1",
+          "31",
+          "1.0"
+        ],
+        [
+          "5",
+          "2048-v0-super-easy",
+          "1",
+          "6",
+          "1.0"
+        ],
+        [
+          "6",
+          "2048-v0-ultra-easy",
+          "1",
+          "2",
+          "1.0"
+        ],
+        [
+          "7",
+          "2048-v0-very-easy",
+          "1",
+          "57",
+          "1.0"
+        ],
+        [
+          "8",
+          "2048-v0-very-hard",
+          "1",
+          "7",
+          "1.0"
+        ],
+        [
+          "9",
+          "Alquerque-v0*",
+          "2",
+          "4",
+          "1.0"
+        ],
+        [
+          "10",
+          "Bandit-v0*",
+          "1",
+          "2",
+          "1.0"
+        ],
+        [
+          "11",
+          "Bandit-v0-hard",
+          "1",
+          "1",
+          "1.0"
+        ],
+        [
+          "12",
+          "Battleship-v0",
+          "2",
+          "4",
+          "1.0"
+        ],
+        [
+          "13",
+          "Battleship-v0-extreme",
+          "2",
+          "32",
+          "1.0"
+        ],
+        [
+          "14",
+          "Battleship-v0-large",
+          "2",
+          "9",
+          "1.0"
+        ],
+        [
+          "15",
+          "Battleship-v0-standard",
+          "2",
+          "6",
+          "1.0"
+        ],
+        [
+          "16",
+          "Blackjack-v0*",
+          "1",
+          "2",
+          "1.0"
+        ],
+        [
+          "17",
+          "Blackjack-v0-long",
+          "1",
+          "1",
+          "1.0"
+        ],
+        [
+          "18",
+          "Breakthrough-v0*",
+          "2",
+          "2",
+          "1.0"
+        ],
+        [
+          "19",
+          "Breakthrough-v0-blind",
+          "2",
+          "20",
+          "1.0"
+        ],
+        [
+          "20",
+          "Breakthrough-v0-large",
+          "2",
+          "9",
+          "1.0"
+        ],
+        [
+          "21",
+          "Breakthrough-v0-long",
+          "2",
+          "7",
+          "1.0"
+        ],
+        [
+          "22",
+          "Breakthrough-v0-small",
+          "2",
+          "136",
+          "1.0"
+        ],
+        [
+          "23",
+          "Breakthrough-v0-tiny",
+          "2",
+          "5",
+          "1.0"
+        ],
+        [
+          "24",
+          "Briscola-v0",
+          "2",
+          "2",
+          "1.0"
+        ],
+        [
+          "25",
+          "Checkers-v0*",
+          "2",
+          "7",
+          "1.0"
+        ],
+        [
+          "26",
+          "Checkers-v0-long",
+          "2",
+          "3",
+          "1.0"
+        ],
+        [
+          "27",
+          "Chess-v0*",
+          "2",
+          "64",
+          "1.0"
+        ],
+        [
+          "28",
+          "Chess-v0-blind",
+          "2",
+          "19",
+          "1.0"
+        ],
+        [
+          "29",
+          "Chess-v0-long",
+          "2",
+          "16",
+          "1.0"
+        ],
+        [
+          "30",
+          "Chopsticks-v0*",
+          "2",
+          "15",
+          "1.0"
+        ],
+        [
+          "31",
+          "Chopsticks-v0-long",
+          "2",
+          "7",
+          "1.0"
+        ],
+        [
+          "32",
+          "Chopsticks-v0-medium",
+          "2",
+          "15",
+          "1.0"
+        ],
+        [
+          "33",
+          "ColonelBlotto-v0",
+          "2",
+          "1",
+          "1.0"
+        ],
+        [
+          "34",
+          "ColonelBlotto-v0-extreme",
+          "2",
+          "1",
+          "1.0"
+        ],
+        [
+          "35",
+          "ColonelBlotto-v0-large",
+          "2",
+          "1",
+          "1.0"
+        ],
+        [
+          "36",
+          "ColonelBlotto-v0-small",
+          "2",
+          "1",
+          "1.0"
+        ],
+        [
+          "37",
+          "ConnectFour-v0",
+          "2",
+          "10",
+          "1.0"
+        ],
+        [
+          "38",
+          "ConnectFour-v0-blind",
+          "2",
+          "2",
+          "1.0"
+        ],
+        [
+          "39",
+          "ConnectFour-v0-large",
+          "2",
+          "1",
+          "1.0"
+        ],
+        [
+          "40",
+          "Crusade-v0*",
+          "2",
+          "4",
+          "1.0"
+        ],
+        [
+          "41",
+          "Cryptarithm-v0*",
+          "1",
+          "45",
+          "1.0"
+        ],
+        [
+          "42",
+          "FifteenPuzzle-v0*",
+          "1",
+          "3",
+          "1.0"
+        ],
+        [
+          "43",
+          "FrozenLake-v0*",
+          "1",
+          "19",
+          "1.0"
+        ],
+        [
+          "44",
+          "FrozenLake-v0-hardcore",
+          "1",
+          "4",
+          "1.0"
+        ],
+        [
+          "45",
+          "FrozenLake-v0-random",
+          "1",
+          "22",
+          "1.0"
+        ],
+        [
+          "46",
+          "GameOfPureStrategy-v0",
+          "2",
+          "3",
+          "1.0"
+        ],
+        [
+          "47",
+          "GermanWhist-v0*",
+          "2",
+          "43",
+          "1.0"
+        ],
+        [
+          "48",
+          "Golf-v0*",
+          "2",
+          "8",
+          "1.0"
+        ],
+        [
+          "49",
+          "Golf-v0-medium",
+          "2",
+          "9",
+          "1.0"
+        ],
+        [
+          "50",
+          "GuessTheNumber-v0*",
+          "1",
+          "2",
+          "1.0"
+        ],
+        [
+          "51",
+          "GuessTheNumber-v0-hardcore",
+          "1",
+          "2",
+          "1.0"
+        ],
+        [
+          "52",
+          "HighSociety-v0",
+          "2",
+          "3",
+          "1.0"
+        ],
+        [
+          "53",
+          "IndianPoker-v0",
+          "2",
+          "11",
+          "1.0"
+        ],
+        [
+          "54",
+          "IndianPoker-v0-extreme",
+          "2",
+          "2",
+          "1.0"
+        ],
+        [
+          "55",
+          "IndianPoker-v0-long",
+          "2",
+          "26",
+          "1.0"
+        ],
+        [
+          "56",
+          "IndianPoker-v0-medium",
+          "2",
+          "7",
+          "1.0"
+        ],
+        [
+          "57",
+          "IndianPoker-v0-short",
+          "2",
+          "2",
+          "1.0"
+        ],
+        [
+          "58",
+          "IteratedMatchingPennies-v0",
+          "2",
+          "1",
+          "1.0"
+        ],
+        [
+          "59",
+          "IteratedRockPaperScissors-v0",
+          "2",
+          "1",
+          "1.0"
+        ],
+        [
+          "60",
+          "IteratedTwoThirdsAverage-v0",
+          "2",
+          "1",
+          "1.0"
+        ],
+        [
+          "61",
+          "KuhnPoker-v0",
+          "2",
+          "5",
+          "1.0"
+        ],
+        [
+          "62",
+          "KuhnPoker-v0-extreme",
+          "2",
+          "3",
+          "1.0"
+        ],
+        [
+          "63",
+          "KuhnPoker-v0-long",
+          "2",
+          "2",
+          "1.0"
+        ],
+        [
+          "64",
+          "KuhnPoker-v0-medium",
+          "2",
+          "2",
+          "1.0"
+        ],
+        [
+          "65",
+          "KuhnPoker-v0-short",
+          "2",
+          "3",
+          "1.0"
+        ],
+        [
+          "66",
+          "LiarsDice-v0*",
+          "2",
+          "4",
+          "1.0"
+        ],
+        [
+          "67",
+          "LiarsDice-v0-large",
+          "2",
+          "6",
+          "1.0"
+        ],
+        [
+          "68",
+          "LiarsDice-v0-small",
+          "2",
+          "5",
+          "1.0"
+        ],
+        [
+          "69",
+          "LightsOut-v0*",
+          "1",
+          "1",
+          "1.0"
+        ],
+        [
+          "70",
+          "LinesOfAction-v0*",
+          "2",
+          "23",
+          "1.0"
+        ],
+        [
+          "71",
+          "Mastermind-v0*",
+          "1",
+          "2",
+          "1.0"
+        ],
+        [
+          "72",
+          "Mastermind-v0-extreme",
+          "1",
+          "1",
+          "1.0"
+        ],
+        [
+          "73",
+          "Mastermind-v0-hard",
+          "1",
+          "2",
+          "1.0"
+        ],
+        [
+          "74",
+          "MemoryGame-v0",
+          "2",
+          "3",
+          "1.0"
+        ],
+        [
+          "75",
+          "MemoryGame-v0-hard",
+          "2",
+          "2",
+          "1.0"
+        ],
+        [
+          "76",
+          "MemoryGame-v0-medium",
+          "2",
+          "2",
+          "1.0"
+        ],
+        [
+          "77",
+          "Minesweeper-v0*",
+          "1",
+          "11",
+          "1.0"
+        ],
+        [
+          "78",
+          "Minesweeper-v0-hard",
+          "1",
+          "6",
+          "1.0"
+        ]
+      ],
+      "section": "A.1 List of all 145 games"
+    }
+  ],
+  "references": [
+    {
+      "index": 1,
+      "text": "Y. Chervonyi, T. H. Trinh, M. Olšák, X. Yang, H. H. Nguyen, M. Menegali, J. Jung, J. Kim, V. Verma, Q. V. Le, et al. Gold-medalist performance in solving olympiad geometry with alphageometry2. JMLR 26 (241), pp. 1–39. Cited by: §1.",
+      "title": "Gold-medalist performance in solving olympiad geometry with alphageometry2",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 2,
+      "text": "J. Duan, R. Zhang, J. Diffenderfer, B. Kailkhura, L. Sun, E. Stengel-Eskin, M. Bansal, T. Chen, and K. Xu GTBench: uncovering the strategic reasoning limitations of LLMs via game-theoretic evaluations. arXiv [cs.CL]. Cited by: footnote 3.",
+      "title": "GTBench: uncovering the strategic reasoning limitations of LLMs via game-theoretic evaluations",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 3,
+      "text": "L. Guertler, B. Cheng, S. Yu, B. Liu, L. Choshen, and C. Tan TextArena. arXiv:2504.11442. Cited by: §4.",
+      "title": "TextArena",
+      "arxiv_id": "2504.11442",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 4,
+      "text": "Y. Huang and L. F. Yang Winning gold at imo 2025 with a model-agnostic verification-and-refinement pipeline. arXiv:2507.15855. Cited by: §1.",
+      "title": "Winning gold at imo 2025 with a model-agnostic verification-and-refinement pipeline",
+      "arxiv_id": "2507.15855",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 5,
+      "text": "Kaggle Kaggle game arena: a benchmarking platform for ai models. Note: https://www.kaggle.com/game-arena Cited by: §1.",
+      "title": "Kaggle game arena: a benchmarking platform for ai models",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://www.kaggle.com/game-arena"
+      ]
+    },
+    {
+      "index": 6,
+      "text": "H. Kokel, M. Katz, K. Srinivas, and S. Sohrabi ACPBench hard: unrestrained reasoning about action, change, and planning. In AAAI 2025 Workshop LM4Plan, Cited by: footnote 1.",
+      "title": "ACPBench hard: unrestrained reasoning about action, change, and planning",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 7,
+      "text": "W. Lehrach, D. Hennes, M. Lazaro-Gredilla, X. Lou, C. Wendelken, Z. Li, A. Dedieu, J. Grau-Moya, M. Lanctot, A. Iscen, et al. Code world models for general game playing. arXiv:2510.04542. Cited by: §2, footnote 3.",
+      "title": "Code world models for general game playing",
+      "arxiv_id": "2510.04542",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 8,
+      "text": "Y. Li, D. Choi, J. Chung, N. Kushman, J. Schrittwieser, R. Leblond, T. Eccles, J. Keeling, F. Gimeno, A. Dal Lago, et al. Competition-level code generation with alphacode. Science 378 (6624), pp. 1092–1097. Cited by: §2.",
+      "title": "Competition-level code generation with alphacode",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 9,
+      "text": "J. Liang, W. Huang, F. Xia, P. Xu, K. Hausman, B. Ichter, P. Florence, and A. Zeng Code as policies: language model programs for embodied control. In ICRA, pp. 9493–9500. External Links: Document Cited by: §1, §2.",
+      "title": "Code as policies: language model programs for embodied control",
+      "arxiv_id": null,
+      "doi": "10.1109/ICRA48891.2023.10160591",
+      "urls": [
+        "https://dx.doi.org/10.1109/ICRA48891.2023.10160591"
+      ]
+    },
+    {
+      "index": 10,
+      "text": "Y. J. Ma, W. Liang, G. Wang, D. Huang, O. Bastani, D. Jayaraman, Y. Zhu, L. Fan, and A. Anandkumar Eureka: human-level reward design via coding large language models. In ICLR, Cited by: §2.",
+      "title": "Eureka: human-level reward design via coding large language models",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 11,
+      "text": "A. Novikov, N. Vũ, M. Eisenberger, E. Dupont, P. Huang, A. Z. Wagner, S. Shirobokov, B. Kozlovskii, F. J. Ruiz, A. Mehrabian, et al. AlphaEvolve: a coding agent for scientific and algorithmic discovery. arXiv:2506.13131. Cited by: §2.",
+      "title": "AlphaEvolve: a coding agent for scientific and algorithmic discovery",
+      "arxiv_id": "2506.13131",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 12,
+      "text": "I. Petrov, J. Dekoninck, L. Baltadzhiev, M. Drencheva, K. Minchev, M. Balunović, N. Jovanović, and M. Vechev Proof or bluff? evaluating llms on 2025 usa math olympiad. arXiv:2503.21934. Cited by: §1.",
+      "title": "Proof or bluff? evaluating llms on 2025 usa math olympiad",
+      "arxiv_id": "2503.21934",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 13,
+      "text": "A. Ruoss, F. Pardo, H. Chan, B. Li, V. Mnih, and T. Genewein LMAct: a benchmark for in-context imitation learning with long multimodal demonstrations. External Links: Link Cited by: §1.",
+      "title": "LMAct: a benchmark for in-context imitation learning with long multimodal demonstrations",
+      "arxiv_id": "2412.01441",
+      "doi": null,
+      "urls": [
+        "http://arxiv.org/abs/2412.01441"
+      ]
+    },
+    {
+      "index": 14,
+      "text": "N. Shinn, F. Cassano, A. Gopinath, K. Narasimhan, and S. Yao Reflexion: language agents with verbal reinforcement learning. NeurIPS 36, pp. 8634–8652. Cited by: §2, §2.",
+      "title": "Reflexion: language agents with verbal reinforcement learning",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 15,
+      "text": "H. Tang, K. Hu, J. Zhou, S. C. Zhong, W. Zheng, X. Si, and K. Ellis Code repair with llms gives an exploration-exploitation tradeoff. NeurIPS 37, pp. 117954–117996. Cited by: §1, §2, §3.",
+      "title": "Code repair with llms gives an exploration-exploitation tradeoff",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 16,
+      "text": "K. Valmeekam, M. Marquez, S. Sreedharan, and S. Kambhampati On the planning abilities of large language models - a critical investigation. In NeurIPS, Cited by: §1.",
+      "title": "On the planning abilities of large language models - a critical investigation",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 17,
+      "text": "K. Valmeekam, M. Marquez, S. Sreedharan, and S. Kambhampati On the planning abilities of large language models-a critical investigation. NeurIPS 36, pp. 75993–76005. Cited by: §2.",
+      "title": "On the planning abilities of large language models-a critical investigation",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 18,
+      "text": "G. Wang, Y. Xie, Y. Jiang, A. Mandlekar, C. Xiao, Y. Zhu, L. Fan, and A. Anandkumar Voyager: an open-ended embodied agent with large language models. arXiv preprint arXiv:2305.16291. Cited by: §2, §2.",
+      "title": "Voyager: an open-ended embodied agent with large language models",
+      "arxiv_id": "2305.16291",
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 19,
+      "text": "J. Wei, X. Wang, D. Schuurmans, M. Bosma, F. Xia, E. Chi, Q. V. Le, D. Zhou, et al. Chain-of-thought prompting elicits reasoning in large language models. NeurIPS 35, pp. 24824–24837. Cited by: §2.",
+      "title": "Chain-of-thought prompting elicits reasoning in large language models",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 20,
+      "text": "S. Yao, D. Yu, J. Zhao, I. Shafran, T. Griffiths, Y. Cao, and K. Narasimhan Tree of thoughts: deliberate problem solving with large language models. NeurIPS 36, pp. 11809–11822. Cited by: §2.",
+      "title": "Tree of thoughts: deliberate problem solving with large language models",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    }
+  ],
+  "repo_links": [
+    {
+      "url": "https://kaggle.com/game-arena",
+      "kind": "other",
+      "context": "Kaggle (2025) Kaggle Kaggle game arena: a benchmarking platform for ai models. Note: https://www.kaggle.com/game-arena Cited by: §1.",
+      "in_bibliography": true,
+      "is_primary_candidate": false
+    }
+  ]
+}

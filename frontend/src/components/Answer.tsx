@@ -270,6 +270,10 @@ function Blocks({ blocks, ctx }: { blocks: SummaryBlock[]; ctx: Ctx }) {
       case 'results':
         body = <Results rows={asArray<ResultRow>(b.rows)} grounded={b.grounded} source={b.source} methodLabel={asText(b.methodName) || ctx.paperName || 'Phương pháp'} />
         break
+      case 'generalExplanation': {
+        body = <Markdown text={asArray<string>(b.items).join('\n\n')} />
+        break
+      }
       case 'caveats': {
         const items = asArray<string>(b.items)
         body = (
@@ -300,6 +304,31 @@ function Blocks({ blocks, ctx }: { blocks: SummaryBlock[]; ctx: Ctx }) {
         const items = asArray<PaperCard>(b.items)
         heading = items.length ? `${items.length} bài` : ''
         body = <Cards items={items} ctx={ctx} />
+        break
+      }
+      case 'benchmarks': {
+        const rows = asArray<Record<string, string>>(b.rows)
+        if (!rows.length) break
+        const showBaseline = rows.some((row) => row.baseline && row.baseline_value)
+        const value = (result: string, unit: string) => unit && !result.toLowerCase().endsWith(unit.toLowerCase())
+          ? `${result} ${unit}` : result
+        body = (
+          <div className="benchmark-results" role="region" aria-label="Bảng benchmark" tabIndex={0}>
+            <table>
+              <thead><tr><th scope="col">Benchmark</th><th scope="col">Metric</th><th scope="col">Kết quả</th>
+                {showBaseline && <th scope="col">Đối chứng</th>}<th scope="col">Nguồn</th></tr></thead>
+              <tbody>{rows.map((row) => (
+                <tr key={row.claimRef}>
+                  <th scope="row">{row.benchmark}{row.split && <small>{row.split}</small>}</th>
+                  <td>{row.metric}</td>
+                  <td><strong>{value(row.method_value, row.unit)}</strong>{row.method && <small>{row.method}</small>}</td>
+                  {showBaseline && <td>{row.baseline ? <>{value(row.baseline_value, row.unit)}<small>{row.baseline}</small></> : '—'}</td>}
+                  <td>{row.url ? <a href={row.url} target="_blank" rel="noreferrer">{row.title}</a> : row.title}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+        )
         break
       }
       case 'paperComparison': {

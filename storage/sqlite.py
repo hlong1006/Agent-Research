@@ -124,6 +124,16 @@ class SQLiteStore:
             db.execute("UPDATE runs SET status=? WHERE id=?",("partial" if partial else "completed",run.run_id))
             self._event(db,run.run_id,"run.published",data={"report_id":report_id,"partial":partial})
 
+    def complete_chat(self, run_id, state, *, partial=False):
+        with self.transaction() as db:
+            run = self._run(db, run_id)
+            row = db.execute("SELECT status FROM runs WHERE id=?", (run_id,)).fetchone()
+            if row[0] != "running" or (run.deadline and self.clock() >= run.deadline.timestamp()):
+                raise StoreError("Run cannot complete after cancellation/deadline")
+            db.execute("INSERT INTO bindings VALUES(?,?)", ("chat:" + run_id, canonical_json(state)))
+            db.execute("UPDATE runs SET status=? WHERE id=?", ("partial" if partial else "completed", run_id))
+            self._event(db, run_id, "run.completed", data={"partial": True} if partial else None)
+
     @contextmanager
     def transaction(self):
         db = sqlite3.connect(self.path, timeout=15, isolation_level=None)

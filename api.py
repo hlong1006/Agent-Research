@@ -386,6 +386,7 @@ NODE_LABELS: dict[str, str] = {
     "final_report": "Viết báo cáo đầy đủ",
     "error_handler": "Xử lý lỗi",
     "answer_followup": "Trả lời từ báo cáo đã có",
+    "answer_chat": "Trả lời câu hỏi",
 }
 
 # One short description line per node, shown under the label.
@@ -443,7 +444,7 @@ NODE_KINDS: dict[str, str] = {
     "answer_followup": "artifact",
 }
 # Nodes whose output is the assistant answer shown in the chat.
-ANSWER_NODES = frozenset({"final_report", "answer_followup"})
+ANSWER_NODES = frozenset({"final_report", "answer_followup", "answer_chat"})
 
 TERMINAL_STATUSES = {"success", "degraded", "error"}
 MAX_UPLOAD_BYTES = 25 * 1024 * 1024
@@ -1081,6 +1082,7 @@ _PUBLIC_FAILURE_MESSAGES = {
     "write_notes": "Could not write structured notes. The language-model provider did not respond. Start again.",
     "final_report": "Could not prepare the research report. The language-model provider did not respond. Start again.",
     "answer_followup": "Could not answer the follow-up question. The language-model provider did not respond. Ask again.",
+    "answer_chat": "Chưa thể trả lời câu hỏi. Vui lòng thử lại sau.",
     "error_handler": "Research failed. Edit the request or start again.",
     "workflow": "Research failed. Edit the request or start again.",
 }
@@ -1508,7 +1510,7 @@ def _result_from_state(state: Mapping[str, Any], answer: str | None = None) -> R
         answerSummary=_public_answer_summary(summary),
         bibtex="\n\n".join(bibtex_entries) if bibtex_entries else None,
         citationGraph=_public_citation_graph(state.get("citation_graph")),
-        answer=_safe_answer(answer or (report_content if report_valid else None), 100_000)
+        answer=_safe_answer(answer or state.get("chat_answer") or (report_content if report_valid else None), 100_000)
         or None,
     )
 
@@ -2480,6 +2482,12 @@ class RunRegistry:
                         for item in record.stored_followup.get("papers") or [] if isinstance(item, Mapping)
                     ]
                 if not papers:
+                    if record.state.get("intent") == "chat":
+                        lines.extend((
+                            "Recent conversation:",
+                            "User: " + _context_text(record.state.get("research_query") or record.input.query, 600),
+                            "Assistant: " + _context_text(record.state.get("chat_answer") or record.assistant_answer, 1200),
+                        ))
                     continue
                 reference = "Most recent completed research run" if run_index == 1 else "Prior completed research run"
                 report = f"; report_id={report_id}" if report_id else ""
@@ -3383,8 +3391,9 @@ def _execute_run(
             for node, update in updates:
                 node = _public_node(node or _node_from_logs(update.get("trace_logs")))
                 _merge_state(current_state, update)
-                if node == "answer_followup" and isinstance(update.get("followup_answer"), str):
-                    final_answer = _safe_stream_text(update["followup_answer"]).strip()
+                answer_field = {"answer_followup":"followup_answer", "answer_chat":"chat_answer"}.get(node)
+                if answer_field and isinstance(update.get(answer_field), str):
+                    final_answer = _safe_stream_text(update[answer_field]).strip()
                     if final_answer:
                         registry_instance.set_assistant_answer(run_id, final_answer)
                         _append_node_started(run_id, node, registry_instance, record)
@@ -3433,9 +3442,10 @@ def _execute_run(
         if record.status!="running":return
         # Checkpointer values are authoritative for the final DTO, but never
         # expose their raw task input/result payloads.
-        answer_node = "answer_followup" if current_state.get("intent") == "followup" else "final_report"
+        answer_node = {"followup":"answer_followup", "chat":"answer_chat"}.get(current_state.get("intent"), "final_report")
         candidate_answer = None if record.assistant_answer else (
-            current_state.get("followup_answer")
+            current_state.get("chat_answer")
+            or current_state.get("followup_answer")
             or _answer_lead(current_state.get("answer_summary"))
             or current_state.get("final_report")
         )
@@ -3495,11 +3505,17 @@ def _execute_run(
                 },
             )
             registry_instance.set_terminal(run_id, terminal_status)
-    except Exception:
+    except Exception as exc:
         if record.status!="running":return
         node = _public_node(record.current_node or "workflow")
         logger.exception("Research workflow failed", extra={"run_id": run_id, "node": node})
         message = _public_failure_message(node)
+        from services.research_scope import ResearchSearchError
+        if isinstance(exc, ResearchSearchError):
+            message = {
+                "PLAN_UNAVAILABLE": "Không thể lập kế hoạch tìm tài liệu. Vui lòng thử lại sau.",
+                "No suitable papers found within search budget": "Chưa tìm được paper phù hợp trong phạm vi tìm kiếm của lượt này.",
+            }.get(str(exc), "Không thể hoàn tất bước tìm tài liệu.")
         registry_instance.set_state(run_id, current_state, current_node=node)
         with registry_instance.lock:
             if node != "workflow" and node not in record.completed_nodes:

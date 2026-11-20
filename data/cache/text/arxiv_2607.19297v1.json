@@ -1,0 +1,415 @@
+{
+  "extraction_version": 2,
+  "paper_id": "arxiv_2607.19297_v1",
+  "title": "Graph-Based Agentic AI with LangGraph: Workflow Pathways for Long-Running Stateful Business Processes",
+  "local_pdf_path": "D:\\Agent-Research\\data\\cache\\pdfs\\arxiv_2607.19297v1.pdf",
+  "sections": {
+    "abstract": "This paper is a practitioner guide to graph-based workflow pathways for long-running, stateful, multi-step generative AI systems in business processes. Rather than treating LangGraph, a low-level orchestration framework for stateful agents, as a model-quality benchmark target, we present three executable recipes—SQL analytics with repair loops, agentic retrieval-augmented generation with evidence gating, and human-in-the-loop policy review with interrupt and checkpoint recovery—to show how typed state, conditional routing, deterministic tools, retries, interrupts, checkpoints, and traces fit together. LangGraph is positioned by workflow-complexity fit, not as a universal default: simpler ReAct-style or plain SDK loops may be better for basic tool use, schema-first tools for structured extraction and validation, and DSPy when prompt or program optimization is the main goal. Each recipe explains when LangGraph is worth the extra structure and which implementation patterns make routes, pauses, and audit trails explicit product behavior rather than hidden prompt logic.",
+    "methodology": "2 When LangGraph Fits\nThe first design decision is whether the problem is actually a workflow problem. LangGraph is usually justified when at least one of the following holds: the process can pause and resume later, especially for human review or long-running work; the next step depends on explicit state such as risk level, validation status, evidence quality, or retry count; failure should route to a repair path rather than simply returning an error; the team needs a trace of which route was taken and why; or multiple tools or model calls must share a durable state object.\nLangGraph is usually unnecessary when the task is a short linear call: prompt, tool call, structured response, done. Avoid it as a first choice when the workflow has no branch and no durable state, human approval happens outside the system and never resumes inside the graph, the team only needs final inputs and outputs in logs rather than route history, or a single retry wrapper around one model call would solve the failure mode. In those cases, graph structure adds concepts—state schemas, builders, route functions, checkpointers—without clearer product behavior. The recipe question should therefore be: what state must survive, what decisions must be explicit, and what failures need a route?\n2.1 Decision flow\nThe figure above is intentionally minimal. Repair routes after validation or retrieval failure and audit requirements for route history also favor a conditional graph even when human review is absent; Table 1 covers those cases.\nTable 1 makes the decision concrete by pairing common workflow requirements with the LangGraph mechanism that addresses them and the simpler case where a graph is probably unnecessary.\n[Table 1 Decision table for when to use LangGraph.]\nUse LangGraph when | Why LangGraph helps | Use something simpler when\nThe workflow must pause and resume, especially for human review or background work | Checkpointers and interrupts preserve state across a review, delay, failure, or process restart | Approval happens entirely outside the application and no in-graph resume is needed\nThe next step depends on explicit state such as risk, evidence quality, validation status, or retry count | Conditional edges make route decisions inspectable instead of hiding them in prompt text or nested application logic | The process is a short linear call with no meaningful branch\nFailures require repair routes rather than a single error response | Retry budgets, error state, and repair nodes give failures a controlled path back into the workflow | A simple retry wrapper around one model or tool call solves the failure mode\nThe team needs auditability for which branch ran and why | Node boundaries and shared state create a traceable decision record for debugging, review, or compliance | Final inputs and outputs are enough for the operational log\nMultiple model/tool calls must coordinate through shared durable state | A typed state object keeps intermediate artifacts, route decisions, and final outputs explicit across nodes | The task is primarily structured extraction, schema validation, or prompt/program optimization\n2.2 Alternatives at a glance\nLangGraph should not be treated as a universal replacement for every LLM application framework. Table 2 summarizes where simpler approaches may fit better. A plain SDK or ReAct-style loop is often sufficient for basic tool use when durable checkpoints and human approval are unnecessary [19]. Schema-first systems are often a better fit for structured extraction and validation-heavy tasks [4, 3, 12]. DSPy is often a better fit when the primary goal is metric-guided prompt or program optimization [6, 10]. LangGraph’s APIs are most relevant when the application needs explicit state management, branching control, recovery from failure, human intervention, and durable workflow state [7]; agent and memory surveys motivate why those needs recur [17, 21].\n[Table 2 Alternatives to LangGraph by problem class. This is a selection guide, not an empirical ranking of frameworks.]\nAlternative | Better case than LangGraph | Research support\nPlain SDK / simple ReAct loop | Simple tool use or question answering without durable checkpoints, graph state, or human approval | Lightweight reason–act loops can work with prompting alone [19].\nSchema-first tools (e.g. PydanticAI-style validation) | Structured extraction, JSON output, form filling, and validation-heavy tasks | Schema compliance is a major task class [4]; scientific extraction produces useful structured records [3]; schema-first agents emphasize typed validation [12].\nDSPy | When the main problem is prompt/program optimization rather than workflow orchestration | Metric-guided compilation of LM pipelines [6]; MIPRO optimizes instructions and demonstrations for multi-stage programs [10].\nLangGraph | Long-running or branching workflows with typed state, checkpoints, retries, and human review | Graph APIs for stateful multi-actor apps [7]; agent surveys motivate planning, tools, and structure [17]; memory surveys motivate persistent state [21]; refl...\n3 Graph Anatomy and Repository Layout\nLangGraph models long-running stateful workflows as StateGraph objects with nodes, edges, conditional routing, subgraphs, and optional checkpointers for durable execution [7]. A developer moves control flow out of informal application code and into an inspectable graph: state is passed between nodes, edge functions decide the next step, and checkpoints can persist execution across failures, pauses, and human review.\n3.1 Core recipe parts\nA LangGraph recipe has four core parts, plus an optional design concern for auditability. Typed state is the durable record passed through the workflow, including user input, intermediate artifacts, route decisions, retry counts, and final outputs. Nodes are small functions that do one step, such as retrieving documents, validating SQL, scoring risk, or requesting review. Conditional edges are routing functions that turn state into the next step, such as execute, repair, retrieve_again, interrupt, or finalize. Persistence is a checkpointer when the workflow must survive a pause, process restart, approval delay, or background job boundary. A useful design concern, but not a separate runtime primitive claimed as exercised here, is keeping enough structured state and route history to reconstruct what happened after the fact.\nTable 3 summarizes how the three recipes in this paper instantiate those parts. Section 5 gives the code shape for branches, retry loops, interrupt points, and checkpoint/resume behavior.\n[Table 3 Workflow pathway recipe summary.]\nPathway | Nodes | Why graph it?\nSQL analytics | Schema lookup, SQL generation, validation, execution, summary | Validation and execution errors need explicit repair routes\nAgentic RAG | Question analysis, retrieval, document grading, answer generation, citation verification | Evidence quality should decide whether to answer, retrieve again, or clarify\nHITL policy review | Draft, risk score, interrupt, feedback, finalize | High-risk decisions need durable human review and resumable state\n3.2 Use cases and pattern coverage\nLangGraph is used in production-oriented LLM systems where workflows span multiple steps, tools, and approval gates. Table 4 summarizes representative use cases, the graph patterns they imply, and whether each pattern is exercised by the executable pathway examples. Rows marked No or Partial name adjacent patterns—customer support, multi-agent research, and session-spanning business-process management—that this guide references but does not implement as full recipes (Section 9).\n[Table 4 Representative LangGraph use cases and recipe coverage.]\nUse case | Typical graph pattern | Pathway example | Exercised\nSQL analytics | Generate–validate–execute–repair loop | SQL analytics | Yes\nAgentic RAG | Conditional retrieve–grade–answer | Agentic RAG | Yes\nPolicy / compliance review | Draft–risk score–interrupt–finalize | HITL policy ",
+    "setup": "",
+    "experiments": "",
+    "limitations": "9.2 Limitations\nThree executable recipes cover SQL repair, agentic RAG, and HITL policy review (Table 4). They deliberately omit multi-agent supervisor–worker subgraphs, customer-support escalation playbooks, and cross-session memory stores; those appear in Table 4 as adjacent use cases rather than demonstrated pathways. The code examples use typed in-graph state and, for HITL, an in-memory checkpointer suitable for local development; production deployments should swap in a durable checkpointer (for example SQLite or Postgres) when pause/resume must survive process restarts. We do not evaluate streaming UX, observability backends, deployment topology, or operational cost. Schema-first validation and DSPy-style prompt optimization can complement LangGraph inside individual nodes; combining stacks is noted in Section 8 but not shown as a fourth recipe."
+  },
+  "extracted_text": "=== ABSTRACT ===\nThis paper is a practitioner guide to graph-based workflow pathways for long-running, stateful, multi-step generative AI systems in business processes. Rather than treating LangGraph, a low-level orchestration framework for stateful agents, as a model-quality benchmark target, we present three executable recipes—SQL analytics with repair loops, agentic retrieval-augmented generation with evidence gating, and human-in-the-loop policy review with interrupt and checkpoint recovery—to show how typed state, conditional routing, deterministic tools, retries, interrupts, checkpoints, and traces fit together. LangGraph is positioned by workflow-complexity fit, not as a universal default: simpler ReAct-style or plain SDK loops may be better for basic tool use, schema-first tools for structured extraction and validation, and DSPy when prompt or program optimization is the main goal. Each recipe explains when LangGraph is worth the extra structure and which implementation patterns make routes, pauses, and audit trails explicit product behavior rather than hidden prompt logic.\n\n=== METHODOLOGY ===\n2 When LangGraph Fits\nThe first design decision is whether the problem is actually a workflow problem. LangGraph is usually justified when at least one of the following holds: the process can pause and resume later, especially for human review or long-running work; the next step depends on explicit state such as risk level, validation status, evidence quality, or retry count; failure should route to a repair path rather than simply returning an error; the team needs a trace of which route was taken and why; or multiple tools or model calls must share a durable state object.\nLangGraph is usually unnecessary when the task is a short linear call: prompt, tool call, structured response, done. Avoid it as a first choice when the workflow has no branch and no durable state, human approval happens outside the system and never resumes inside the graph, the team only needs final inputs and outputs in logs rather than route history, or a single retry wrapper around one model call would solve the failure mode. In those cases, graph structure adds concepts—state schemas, builders, route functions, checkpointers—without clearer product behavior. The recipe question should therefore be: what state must survive, what decisions must be explicit, and what failures need a route?\n2.1 Decision flow\nThe figure above is intentionally minimal. Repair routes after validation or retrieval failure and audit requirements for route history also favor a conditional graph even when human review is absent; Table 1 covers those cases.\nTable 1 makes the decision concrete by pairing common workflow requirements with the LangGraph mechanism that addresses them and the simpler case where a graph is probably unnecessary.\n[Table 1 Decision table for when to use LangGraph.]\nUse LangGraph when | Why LangGraph helps | Use something simpler when\nThe workflow must pause and resume, especially for human review or background work | Checkpointers and interrupts preserve state across a review, delay, failure, or process restart | Approval happens entirely outside the application and no in-graph resume is needed\nThe next step depends on explicit state such as risk, evidence quality, validation status, or retry count | Conditional edges make route decisions inspectable instead of hiding them in prompt text or nested application logic | The process is a short linear call with no meaningful branch\nFailures require repair routes rather than a single error response | Retry budgets, error state, and repair nodes give failures a controlled path back into the workflow | A simple retry wrapper around one model or tool call solves the failure mode\nThe team needs auditability for which branch ran and why | Node boundaries and shared state create a traceable decision record for debugging, review, or compliance | Final inputs and outputs are enough for the operational log\nMultiple model/tool calls must coordinate through shared durable state | A typed state object keeps intermediate artifacts, route decisions, and final outputs explicit across nodes | The task is primarily structured extraction, schema validation, or prompt/program optimization\n2.2 Alternatives at a glance\nLangGraph should not be treated as a universal replacement for every LLM application framework. Table 2 summarizes where simpler approaches may fit better. A plain SDK or ReAct-style loop is often sufficient for basic tool use when durable checkpoints and human approval are unnecessary [19]. Schema-first systems are often a better fit for structured extraction and validation-heavy tasks [4, 3, 12]. DSPy is often a better fit when the primary goal is metric-guided prompt or program optimization [6, 10]. LangGraph’s APIs are most relevant when the application needs explicit state management, branching control, recovery from failure, human intervention, and durable workflow state [7]; agent and memory surveys motivate why those needs recur [17, 21].\n[Table 2 Alternatives to LangGraph by problem class. This is a selection guide, not an empirical ranking of frameworks.]\nAlternative | Better case than LangGraph | Research support\nPlain SDK / simple ReAct loop | Simple tool use or question answering without durable checkpoints, graph state, or human approval | Lightweight reason–act loops can work with prompting alone [19].\nSchema-first tools (e.g. PydanticAI-style validation) | Structured extraction, JSON output, form filling, and validation-heavy tasks | Schema compliance is a major task class [4]; scientific extraction produces useful structured records [3]; schema-first agents emphasize typed validation [12].\nDSPy | When the main problem is prompt/program optimization rather than workflow orchestration | Metric-guided compilation of LM pipelines [6]; MIPRO optimizes instructions and demonstrations for multi-stage programs [10].\nLangGraph | Long-running or branching workflows with typed state, checkpoints, retries, and human review | Graph APIs for stateful multi-actor apps [7]; agent surveys motivate planning, tools, and structure [17]; memory surveys motivate persistent state [21]; refl...\n3 Graph Anatomy and Repository Layout\nLangGraph models long-running stateful workflows as StateGraph objects with nodes, edges, conditional routing, subgraphs, and optional checkpointers for durable execution [7]. A developer moves control flow out of informal application code and into an inspectable graph: state is passed between nodes, edge functions decide the next step, and checkpoints can persist execution across failures, pauses, and human review.\n3.1 Core recipe parts\nA LangGraph recipe has four core parts, plus an optional design concern for auditability. Typed state is the durable record passed through the workflow, including user input, intermediate artifacts, route decisions, retry counts, and final outputs. Nodes are small functions that do one step, such as retrieving documents, validating SQL, scoring risk, or requesting review. Conditional edges are routing functions that turn state into the next step, such as execute, repair, retrieve_again, interrupt, or finalize. Persistence is a checkpointer when the workflow must survive a pause, process restart, approval delay, or background job boundary. A useful design concern, but not a separate runtime primitive claimed as exercised here, is keeping enough structured state and route history to reconstruct what happened after the fact.\nTable 3 summarizes how the three recipes in this paper instantiate those parts. Section 5 gives the code shape for branches, retry loops, interrupt points, and checkpoint/resume behavior.\n[Table 3 Workflow pathway recipe summary.]\nPathway | Nodes | Why graph it?\nSQL analytics | Schema lookup, SQL generation, validation, execution, summary | Validation and execution errors need explicit repair routes\nAgentic RAG | Question analysis, retrieval, document grading, answer generation, citation verification | Evidence quality should decide whether to answer, retrieve again, or clarify\nHITL policy review | Draft, risk score, interrupt, feedback, finalize | High-risk decisions need durable human review and resumable state\n3.2 Use cases and pattern coverage\nLangGraph is used in production-oriented LLM systems where workflows span multiple steps, tools, and approval gates. Table 4 summarizes representative use cases, the graph patterns they imply, and whether each pattern is exercised by the executable pathway examples. Rows marked No or Partial name adjacent patterns—customer support, multi-agent research, and session-spanning business-process management—that this guide references but does not implement as full recipes (Section 9).\n[Table 4 Representative LangGraph use cases and recipe coverage.]\nUse case | Typical graph pattern | Pathway example | Exercised\nSQL analytics | Generate–validate–execute–repair loop | SQL analytics | Yes\nAgentic RAG | Conditional retrieve–grade–answer | Agentic RAG | Yes\nPolicy / compliance review | Draft–risk score–interrupt–finalize | HITL policy \n\n=== LIMITATIONS ===\n9.2 Limitations\nThree executable recipes cover SQL repair, agentic RAG, and HITL policy review (Table 4). They deliberately omit multi-agent supervisor–worker subgraphs, customer-support escalation playbooks, and cross-session memory stores; those appear in Table 4 as adjacent use cases rather than demonstrated pathways. The code examples use typed in-graph state and, for HITL, an in-memory checkpointer suitable for local development; production deployments should swap in a durable checkpointer (for example SQLite or Postgres) when pause/resume must survive process restarts. We do not evaluate streaming UX, observability backends, deployment topology, or operational cost. Schema-first validation and DSPy-style prompt optimization can complement LangGraph inside individual nodes; combining stacks is noted in Section 8 but not shown as a fourth recipe.",
+  "source_quality": {
+    "heading": "heading",
+    "parserStatus": "degraded",
+    "source": "ar5iv",
+    "sourceFormat": "html",
+    "coverage": "incomplete",
+    "coverageStatus": "incomplete",
+    "missingSections": [
+      "experiments"
+    ],
+    "codeStatus": "not_found",
+    "codeUrls": [],
+    "htmlStatus": "ok",
+    "htmlSource": "ar5iv",
+    "htmlAttempts": [
+      {
+        "source": "ar5iv",
+        "status": "ok"
+      }
+    ],
+    "pdfFilledSections": [],
+    "warning": "Extraction incomplete: the HTML and the PDF did not expose all key sections. Missing sections may be outside the readable source window; this is not evidence that the paper lacks results."
+  },
+  "tables": [
+    {
+      "caption": "Decision table for when to use LangGraph.",
+      "label": "Table 1",
+      "rows": [
+        [
+          "Use LangGraph when",
+          "Why LangGraph helps",
+          "Use something simpler when"
+        ],
+        [
+          "The workflow must pause and resume, especially for human review or background work",
+          "Checkpointers and interrupts preserve state across a review, delay, failure, or process restart",
+          "Approval happens entirely outside the application and no in-graph resume is needed"
+        ],
+        [
+          "The next step depends on explicit state such as risk, evidence quality, validation status, or retry count",
+          "Conditional edges make route decisions inspectable instead of hiding them in prompt text or nested application logic",
+          "The process is a short linear call with no meaningful branch"
+        ],
+        [
+          "Failures require repair routes rather than a single error response",
+          "Retry budgets, error state, and repair nodes give failures a controlled path back into the workflow",
+          "A simple retry wrapper around one model or tool call solves the failure mode"
+        ],
+        [
+          "The team needs auditability for which branch ran and why",
+          "Node boundaries and shared state create a traceable decision record for debugging, review, or compliance",
+          "Final inputs and outputs are enough for the operational log"
+        ],
+        [
+          "Multiple model/tool calls must coordinate through shared durable state",
+          "A typed state object keeps intermediate artifacts, route decisions, and final outputs explicit across nodes",
+          "The task is primarily structured extraction, schema validation, or prompt/program optimization"
+        ]
+      ],
+      "section": "2.1 Decision flow"
+    },
+    {
+      "caption": "Alternatives to LangGraph by problem class. This is a selection guide, not an empirical ranking of frameworks.",
+      "label": "Table 2",
+      "rows": [
+        [
+          "Alternative",
+          "Better case than LangGraph",
+          "Research support"
+        ],
+        [
+          "Plain SDK / simple ReAct loop",
+          "Simple tool use or question answering without durable checkpoints, graph state, or human approval",
+          "Lightweight reason–act loops can work with prompting alone [19]."
+        ],
+        [
+          "Schema-first tools (e.g. PydanticAI-style validation)",
+          "Structured extraction, JSON output, form filling, and validation-heavy tasks",
+          "Schema compliance is a major task class [4]; scientific extraction produces useful structured records [3]; schema-first agents emphasize typed validation [12]."
+        ],
+        [
+          "DSPy",
+          "When the main problem is prompt/program optimization rather than workflow orchestration",
+          "Metric-guided compilation of LM pipelines [6]; MIPRO optimizes instructions and demonstrations for multi-stage programs [10]."
+        ],
+        [
+          "LangGraph",
+          "Long-running or branching workflows with typed state, checkpoints, retries, and human review",
+          "Graph APIs for stateful multi-actor apps [7]; agent surveys motivate planning, tools, and structure [17]; memory surveys motivate persistent state [21]; refl..."
+        ]
+      ],
+      "section": "2.2 Alternatives at a glance"
+    },
+    {
+      "caption": "Workflow pathway recipe summary.",
+      "label": "Table 3",
+      "rows": [
+        [
+          "Pathway",
+          "Nodes",
+          "Why graph it?"
+        ],
+        [
+          "SQL analytics",
+          "Schema lookup, SQL generation, validation, execution, summary",
+          "Validation and execution errors need explicit repair routes"
+        ],
+        [
+          "Agentic RAG",
+          "Question analysis, retrieval, document grading, answer generation, citation verification",
+          "Evidence quality should decide whether to answer, retrieve again, or clarify"
+        ],
+        [
+          "HITL policy review",
+          "Draft, risk score, interrupt, feedback, finalize",
+          "High-risk decisions need durable human review and resumable state"
+        ]
+      ],
+      "section": "3.1 Core recipe parts"
+    },
+    {
+      "caption": "Representative LangGraph use cases and recipe coverage.",
+      "label": "Table 4",
+      "rows": [
+        [
+          "Use case",
+          "Typical graph pattern",
+          "Pathway example",
+          "Exercised"
+        ],
+        [
+          "SQL analytics",
+          "Generate–validate–execute–repair loop",
+          "SQL analytics",
+          "Yes"
+        ],
+        [
+          "Agentic RAG",
+          "Conditional retrieve–grade–answer",
+          "Agentic RAG",
+          "Yes"
+        ],
+        [
+          "Policy / compliance review",
+          "Draft–risk score–interrupt–finalize",
+          "HITL policy review",
+          "Yes"
+        ],
+        [
+          "Customer support",
+          "Classify–retrieve–draft–escalate",
+          "—",
+          "No"
+        ],
+        [
+          "Multi-agent research",
+          "Supervisor–worker subgraphs",
+          "—",
+          "No"
+        ],
+        [
+          "Long-running BPM",
+          "Durable checkpoints across sessions",
+          "Partial (HITL)",
+          "Partial"
+        ]
+      ],
+      "section": "3.2 Use cases and pattern coverage"
+    },
+    {
+      "caption": "Recipe cards for the three LangGraph pathways.",
+      "label": "Table 5",
+      "rows": [
+        [
+          "Pathway",
+          "Key state fields",
+          "Critical routes",
+          "LangGraph justified when"
+        ],
+        [
+          "SQL analytics",
+          "sql, error, attempts, rows",
+          "Validation: retry or execute; execution: retry or summarize",
+          "Repair loops and auditability matter"
+        ],
+        [
+          "Agentic RAG",
+          "evidence_grade, citations, retries",
+          "Grade: retry or generate; verify: retry or finalize",
+          "Evidence gating is product behavior"
+        ],
+        [
+          "HITL review",
+          "risk_level, approved, decision_record",
+          "Risk: interrupt or finalize",
+          "Durable human gate is required"
+        ]
+      ],
+      "section": "4 Three Pathway Recipes"
+    }
+  ],
+  "references": [
+    {
+      "index": 1,
+      "text": "Agno (2026) Agno documentation. Note: https://docs.agno.com/Official documentation, accessed 2026-06-12 Cited by: §7.",
+      "title": "Agno documentation",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://docs.agno.com/"
+      ]
+    },
+    {
+      "index": 2,
+      "text": "CrewAI (2024) CrewAI documentation. Note: https://docs.crewai.com/Official documentation, accessed 2026-07-20 Cited by: §7.",
+      "title": "CrewAI documentation",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://docs.crewai.com/"
+      ]
+    },
+    {
+      "index": 3,
+      "text": "J. Dagdelen, A. Dunn, S. Lee, N. Walker, A. S. Rosen, G. Ceder, K. A. Persson, and A. Jain (2024) Structured information extraction from scientific text with large language models. Nature Communications 15 (1418). External Links: Document Cited by: §2.2, Table 2, §7.",
+      "title": "Structured information extraction from scientific text with large language models",
+      "arxiv_id": null,
+      "doi": "10.1038/s41467-024-45563-x",
+      "urls": [
+        "https://dx.doi.org/10.1038/s41467-024-45563-x"
+      ]
+    },
+    {
+      "index": 4,
+      "text": "S. Geng, H. Cooper, M. Moskal, S. Jenkins, J. Berman, N. Ranchin, R. West, E. Horvitz, and H. Nori (2025) JSONSchemaBench: a rigorous benchmark of structured outputs for language models. Note: Also titled “Generating Structured Outputs from Language Models: Benchmark and Studies” External Links: 2501.10868 Cited by: §2.2, Table 2, §7.",
+      "title": "Generating Structured Outputs from Language Models: Benchmark and Studies",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 5,
+      "text": "N. Guha, J. Nyarko, D. E. Ho, C. Ré, A. Chilton, A. Narayana, A. Chohlas-Wood, A. Peters, B. Waldon, D. N. Rockmore, D. Zambrano, D. Talisman, E. Hoque, F. Surani, F. Fagan, G. Sarfaty, G. M. Dickinson, H. Porat, J. Hegland, J. Wu, J. Nudell, J. Niklaus, J. Nay, J. H. Choi, K. Tobia, M. Hagan, M. Ma, M. Livermore, N. Rasumov-Rahe, N. Holzenberger, N. Kolt, P. Henderson, S. Rehaag, S. Goel, S. Gao, S. Williams, S. Gandhi, T. Zur, V. Iyer, and Z. Li (2023) LegalBench: a collaboratively built benchmark for measuring legal reasoning in large language models. In Advances in Neural Information Processing Systems, Note: Datasets and Benchmarks Track Cited by: §7.",
+      "title": "LegalBench: a collaboratively built benchmark for measuring legal reasoning in large language models",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 6,
+      "text": "O. Khattab, A. Singhvi, P. Maheshwari, Z. Zhang, K. Santhanam, S. Vardhamanan, S. Haq, A. Sharma, T. T. Joshi, H. Moazam, H. Miller, M. Zaharia, and C. Potts (2024) DSPy: compiling declarative language model calls into state-of-the-art pipelines. In International Conference on Learning Representations, Cited by: §2.2, Table 2, §7.",
+      "title": "DSPy: compiling declarative language model calls into state-of-the-art pipelines",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 7,
+      "text": "LangChain (2024) LangGraph: low-level orchestration framework for building stateful agents. Note: https://github.com/langchain-ai/langgraphSource repository; documentation at https://docs.langchain.com/oss/python/langgraph/overview. Accessed 2026-07-13 Cited by: §1, §2.2, Table 2, §3.2, §3, §7, §7.",
+      "title": "LangGraph: low-level orchestration framework for building stateful agents",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://github.com/langchain-ai/langgraph",
+        "https://docs.langchain.com/oss/python/langgraph/overview"
+      ]
+    },
+    {
+      "index": 8,
+      "text": "P. Lewis, E. Perez, A. Piktus, F. Petroni, V. Karpukhin, N. Goyal, H. Küttler, M. Lewis, W. Yih, T. Rocktäschel, S. Riedel, and D. Kiela (2020) Retrieval-augmented generation for knowledge-intensive NLP tasks. NeurIPS. Cited by: §3.2, §7.",
+      "title": "Retrieval-augmented generation for knowledge-intensive NLP tasks",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 9,
+      "text": "J. Li, B. Hui, G. Qu, J. Yang, B. Li, B. Li, B. Wang, B. Qin, R. Cao, R. Geng, et al. (2023) Can LLM already serve as a database interface? a BIg bench for large-scale database grounded text-to-SQL evaluation. In Advances in Neural Information Processing Systems, Note: Datasets and Benchmarks Track Cited by: §7.",
+      "title": "Can LLM already serve as a database interface?",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 10,
+      "text": "K. Opsahl-Ong, M. J. Ryan, J. Purtell, D. Broman, C. Potts, M. Zaharia, and O. Khattab (2024) Optimizing instructions and demonstrations for multi-stage language model programs. External Links: 2406.11695 Cited by: §2.2, Table 2, §7.",
+      "title": "Optimizing instructions and demonstrations for multi-stage language model programs",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 11,
+      "text": "J. S. Park, J. C. O’Brien, C. J. Cai, M. R. Morris, P. Liang, and M. S. Bernstein (2023) Generative agents: interactive simulacra of human behavior. UIST. Cited by: §7.",
+      "title": "Generative agents: interactive simulacra of human behavior",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 12,
+      "text": "Pydantic (2026) PydanticAI documentation. Note: https://pydantic.dev/docs/ai/overview/Official documentation, accessed 2026-06-12 Cited by: §2.2, Table 2, §7.",
+      "title": "PydanticAI documentation",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://pydantic.dev/docs/ai/overview/"
+      ]
+    },
+    {
+      "index": 13,
+      "text": "T. Schick, J. Dwivedi-Yu, R. Dessí, R. Raileanu, M. Lomeli, E. Hambro, L. Zettlemoyer, N. Cancedda, and T. Scialom (2023) Toolformer: language models can teach themselves to use tools. NeurIPS. Cited by: §7.",
+      "title": "Toolformer: language models can teach themselves to use tools",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 14,
+      "text": "N. Shinn, F. Cassano, E. Berman, A. Gopinath, K. Narasimhan, and S. Yao (2023) Reflexion: language agents with verbal reinforcement learning. NeurIPS. Cited by: Table 2, §7.",
+      "title": "Reflexion: language agents with verbal reinforcement learning",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 15,
+      "text": "Temporal Technologies (2024) Temporal documentation. Note: https://docs.temporal.io/Official documentation, accessed 2026-07-20 Cited by: §7.",
+      "title": "Temporal documentation",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": [
+        "https://docs.temporal.io/"
+      ]
+    },
+    {
+      "index": 16,
+      "text": "N. Thakur, N. Reimers, A. Rücklé, A. Srivastava, and I. Gurevych (2021) BEIR: a heterogeneous benchmark for zero-shot evaluation of information retrieval models. NeurIPS Datasets and Benchmarks. Cited by: §7.",
+      "title": "BEIR: a heterogeneous benchmark for zero-shot evaluation of information retrieval models",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 17,
+      "text": "L. Wang, C. Ma, X. Feng, Z. Zhang, H. Yang, J. Zhang, Z. Chen, J. Tang, X. Chen, Y. Lin, W. X. Zhao, Z. Wei, and J. Wen (2023) A survey on large language model based autonomous agents. External Links: 2308.11432 Cited by: §2.2, Table 2, §7, §7.",
+      "title": "A survey on large language model based autonomous agents",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 18,
+      "text": "Q. Wu, G. Bansal, C. Zhang, Y. Bekerman, Z. Zhang, et al. (2023) AutoGen: enabling next-gen LLM applications via multi-agent conversation. External Links: 2308.08155 Cited by: §7.",
+      "title": "AutoGen: enabling next-gen LLM applications via multi-agent conversation",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 19,
+      "text": "S. Yao, J. Zhao, D. Yu, N. Du, I. Shafran, K. Narasimhan, and Y. Cao (2023) ReAct: synergizing reasoning and acting in language models. In International Conference on Learning Representations, Cited by: §2.2, Table 2, §3.2, §7, §7.",
+      "title": "ReAct: synergizing reasoning and acting in language models",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 20,
+      "text": "T. Yu, R. Zhang, K. Yang, M. Yasunaga, D. Wang, Z. Li, J. Ma, I. Li, Q. Yao, S. Roman, Z. Zhang, and D. Radev (2018) Spider: a large-scale human-labeled dataset for complex and cross-domain semantic parsing and text-to-SQL task. EMNLP. Cited by: §3.2, §7.",
+      "title": "Spider: a large-scale human-labeled dataset for complex and cross-domain semantic parsing and text-to-SQL task",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 21,
+      "text": "Z. Zhang, X. Bo, C. Ma, R. Li, X. Chen, Q. Dai, J. Zhu, Z. Dong, and J. Wen (2024) A survey on the memory mechanism of large language model based agents. External Links: 2404.13501 Cited by: §2.2, Table 2, §7, §7.",
+      "title": "A survey on the memory mechanism of large language model based agents",
+      "arxiv_id": null,
+      "doi": null,
+      "urls": []
+    },
+    {
+      "index": 22,
+      "text": "V. Zhong, C. Xiong, and R. Socher (2017) Seq2SQL: generating structured queries from natural language using reinforcement learning. arXiv preprint arXiv:1709.00103. Cited by: §7.",
+      "title": "Seq2SQL: generating structured queries from natural language using reinforcement learning",
+      "arxiv_id": "1709.00103",
+      "doi": null,
+      "urls": []
+    }
+  ],
+  "repo_links": [
+    {
+      "url": "https://github.com/langchain-ai/langgraph",
+      "kind": "github",
+      "context": "LangGraph: low-level orchestration framework for building stateful agents. Note: https://github.com/langchain-ai/langgraph Source repository; documentation at",
+      "in_bibliography": true,
+      "is_primary_candidate": false
+    }
+  ]
+}

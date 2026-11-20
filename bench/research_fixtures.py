@@ -31,7 +31,32 @@ class FixtureModel:
         schema=request.get("schema",{}).get("title")
         data=request.get("data",{})
         self.calls.append(schema)
-        if schema=="ResearchPlan":output={"subquestions":["memory methods"],"queries":["agent memory"]}
+        if schema=="ChatAnswer":output={"answer":"Harness điều phối lời gọi mô hình, công cụ và trạng thái của agent."}
+        elif schema == "ConceptExplanation":
+            output = {
+                "definition": "Harness điều phối lời gọi mô hình, công cụ và trạng thái của agent. Đây là lớp thực thi bao quanh LLM.",
+                "components": [
+                    "**Vòng điều phối** nhận hành động do LLM đề xuất và quyết định có tiếp tục hay dừng.",
+                    "**Lớp công cụ** kiểm tra đối số và quyền trước khi thực thi một thao tác.",
+                    "**Trạng thái** lưu mục tiêu và kết quả công cụ để mô hình tiếp tục đúng chỗ.",
+                ],
+                "workflow": "Harness gửi yêu cầu và công cụ khả dụng cho LLM. Khi LLM đề xuất hành động, harness thực thi rồi đưa kết quả trở lại mô hình.",
+                "example": "Agent tra đơn hàng gọi `get_order`. Nếu API hết thời gian chờ, harness thử lại một lần rồi báo rõ khi vẫn chưa lấy được dữ liệu.",
+                "applications": "Giới hạn quyền và số lượt gọi giúp agent xử lý lỗi có kiểm soát và giảm chi phí khi một bước liên tục thất bại.",
+            }
+            if "react" in data["question"].casefold():
+                output = {
+                    "definition": "ReAct đan xen suy luận và hành động để agent cập nhật quyết định dựa trên thông tin mới.",
+                    "components": [
+                        "**Suy luận** giúp mô hình chọn bước tiếp theo dựa trên thông tin đang có.",
+                        "**Hành động** cho phép agent gọi công cụ tra cứu khi thiếu dữ kiện.",
+                        "**Quan sát** đưa kết quả công cụ trở lại ngữ cảnh của mô hình.",
+                    ],
+                    "workflow": "Agent chọn một hành động, đọc kết quả rồi quyết định tiếp tục tra cứu hay trả lời.",
+                    "example": "Khi kết quả tìm kiếm mơ hồ, agent tra cứu lại bằng từ khóa cụ thể hơn.",
+                    "applications": "Agent hỏi đáp có thể kiểm tra dữ kiện qua nguồn ngoài trước khi trả lời.",
+                }
+        elif schema=="ResearchPlan":output={"subquestions":["memory methods"],"queries":["agent memory"]}
         elif schema=="PlanPatch":output={"queries":[],"reason":"No further strategy"}
         elif schema=="CandidateScores":output={"scores":[{"paper_id":p["paper_id"],"score":.9,"subquestions":[0],"reason":"Relevant"} for p in data["candidates"]]}
         elif schema=="AnalysisOutput":
@@ -39,7 +64,7 @@ class FixtureModel:
             table=next((e for e in packet["evidence"] if "table_id" in e),None)
             output={"problem":"Memory","method":"Retrieval","result":"90","limitation":"Limited scope","claims":[]}
             if table:output["claims"]=[{"statement":"Method A achieves 90 percent Accuracy on Dataset X test split.","evidence_refs":[table["ref"]],
-                "facts":{"method":"Method A","benchmark":"Dataset Z" if self.wrong else "Dataset X","baseline":"Baseline C" if self.wrong else "Baseline B","metric":"Accuracy","unit":"percent","split":"test split"}}]
+                "facts":{"method":"Method A","benchmark":"Dataset Z" if self.wrong else "Dataset X","baseline":"Baseline C" if self.wrong else "Baseline B","metric":"Accuracy","unit":"percent","split":"test split","method_value":"90"}}]
         elif schema=="ReviewOutput":
             output={"verdicts":[{"claim_ref":c["ref"],"verdict":"supported","reason":"Matches source"} for c in data["claims"]],
                     "requested_sections":["setup"] if self.request_repair else []}

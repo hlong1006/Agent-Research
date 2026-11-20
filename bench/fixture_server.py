@@ -40,6 +40,8 @@ class UIModel(FixtureModel):
 class UISearch(SearchFixture):
     def search(self,query,*,limit,**kwargs):
         result=super().search(query,limit=limit,**kwargs)
+        if "react" in normalize(query).split():
+            return result.model_copy(update={"status":"not_found","data":[]})
         label="Multi-agent" if "multi agent" in normalize(query) else "Transformer"
         return result.model_copy(update={"data":[{**p,"title":f"{label} fixture paper {i+1}"} for i,p in enumerate(result.data)]})
 

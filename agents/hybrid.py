@@ -112,7 +112,7 @@ class HybridEngine:
         registry.register(Handler(kind=kind,modes=frozenset({mode}),output_schema=schema,
             code=(lambda t,ctx:ctx.call_tool("__operation",{}) if "__operation" in tools else code()) if code else None,
             build_request=lambda t:request,allowed_tools=frozenset(tools)))
-        node={"manager":"router","discovery":"search_papers","analyst":"write_notes","reviewer":"eval_search","synthesis":"summarize","runtime":"read_paper"}[role]
+        node="answer_chat" if kind=="chat_answer" else {"manager":"router","discovery":"search_papers","analyst":"write_notes","reviewer":"eval_search","synthesis":"summarize","runtime":"read_paper"}[role]
         self.callback(node,{"trace_logs":[f"[{node}] {kind}: {mode.value}"]})
         scheduler=Scheduler(self.store,registry,model=self.model,tools=tools)
         result=scheduler.run_task(task.task_id)
@@ -195,10 +195,12 @@ class HybridEngine:
             if output and len(group)==len(output.verdicts) and set(group)=={c.ref for c in items}:
                 verdicts.update(group);requested.extend(output.requested_sections)
                 producers.update({c.ref:stable_id(self.run_id+f"{key}-group-{index}") for c in items})
+            elif output:
+                execution_gaps.append("Review failed: INVALID_OUTPUT_SCHEMA")
         accepted=[]; reviews=[]; gaps=list(execution_gaps)
         for claim in claims:
             verdict=verdicts.get(claim.ref)
-            status=verdict.verdict if verdict else "insufficient_evidence"
+            status=verdict.verdict if verdict else "unverified"
             if not all(checks[claim.ref].values()): status="contradicted"
             if claim.structured_facts.get("_concept_facet"):
                 scope_ok=bool(verdict and verdict.concept_scope_supported is True)
@@ -210,7 +212,7 @@ class HybridEngine:
             self.store.put_review(review);reviews.append(review)
             if claim.ref in producers:self.store.bind("producer:"+self.run_id+":"+review.ref,{"task_id":producers[claim.ref]})
             if status=="supported": accepted.append(claim)
-            else:gaps.append(f"{claim.ref}: {status}")
+            elif status!="unverified":gaps.append(f"{claim.ref}: {status}")
         return accepted,reviews,gaps,list(dict.fromkeys(requested))
 
     def _persist_claims(self,output,packet,*,paper_id,key):
@@ -249,7 +251,7 @@ class HybridEngine:
         cache_key=digest(canonical_json([self.query,source.ref,parsed.ref,parsed.representation_hash,
             getattr(self.model,"model","fixture"),getattr(self.model,"temperature",None),self.needs_concept,
             AnalysisOutput.model_json_schema(),ReviewOutput.model_json_schema(),paper.paper_id in self.foundation_paper_ids,
-            "verified-analysis-v7-instructional-overview"]).encode())
+            "verified-analysis-v8-chat-benchmarks"]).encode())
         cached=self.store.binding("verified-analysis:"+cache_key) if self.strategy!="fixed" else None
         if cached:
             try:
@@ -313,6 +315,7 @@ class HybridEngine:
                 "Do not substitute an adjacent concept, a model-scale finding or a benchmark result for the requested definition."
             )
         instruction+="facts keys: benchmark, metric, method, baseline, split, unit, method_value, baseline_value; omit unknowns. Missing context must be listed, not invented."
+        instruction+=" Include a small number of representative benchmark results when relevant and supported. Set method_value to the reported score and pair any baseline value with its named baseline in the same verified setup."
         output,artifact,analysis_task=self._task("analyze-"+paper.paper_id,"analyst","analyze",AnalysisOutput,
             instruction=instruction,data={"question":self.query,"conceptual_explanation":self.needs_concept,
                 "canonical_foundation":paper.paper_id in self.foundation_paper_ids,"paper_title":paper.title,"packet":packet},refs=(parsed.ref,))
@@ -426,18 +429,30 @@ class HybridEngine:
         prior=self.store.binding("input:"+run_id)
         if prior and prior["fingerprint"]!=fingerprint:raise StoreError("Cannot change inputs of an existing run")
         self.store.bind("input:"+run_id,{"fingerprint":fingerprint})
+        previous_chat = self.store.binding("chat:" + run_id)
+        if previous_chat:
+            return previous_chat
         self.check_running()
         papers=list(initial.get("selected_papers") or [])
         papers=[p if isinstance(p,PaperItem) else PaperItem.model_validate(p) for p in papers]
         raw=initial.get("raw_inputs") or []
+        if not raw and not papers:
+            from nodes.router import _arxiv_ids_in_text
+            raw = _arxiv_ids_in_text(self.query)
         from services.concept_explanation import requested
         self.needs_concept=requested(self.query,direct=bool(raw or papers))
         discovery_state={}
         preferred_foundation_id=None
+        harness_scope = False
         if not papers and raw:
             from nodes.router import router_node
             papers=router_node({**initial,"raw_inputs":raw})["selected_papers"]
         followup=None if raw else self._followup_context(initial)
+        from services.conversation_routing import requests_explanation, requests_papers
+        paper_request = requests_papers(self.query)
+        mixed_request = paper_request and requests_explanation(self.query) and not raw and not papers
+        if not raw and not papers and not paper_request:
+            return self._answer_chat(initial, followup)
         if followup:
             papers=[a["paper"] for a in followup]
             self.needs_concept=requested(self.query,direct=True)
@@ -448,7 +463,16 @@ class HybridEngine:
                 {"query":self.query,"subquestions":[self.query],"candidates":[{"paper_id":p.paper_id,"title":p.title,"abstract":p.summary} for p in papers]})
         if not papers:
             from services.discovery import Discovery,ArxivSearch,LocalSearch,OpenAlexSearch
-            plan=self.model_task("plan","manager",ResearchPlan,
+            from services.foundation_sources import known_foundation
+            from services.research_scope import ResearchSearchError, agent_harness_plan, is_agent_harness
+
+            harness_scope = is_agent_harness(self.query)
+            primary = known_foundation(self.query) if self.needs_concept else None
+            planning_warning = None
+            if harness_scope:
+                plan, _, _ = self._task("plan", "manager", "plan", ResearchPlan, code=agent_harness_plan)
+            else:
+                plan = self.model_task("plan","manager",ResearchPlan,
                 "Plan a bounded literature review. Give focused subquestions and short executable search queries. "
                 "For broad architecture-and-applications requests, cover foundational architecture and distinct application areas rather than narrowing to one popular variant. "
                 "Use a title field query for a named foundational paper and separate concise topical queries; avoid filler such as 'paper analysis'. "
@@ -456,17 +480,28 @@ class HybridEngine:
                 "that explains definition, components and data flow. Applications alone do not meet this objective. "
                 "In foundations name at most two original/tutorial sources. Include arxiv_id only when confidently known; "
                 "otherwise leave it null and use a quoted exact-title query. Source metadata will independently verify the hint; never invent an id. "
-                "Do not change user scope or invent papers.",{"query":self.query,"conceptual_explanation":self.needs_concept})
-            if plan is None:raise StoreError("Planning unavailable; check provider configuration")
+                "Use the supplied foundation hint, if present, to disambiguate the topic and plan additional queries "
+                "for the user's specific application questions. Do not change user scope or invent papers.",
+                {"query":self.query,"conceptual_explanation":self.needs_concept,
+                 "foundation_hint":primary.model_dump(mode="json") if primary else None})
+            if plan is None:
+                result = self.store.result(stable_id(self.run_id + "plan"))
+                if not result or result.error_code != "INVALID_OUTPUT_SCHEMA":
+                    if mixed_request:
+                        answer = self._partial_research_answer(initial, planning_failed=True)
+                        if answer is not None:
+                            return answer
+                    raise ResearchSearchError("PLAN_UNAVAILABLE")
+                self.check_running()
+                plan = ResearchPlan(subquestions=[self.query], queries=[self.query])
+                planning_warning = "Kế hoạch từ mô hình không hợp lệ. Hệ thống đã tìm theo truy vấn gốc."
             tools=self.search_tools if self.search_tools is not None else [LocalSearch(),ArxivSearch(),OpenAlexSearch()]
-            from services.foundation_sources import known_foundation
-            primary = known_foundation(self.query) if self.needs_concept else None
             preferred_foundation_id = re.sub(r"v\d+$", "", primary.arxiv_id) if primary else None
             foundations = [primary] if primary else plan.foundations
             discovery = Discovery(self, tools)
             selected,discovery_state=discovery.run(self.query,plan.subquestions,plan.queries,select=self.max_papers,
                 foundations=foundations,preferred_foundation_id=preferred_foundation_id)
-            if (discovery_state.get("coverage",0)<1 or discovery_state.get("foundation_missing")) and selected:
+            if not harness_scope and not planning_warning and (discovery_state.get("coverage",0)<1 or discovery_state.get("foundation_missing")) and selected:
                 from agents.contracts import PlanPatch
                 patch=self.model_task("manager-replan-1","manager",PlanPatch,
                     "Coverage is incomplete. Propose at most three scoped queries for uncovered questions; empty queries if no useful strategy remains. Do not broaden beyond user objective.",
@@ -476,7 +511,14 @@ class HybridEngine:
                     selected,discovery_state=discovery.run(self.query,plan.subquestions,patch.queries,rounds=1,select=self.max_papers,
                         foundations=foundations,preferred_foundation_id=preferred_foundation_id)
             papers=[c.paper() for c in selected]
-            if not papers:raise StoreError("No suitable papers found within search budget")
+            if not papers:
+                if mixed_request:
+                    answer = self._partial_research_answer(initial, source_issue=bool(discovery_state.get("warnings")))
+                    if answer is not None:
+                        return answer
+                raise ResearchSearchError("No suitable papers found within search budget")
+            if planning_warning:
+                discovery_state = {**discovery_state, "warnings":[*discovery_state.get("warnings", []), planning_warning]}
         unique={}
         for item in papers:
             version=re.search(r"v\d+$",item.arxiv_id or "")
@@ -490,6 +532,10 @@ class HybridEngine:
         if not followup:
             pending = papers[:self.max_papers]
             foundation = next((p for p in pending if self.needs_concept and p.paper_id in self.foundation_paper_ids), None)
+            if foundation is None and self.needs_concept and harness_scope:
+                # Check the most relevant available source before secondary
+                # analyses can reserve the budget for its review.
+                foundation = pending[0]
             def failed(paper):
                 self.check_running()
                 return {"paper":paper,"claims":[],"reviews":[],"gaps":["Paper acquisition/analysis failed"],"source":None}
@@ -551,11 +597,14 @@ class HybridEngine:
                     self.store.bind("producer:"+run_id+":"+claim.ref,{"task_id":stable_id(run_id+"synthesis")})
                 accepted,new_reviews,new_gaps,_=self._review("review-synthesis",new)
                 blocks=accepted;reviews += [r for r in new_reviews if r.semantic_verdict=="supported"];gaps+=synthesis.gaps+new_gaps
+        overview = None
         if self.needs_concept:
             from services.concept_explanation import missing,execution_problem
             absent=missing([*blocks,*claims])
             if absent:
                 gaps.append("Concept explanation not evaluated: analysis/review execution failed" if execution_problem(gaps) and not claims else "Concept explanation incomplete: "+", ".join(absent))
+                if mixed_request:
+                    overview = self._chat_markdown(initial, None, research_overview=True)
         self.check_running()
         # Final gate rechecks every factual statement and exact reviewed version.
         review_map={r.claim_ref:r for r in reviews}
@@ -570,6 +619,13 @@ class HybridEngine:
         report_id="hybrid_"+run_id+".md"
         from services.research_presentation import answer_summary
         summary=answer_summary(analyses,blocks,gaps,report_id,followup=bool(followup),query=self.query,concept_required=self.needs_concept)
+        if overview:
+            vietnamese = self._chat_is_vietnamese()
+            summary["lead"] = ("Phần giải thích chung dựa trên kiến thức của mô hình."
+                               if vietnamese else "General explanation based on model knowledge.")
+            summary["blocks"].insert(0, {"type":"generalExplanation",
+                "heading":"Giải thích khái niệm" if vietnamese else "Concept explanation",
+                "items":overview.split("\n\n")})
         lead=summary["lead"]
         state={"intent":"followup" if followup else "direct_read" if raw or initial.get("selected_papers") else "search","status":"degraded" if gaps else "success",
                "selected_papers":[a["paper"].model_dump(mode="json") for a in analyses],"final_report":report,"report_id":report_id,
@@ -579,6 +635,96 @@ class HybridEngine:
         artifact=Artifact(artifact_id=stable_id(run_id+"published"),run_id=run_id,kind="PublishedReport",quality="accepted",
             input_refs=tuple(r.ref for r in reviews),payload={"markdown":report,"claims":[c.ref for c in claims+blocks],"gaps":gaps})
         self.store.publish(artifact,report_id,state,partial=bool(gaps));self._materialize(report_id,report)
+        return state
+
+    def _chat_is_vietnamese(self):
+        from text_utils import detect_response_language
+        return detect_response_language(self.query) == "Vietnamese"
+
+    def _chat_markdown(self, initial, followup, *, research_overview=False):
+        from agents.contracts import ChatAnswer, ConceptExplanation
+        from services.conversation_routing import normalize, wants_concept_explanation
+        from services.research_scope import is_agent_harness
+
+        prior_claims = [
+            {"paper": group["paper"].title, "statement": claim.statement}
+            for group in (followup or []) for claim in group["claims"]
+        ]
+        instruction = (
+            "Answer the current question directly in the user's language. Address each requested part. "
+            "Use prior context only when it is relevant. If asked about a prior report, use the supplied verified findings. "
+            "Use readable Markdown. Do not invent citations, tool results or experimental numbers. "
+        )
+        if is_agent_harness(self.query) and not re.search(
+            r"\b(?:evaluation harness|eval harness|test harness|harness danh gia|harness kiem thu)\b",
+            normalize(self.query),
+        ):
+            instruction += (
+                "Interpret harness as the execution layer around a language model that runs an agent. "
+                "An evaluation harness is a separate setup for measuring behavior. If relevant, make that distinction briefly. "
+                "Explain the roles of the model and action loop, tool execution and permissions, context and state, "
+                "and stop conditions or recovery. Use a concrete example showing how the harness handles a tool failure. "
+            )
+        if research_overview:
+            instruction += (
+                "Address only the requested explanation and applications. Explain the mechanism step by step "
+                "and give one concrete example. Leave the paper search to the research workflow. "
+                "Do not list papers, citations, links, or experimental findings. "
+            )
+        detailed = wants_concept_explanation(self.query) or research_overview
+        if detailed:
+            instruction += (
+                "Fill definition, components, workflow, example, and applications. "
+                "Explain what each named component does and why it is needed. Describe the ordered flow from request to output. "
+                "Walk through a concrete example with inputs, actions, results, and a decision. "
+                "Explain practical improvements and tradeoffs. Use prose and examples, not compressed labels. "
+                "Include 3 to 8 distinct component descriptions. Keep each field free of its own heading. "
+            )
+        answer, _, _ = self._task(
+            "concept-overview" if research_overview else "chat-answer", "runtime",
+            "chat_answer", ConceptExplanation if detailed else ChatAnswer,
+            instruction=instruction,
+            data={"question": self.query, "verified_findings": prior_claims,
+                  "conversation_context": str(initial.get("conversation_context") or "")[:6000]},
+        )
+        if answer is None:
+            return None
+        return answer.markdown(vietnamese=self._chat_is_vietnamese()) if detailed else answer.answer
+
+    def _partial_research_answer(self, initial, *, planning_failed=False, source_issue=False):
+        self.check_running()
+        overview = self._chat_markdown(initial, None, research_overview=True)
+        if overview is None:
+            return None
+        if self._chat_is_vietnamese():
+            label = "Phần giải thích chung dựa trên kiến thức của mô hình."
+            heading = "Paper liên quan"
+            note = ("Chưa lập được kế hoạch tìm paper trong lượt này." if planning_failed
+                    else "Chưa tìm được paper phù hợp trong phạm vi tìm kiếm của lượt này.")
+            if source_issue:
+                note += " Có lỗi khi truy cập nguồn tìm kiếm."
+        else:
+            label = "General explanation based on model knowledge."
+            heading = "Related papers"
+            note = ("The paper search could not be planned for this run." if planning_failed
+                    else "No matching papers were found within this run's search scope.")
+            if source_issue:
+                note += " A search source could not be reached or verified."
+        state = {"intent":"chat", "status":"degraded", "domain_status":"partial",
+                 "chat_answer":f"{label}\n\n{overview}\n\n### {heading}\n\n{note}",
+                 "selected_papers":[], "hybrid_run_id":self.run_id, "error_logs":[],
+                 "trace_logs":["[answer_chat] Explanation ready; paper search incomplete"]}
+        self.store.complete_chat(self.run_id, state, partial=True)
+        return state
+
+    def _answer_chat(self, initial, followup):
+        markdown = self._chat_markdown(initial, followup)
+        if markdown is None:
+            raise StoreError("Chat answer unavailable")
+        state = {"intent":"chat", "status":"success", "chat_answer":markdown,
+                 "selected_papers":[], "hybrid_run_id":self.run_id, "error_logs":[],
+                 "trace_logs":["[answer_chat] Answer ready"]}
+        self.store.complete_chat(self.run_id, state)
         return state
 
     @staticmethod
@@ -675,7 +821,8 @@ class HybridGraph:
         def work():
             try:
                 self.state=self.engine.run(initial,config["configurable"]["thread_id"])
-                events.put({"final_report":self.state})
+                node = "answer_chat" if self.state.get("intent") == "chat" else "final_report"
+                events.put({node:self.state})
             except Exception as exc:events.put(exc)
             finally:events.put(done)
         thread=threading.Thread(target=work,daemon=True);thread.start()

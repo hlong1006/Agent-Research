@@ -32,6 +32,10 @@ def test_topic_overview_uses_synthesis_and_per_paper_sections_through_api_projec
     assert summary["paper"]=={}
     assert "supplied evidence describes retrieval-based memory" in summary["lead"]
     assert not summary["lead"].startswith("Method A achieves")
+    benchmarks=next(b["rows"] for b in summary["blocks"] if b["type"]=="benchmarks")
+    assert len(benchmarks)==2
+    assert all((r["benchmark"],r["metric"],r["method_value"])==("Dataset X","Accuracy","90") for r in benchmarks)
+    assert all(not r["baseline"] for r in benchmarks)  # a name alone does not establish a baseline value
     cards=next(b["items"] for b in summary["blocks"] if b["type"]=="paperCards")
     assert len(cards)==2 and all(c["expanded"] for c in cards)
     for card in cards:
@@ -55,6 +59,12 @@ def test_rejected_overview_claims_never_leak_into_card_or_report(setup):
     result=engine(store,Rejects()).run({"selected_papers":[paper()]},"reject_overview")
     assert not any(b.get("heading")=="Phương pháp và đóng góp" for b in result["answer_summary"]["blocks"])
     assert "Method A uses retrieval." not in result["final_report"]
+
+
+def test_wrong_benchmark_never_appears_in_chat_table(setup):
+    store,_=setup
+    result=engine(store,FixtureModel(wrong=True)).run({"selected_papers":[paper()]},"wrong_benchmark")
+    assert not any(b["type"]=="benchmarks" for b in result["answer_summary"]["blocks"])
 
 
 def test_discovery_scores_all_batches_before_stopping(setup):
@@ -105,7 +115,7 @@ def test_explicit_vietnamese_paper_request_is_new_search_not_old_report_followup
 
 @pytest.mark.parametrize("query",[
     "cho tôi tổng quát lý thuyết về transformer và các paper ứng dụng transformer",
-    "multi-agent là gì?",
+    "tìm paper về multi-agent",
 ])
 def test_report_history_cannot_turn_a_new_objective_into_a_followup(setup,query):
     store,_=setup

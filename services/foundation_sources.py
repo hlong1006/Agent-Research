@@ -15,10 +15,18 @@ def known_foundation(query):
 
     # Only bibliographic identity is curated. The resolver checks the source
     # and the reader and reviewer still produce the explanation.
-    if re.search(r"\bchain of thought\b", normalize(query)):
+    text = normalize(query)
+    if re.search(r"\bchain of thought\b", text):
         return FoundationSource(
             title="Chain-of-Thought Prompting Elicits Reasoning in Large Language Models",
             arxiv_id="2201.11903v6",
+        )
+    if re.search(r"\breact\b", text) and re.search(
+        r"\b(?:agents?|llms?|language models?|mo hinh ngon ngu|reasoning and acting)\b", text
+    ):
+        return FoundationSource(
+            title="ReAct: Synergizing Reasoning and Acting in Language Models",
+            arxiv_id="2210.03629",
         )
     return None
 
