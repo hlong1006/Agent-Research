@@ -154,8 +154,11 @@ python main.py --inputs "1706.03762" "2005.14165"
 
 ## Kiểm thử
 
+Bộ kiểm thử Python đầy đủ và bước kiểm tra tài liệu chạy trên máy có `tests/` và `docs/`. Hai thư mục này được giữ local.
+
 ```bash
 .venv/bin/python -m pytest -q
+.venv/bin/python -m bench.check_docs
 
 cd frontend
 npm run typecheck
@@ -163,6 +166,8 @@ npm run build
 ```
 
 Backend tests dùng fake graph để kiểm event order/reconnect, single-run gate, upload validation, DTO masking, report traversal và Z.AI JSON validation.
+
+GitHub Actions cài dependencies và chạy benchmark backend offline trên Python 3.12 và 3.14. Benchmark dùng dữ liệu giả lập của repo để kiểm tra cả ba chế độ `legacy`, `fixed` và `hybrid`. Workflow cũng chạy build và test trình duyệt cho frontend.
 
 ## Cấu trúc chính
 
