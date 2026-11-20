@@ -5,8 +5,7 @@ __pycache__/
 tmp/
 .env
 .env.local
-data/hybrid/
-data/threads/
+data/*
 frontend/node_modules/
 frontend/dist/
 frontend/*.tsbuildinfo
