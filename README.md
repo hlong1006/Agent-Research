@@ -1,184 +1,132 @@
 # Research Scout
 
-## Hybrid multi-agent runtime
+Trợ lý nghiên cứu khoa học dạng chat. Hỏi một khái niệm, tìm bài báo theo chủ đề hoặc gửi arXiv ID, URL arXiv hay PDF để đọc trực tiếp. Kết quả có thể gồm giải thích, tổng quan từng paper, benchmark có bằng chứng và báo cáo Markdown.
 
-[Bộ tài liệu kiến trúc và lộ trình triển khai](docs/multi-agent/README.md) mô tả
-Hierarchical Multi-Agent Research System với execution policy chọn code, một LLM
-call hoặc agent loop cho từng task. Tài liệu gồm data contracts, thiết kế agent,
-runtime/API/UI, milestone và tiêu chí nghiệm thu. M1–M6 hiện có mã tích hợp qua
-`RESEARCH_ENGINE=hybrid`; M7 có test/benchmark/CI, còn mở gate chất lượng và hiệu
-suất trên tập paper thật. Xem [kiến trúc đã triển khai và cách chạy](docs/multi-agent/10-hybrid-local-v1.md)
-và [bằng chứng kiểm tra](docs/multi-agent/11-validation-results.md).
+**React + TypeScript** · **FastAPI + SSE** · **Gemini** · **SQLite**
 
-Hybrid dùng code cho acquisition/validation/rendering, single LLM cho extraction,
-review và synthesis; chỉ mở agent loop khi phải chọn hướng đọc. Direct paper bỏ
-Discovery/Manager. SQLite lưu task/evidence/event; UI hỗ trợ reload, cancel,
-continuation và evidence viewer. Live gateway hiện dùng Gemini, local single-user.
-Không cần API key để chạy demo runtime/offline tests:
+## Bạn có thể hỏi gì?
 
-```powershell
-python -m bench.runtime_demo --out tmp/runtime-demo
+| Nhu cầu | Ví dụ | Kết quả |
+| --- | --- | --- |
+| Giải thích khái niệm | “ReAct là gì và hoạt động thế nào trong LLM Agent?” | Câu trả lời trực tiếp trong chat. |
+| Giải thích và tìm paper | “Giải thích ReAct, cho ví dụ ứng dụng và tìm các paper liên quan.” | Phần giải thích và phần paper. Nếu tìm kiếm thất bại, chat vẫn có thể trả phần giải thích và báo rõ mục paper còn thiếu. |
+| Tìm paper theo chủ đề | “Tìm paper về Transformer và các ứng dụng trong thị giác máy tính.” | Tổng quan chủ đề, đóng góp từng bài và bảng đối chiếu khi có đủ dữ liệu. |
+| Đọc paper trực tiếp | Gửi `1706.03762`, URL arXiv hoặc tải PDF lên. | Phân tích theo vấn đề, phương pháp, kết quả và giới hạn. Có thể mở bằng chứng và tải báo cáo đã xuất bản. |
+
+## Kiến trúc hybrid
+
+```mermaid
+flowchart TD
+    UI["React · Chat, tiến độ, bằng chứng"] --> API["FastAPI · Thread, run, SSE"]
+    API --> Route{"Loại yêu cầu"}
+    Route -->|"Hỏi đáp"| Chat["Trả lời chat"]
+    Route -->|"Paper được cung cấp"| Analyst["Paper Analyst"]
+    Route -->|"Tìm paper theo chủ đề"| Manager["Research Manager"]
+    Manager --> Discovery["Discovery · arXiv, chỉ mục local, OpenAlex"]
+    Discovery --> Analyst
+    Analyst --> Review["Evidence Reviewer"]
+    Review -->|"Cần bổ sung bằng chứng"| Analyst
+    Review -->|"Nhiều paper có kết quả"| Synthesis["Synthesis"]
+    Synthesis -->|"Kiểm tra claim mới"| Gate["Review và kiểm tra cuối"]
+    Review -->|"Đọc một paper"| Gate
+    Gate --> Report["Báo cáo Markdown + bằng chứng trong chat"]
+    Chat --> API
+    Report --> API
+    Policy["Runtime · Execution policy, ngân sách, retry, hủy"] -.-> Manager
+    Policy -.-> Analyst
+    Policy -.-> Chat
+    Policy --> Store["SQLite + tệp nguồn · Task, sự kiện, bằng chứng"]
 ```
 
-## Chạy hybrid với Gemini
+- **Research Manager** lập kế hoạch theo câu hỏi và có thể điều chỉnh khi độ phủ nguồn còn thiếu. Khi người dùng đã cung cấp paper, hybrid đi thẳng vào phân tích.
+- **Discovery** tổng hợp ứng viên từ arXiv, chỉ mục local và OpenAlex, rồi chọn theo mức liên quan và độ phủ. Với nguồn ngoài arXiv, hệ thống dùng metadata và abstract trước khi có thể lấy toàn văn.
+- **Paper Analyst và Evidence Reviewer** đọc các đoạn nguồn liên quan, trích claim kèm vị trí bằng chứng, rồi kiểm tra quan hệ claim–nguồn và ngữ cảnh benchmark. Các paper có thể được phân tích song song và review theo từng paper.
+- **Synthesis** tổng hợp các kết quả đã qua review. Claim tổng hợp mới được kiểm tra trước khi xuất báo cáo. Bảng benchmark hiển thị theo bằng chứng có sẵn, còn việc xếp hạng cần thiết lập đánh giá tương thích.
 
-```powershell
-python -m pip install -r requirements-hybrid.txt
-# Tạo .env từ .env.example nếu chưa có; điền GEMINI_API_KEY ở máy local.
-# DEFAULT_PROVIDER=gemini, DEFAULT_MODEL=gemini-3.1-flash-lite, RESEARCH_ENGINE=hybrid
-npm.cmd --prefix frontend ci
-npm.cmd --prefix frontend run build
-python -m uvicorn api:app --host 127.0.0.1 --port 8000
-```
+[runtime/policy.py](runtime/policy.py) chọn chế độ thực thi dựa trên dữ liệu đầu vào, loại task và ngân sách:
 
-Mở <http://127.0.0.1:8000>. Không commit `.env`; không chạy nhiều uvicorn workers
-với cùng SQLite store. Mặc định một active run. Đặt `RESEARCH_ENGINE=legacy` và
-restart sau khi run xong để rollback cho lượt mới. Chi tiết backup/restore và
-unknown token reservation ở [runbook](docs/multi-agent/10-hybrid-local-v1.md).
-
-## Ứng dụng legacy
-
-Research Scout là research assistant dạng chat chạy trên một LangGraph. React là giao diện chính; FastAPI quản lý thread trong RAM, SSE trace/answer và thư viện report. CLI (`main.py`) vẫn được giữ. [FEPlan.md](FEPlan.md) ghi các quyết định, tiến độ đã kiểm chứng và acceptance gate còn mở.
-
-## Workflow legacy
-
-```text
-query / ArXiv / PDF
-        │
-        ▼
-      Router ───────────── direct paper ────────────────┐
-        │ search                                        │
-        ▼                                                │
-  ArXiv search → relevance evaluation → refine query  ─┐ │
-        │                         ▲                    │ │
-        └─────────────────────────┴────────────────────┘ │
-                                                         ▼
-PDF parsing → GitHub + BibTeX → PMRL notes → final report
-```
-
-Graph chỉ chạy một workflow tại một thời điểm. Run đang chạy được giữ trong memory của FastAPI; Markdown report hoàn tất được lưu dưới `reports/`.
-
-## Chạy React + FastAPI legacy
-
-Yêu cầu khuyến nghị: Python 3.11/3.12 và Node.js 20+.
-Các lệnh sau giả định bạn đang ở thư mục gốc của repository, không phải trong `frontend/`.
-
-```bash
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-
-cd frontend
-npm ci
-```
-
-Cấu hình `.env` từ `.env.example`. Ví dụ Z.AI:
-
-```env
-ZAI_API_KEY=your_key
-ZAI_API_BASE=https://api.z.ai/api/paas/v4/
-DEFAULT_PROVIDER=zai
-DEFAULT_MODEL=glm-5.3-flash
-```
-
-Chạy backend ở terminal thứ nhất:
-
-```bash
-source .venv/bin/activate
-uvicorn api:app --reload --port 8000
-```
-
-Chạy frontend ở terminal thứ hai:
-
-```bash
-cd frontend
-npm run dev
-```
-
-Mở <http://localhost:5173>. Vite proxy `/api` sang `localhost:8000`.
-
-Sau khi build, FastAPI có thể serve cả bundle tại `localhost:8000`:
-
-```bash
-cd frontend
-npm run build
-cd ..
-uvicorn api:app --port 8000
-```
-
-## UI
-
-Một màn hình chat duy nhất (spec ngắn trong [`DESIGN.md`](DESIGN.md)):
-
-- Landing "Bạn muốn hiểu điều gì?" với một composer nhận topic, ArXiv ID/URL hoặc PDF; khi gửi, composer chuyển xuống thanh chat.
-- Mỗi run có một dòng tiến độ mở rộng được: 6 stage với mô tả, facts đo thật, thời gian đếm từng giây khi đang chạy và dòng số đo LLM (thời gian, token); bốn stage phân tích chạy "song song".
-- Câu trả lời hiện ngay khi "Tóm tắt nhanh" xong (SSE `answer.summary`), trong lúc báo cáo đầy đủ còn được viết nền. Nút Tải `report.md` màu xám, không bấm được, đến khi `reportReady`; hỏi tiếp bị khóa cùng lúc. Bài nền tảng và bản đồ hiện khi dữ liệu có.
-- Câu trả lời dựng từ `result.answerSummary` (các block); có nút Tải `report.md`, Sao chép BibTeX, Bản đồ liên quan.
-- Panel bên phải hiện đồ thị bài liên quan (`citationGraph.similarity`) với tab Tương tự / Nền tảng / Kế thừa; từ một bài có thể "Hỏi về bài này" hoặc "Phân tích bài này".
-- Xem UI không cần backend: `cd frontend && npm run dev`, mở <http://localhost:5173/?mock=1> (dữ liệu mẫu, chỉ có ở dev server).
-
-Trace chỉ chứa operational metadata và summary đã có trong state; API không trả raw prompt, credential, local PDF path, extracted PDF text hoặc chain-of-thought.
-
-## API
-
-| Endpoint | Mục đích |
+| Chế độ | Khi dùng |
 | --- | --- |
-| `GET /api/config` | Provider/model và configured status công khai |
-| `POST /api/threads` | Tạo thread trong RAM |
-| `GET /api/threads` và `GET /api/threads/{id}` | Danh sách và nội dung thread trong phiên |
-| `POST /api/threads/{id}/messages` | Gửi tin nhắn và bắt đầu LangGraph run |
-| `POST /api/runs` | Tạo run multipart; trả `409` nếu đã có run active |
-| `GET /api/runs/{id}` | Snapshot hiện tại |
-| `GET /api/runs/{id}/events` | SSE snapshot authoritative, rồi tiếp tục từ sequence mới |
-| `GET /api/reports` | Danh sách Markdown report |
-| `GET /api/reports/{id}` | Nội dung report |
-| `GET /api/reports/{id}/download` | Tải report |
+| `code` | Lấy nguồn, xử lý cấu trúc, kiểm tra tham chiếu hoặc dựng kết quả theo quy tắc. |
+| `single_llm` | Trả lời, trích xuất, review ngữ nghĩa hoặc tổng hợp khi đã có đủ đầu vào cho một lượt gọi. |
+| `agent_loop` | Bổ sung có giới hạn khi cần chọn bước đọc tiếp để xử lý khoảng trống bằng chứng. |
 
-Upload chỉ nhận PDF có magic bytes hợp lệ, giới hạn 25 MB, được đổi sang UUID phía server. Client không thể gửi filesystem path làm paper input.
+Runtime lưu trạng thái và quyết định thực thi để hỗ trợ theo dõi tiến độ, tải lại cuộc hội thoại, hủy và tiếp tục các lượt được hỗ trợ. Phần giải thích dựa trên kiến thức mô hình được ghi nhãn riêng với kết quả đã kiểm chứng từ paper.
 
-## Provider
+## Chạy trên máy
 
-Các provider hiện có: `gemini`, `zai`, `openai`, `openrouter`, `anthropic`.
+Dùng Python **3.12 hoặc 3.14**, Node.js **24** theo cấu hình CI, và một Gemini API key cho lượt chạy thật. Các lệnh dưới đây dùng PowerShell tại thư mục gốc của repo.
 
-Z.AI dùng `ChatOpenAI` với `ZAI_API_BASE` tường minh. Các call có Pydantic output dùng JSON mode rồi validate locally. Cấu hình cũ `DEFAULT_PROVIDER=openai` + `OPENAI_API_BASE` trỏ tới Z.AI vẫn được nhận diện như một migration alias; cấu hình mới nên dùng `ZAI_*`.
+Trên macOS hoặc Linux, dùng `.venv/bin/python`, `npm` và sao chép `.env.example` thành `.env` nếu chưa có.
 
-Frontend không nhận hoặc lưu API key.
+**1. Cài dependencies và tạo cấu hình**
 
-## CLI
+~~~powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-hybrid.txt
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+npm.cmd --prefix frontend ci
+~~~
 
-```bash
-python main.py --query "Mixture of Experts in Large Language Models"
-python main.py --inputs "1706.03762"
-python main.py --inputs "1706.03762" "2005.14165"
-```
+**2. Điền cấu hình hybrid trong `.env`**
 
-## Kiểm thử
+~~~dotenv
+RESEARCH_ENGINE=hybrid
+DEFAULT_PROVIDER=gemini
+DEFAULT_MODEL=gemini-3.1-flash-lite
+GEMINI_API_KEY=
+~~~
 
-Bộ kiểm thử Python đầy đủ và bước kiểm tra tài liệu chạy trên máy có `tests/` và `docs/`. Hai thư mục này được giữ local.
+Điền key trên máy. Xem [.env.example](.env.example) để chỉnh số paper tối đa, ngân sách token và thời hạn mỗi lượt.
 
-```bash
-.venv/bin/python -m pytest -q
-.venv/bin/python -m bench.check_docs
+**3. Build giao diện và khởi động**
 
-cd frontend
-npm run typecheck
-npm run build
-```
+~~~powershell
+npm.cmd --prefix frontend run build
+.\.venv\Scripts\python.exe -m uvicorn api:app --host 127.0.0.1 --port 8000
+~~~
 
-Backend tests dùng fake graph để kiểm event order/reconnect, single-run gate, upload validation, DTO masking, report traversal và Z.AI JSON validation.
+Mở <http://127.0.0.1:8000>. FastAPI phục vụ cả giao diện đã build và API. Khi sửa frontend, có thể chạy `npm.cmd --prefix frontend run dev` ở terminal riêng và mở <http://localhost:5173>. Vite chuyển tiếp `/api` sang backend cổng 8000.
 
-GitHub Actions cài dependencies và chạy benchmark backend offline trên Python 3.12 và 3.14. Benchmark dùng dữ liệu giả lập của repo để kiểm tra cả ba chế độ `legacy`, `fixed` và `hybrid`. Workflow cũng chạy build và test trình duyệt cho frontend.
+Hybrid hiện phục vụ **một người dùng local**, mặc định một lượt đang chạy. Dùng một Uvicorn worker cho SQLite store. SQLite và dữ liệu nguồn nằm trong `data/hybrid/` theo mặc định, còn báo cáo xuất ra `reports/`.
 
-## Cấu trúc chính
+## Kiểm thử và CI
 
-```text
-api.py                 FastAPI bridge, registry và SSE
-graph.py               LangGraph StateGraph
-state.py               ResearchState và Pydantic models
-nodes/                 10 workflow nodes
-tools/                 ArXiv, PDF, GitHub, BibTeX, LLM adapters
-frontend/              React/Vite + TypeScript
-main.py                CLI
-reports/               Markdown reports đã tạo
-tests/                 Backend tests
-```
+Chạy demo runtime và benchmark trên dữ liệu giả lập, không cần API key. Dùng thư mục đầu ra mới cho mỗi lần chạy benchmark.
+
+~~~powershell
+.\.venv\Scripts\python.exe -m bench.runtime_demo --out tmp/runtime-demo
+.\.venv\Scripts\python.exe -m bench.hybrid_compare --out tmp/fixture-comparison --runs 2
+~~~
+
+[GitHub Actions](.github/workflows/hybrid.yml) chạy benchmark backend trên Python 3.12 và 3.14, cùng build và kiểm thử trình duyệt cho frontend. Benchmark so sánh ba chế độ `legacy`, `fixed` và `hybrid` trên cùng fixture. Kết quả phản ánh luồng thực thi trên dữ liệu mô phỏng. Live smoke test dùng Gemini chỉ chạy khi được bật thủ công.
+
+Bộ pytest đầy đủ và tài liệu nội bộ được giữ local. Nếu máy có các thư mục tương ứng, chạy:
+
+~~~powershell
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe -m bench.check_docs
+~~~
+
+## API và mã nguồn
+
+FastAPI cung cấp Swagger UI tại <http://127.0.0.1:8000/docs> khi server đang chạy.
+
+| API chính | Chức năng |
+| --- | --- |
+| `POST /api/threads`, `POST /api/threads/{thread_id}/messages` | Tạo cuộc hội thoại và gửi yêu cầu. |
+| `POST /api/runs`, `GET /api/runs/{run_id}`, `GET /api/runs/{run_id}/events` | Tạo run, đọc snapshot và nhận sự kiện SSE. |
+| `GET /api/runs/{run_id}/tasks`, `POST /api/runs/{run_id}/cancel`, `POST /api/runs/{run_id}/resume` | Xem task, hủy hoặc tiếp tục trong hybrid. |
+| `GET /api/runs/{run_id}/claims`, `GET /api/runs/{run_id}/evidence/{evidence_id}` | Xem claim và bằng chứng trong hybrid. |
+| `GET /api/reports`, `GET /api/reports/{report_id}/download` | Liệt kê và tải báo cáo đã xuất bản. |
+
+| Đường dẫn | Vai trò |
+| --- | --- |
+| [frontend/](frontend/) · [api.py](api.py) | Giao diện React, API, thread và SSE. |
+| [agents/](agents/) · [runtime/](runtime/) | Điều phối các vai trò research, execution policy, scheduler và executor. |
+| [domain/](domain/) · [storage/](storage/) | Contract cho task, paper và evidence. SQLite, checkpoint và tệp nguồn. |
+| [services/](services/) · [tools/](tools/) | Routing, discovery, đọc paper, Gemini gateway và các công cụ tích hợp. |
+| [graph.py](graph.py) · [nodes/](nodes/) · [main.py](main.py) | Workflow LangGraph legacy và CLI legacy. |
+| [bench/](bench/) | Demo, fixture, benchmark và tiện ích vận hành. |
+
+`RESEARCH_ENGINE=hybrid` chọn runtime hiện tại cho API. `RESEARCH_ENGINE=legacy` chọn LangGraph cho lượt mới sau khi khởi động lại backend. CLI `main.py` gọi LangGraph trực tiếp.
